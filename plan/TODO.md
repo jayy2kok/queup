@@ -41,13 +41,18 @@
 ## Milestone 2: Backend Core Implementation (Spring Boot 4.x)
 - [x] Flyway migration `V1__init_schema.sql` matching `plan/ERD.md` (including `customer_profile`)
 - [x] Foundation infrastructure (`5f62326`): JPA entities/repositories, entry-row locking, JWT/session security (`JwtService`, cookie+bearer filter, principals, BCrypt), `SseBroadcaster`, `TokenLifecycleEvent` publisher, notification dispatch seam, `ApiException` hierarchy + advice, appointment-config columns documented in `plan/ERD.md`
-- [ ] `auth` module: One-time OTP login, rate limiting, `customer_profile` upsert, 30-day `HttpOnly` cookie + Bearer JWT support (`/auth/me`, `/auth/logout`)
-- [ ] `business` module: Onboarding, QR slug generation, public directory search, geo-fence settings
-- [ ] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `complete` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster
-- [ ] `appointment` module: Slot scheduling, booking, check-in conversion to `QUEUE_TOKEN`
-- [ ] `notification` module: `NotificationProvider` interface + `DevMockProvider` + SMS/WhatsApp adapter + deduplication via `notification_log`
-- [ ] `analytics` module: Daily served/skipped counts and average wait-time queries
-- [ ] Unit & Testcontainers PostgreSQL integration tests (concurrency, state transitions, skipped re-join, persistent cookie/JWT auth, geo-fencing, contract compliance)
+- [x] `auth` module: One-time OTP login, rate limiting, `customer_profile` upsert, 30-day `HttpOnly` cookie + Bearer JWT support (`/auth/me`, `/auth/logout`)
+- [x] `business` module: Onboarding, QR slug generation, public directory search (+ `radiusKm` / distance ordering), geo-fence settings
+- [x] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `complete` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster, one-active-token guard on joins, walk-ins, and appointment check-in
+- [x] `appointment` module: Slot scheduling, booking, check-in conversion to `QUEUE_TOKEN`
+- [x] `notification` module: `NotificationProvider` interface + `DevMockProvider` + SMS/WhatsApp adapter + deduplication via `notification_log`
+- [x] `analytics` module: Daily served/skipped counts and average wait-time queries
+- [x] Unit & Testcontainers PostgreSQL integration tests (concurrency, state transitions, skipped re-join, persistent cookie/JWT auth, geo-fencing, contract compliance)
+
+> **Milestone 2 verification status:**
+> - ✅ Backend gate on JDK 25: `mvn clean compile checkstyle:check test` → **BUILD SUCCESS**, `Tests run: 100, Failures: 0, Errors: 0, Skipped: 0`, 0 Checkstyle violations.
+> - ✅ Docker E2E (`bash /tmp/queup-m2-e2e.sh`, real HTTP against the composed stack) → **PASS=61 FAIL=0**: business onboarding, queue create with appointment config, OTP login + session cookie, `/auth/me`, anonymous 401 JSON, join + post-commit `TURN_APPROACHING`, staff call/serve/complete, walk-in, skip + rejoin, slots/book/check-in (409 `ACTIVE_TOKEN_EXISTS` then `CHECKED_IN`), analytics, directory distance/radius, SSE queue + TV + auth-required 401.
+> - **Note (SSE contract deviation):** the OpenAPI generator renders SSE operations as `ResponseEntity<TvSnapshot>` / `ResponseEntity<QueueSnapshot>`, which cannot carry an `SseEmitter`. The SSE endpoints are therefore separate `@RestController` classes (`QueueStreamController`, `StreamingController`) that do not implement the generated `*Api` interfaces; `QueuesController` deliberately does not implement `QueuesApi` either, to avoid an ambiguous mapping. Tracked in `plan/design.md` if the contract needs to change to a proper `text/event-stream` description.
 
 ---
 
