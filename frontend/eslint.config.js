@@ -31,6 +31,20 @@ const eslintConfig = [
     },
   },
   {
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: {
+      globals: {
+        // Playwright specs run under Node, not the browser.
+        process: 'readonly',
+        Buffer: 'readonly',
+      },
+    },
+    rules: {
+      // @playwright/test lives in devDependencies.
+      'import/no-extraneous-dependencies': 'off',
+    },
+  },
+  {
     files: ['eslint.config.js', 'vite.config.ts'],
     rules: {
       'import/no-extraneous-dependencies': 'off',

@@ -3,3 +3,5 @@ dist/
 .env*
 *.local
 src/lib/api/schema.ts
+test-results/
+playwright-report/

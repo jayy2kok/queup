@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
@@ -23,5 +23,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: true,
     passWithNoTests: true,
+    // Playwright specs live in e2e/ and run under Playwright, not Vitest.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
 });
