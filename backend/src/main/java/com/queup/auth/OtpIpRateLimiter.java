@@ -12,7 +12,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>Milestone 2 deliberately avoids Redis (per {@code plan/architecture.md}), so a bounded,
  * process-local sliding window is enough at pilot scale. State is lost on restart, which is
- * acceptable because OTP rows in PostgreSQL are the authoritative per-phone limit.
+ * acceptable because OTP rows in PostgreSQL are the authoritative per-phone limit. The tracker
+ * never grows without bound: once the number of distinct IPs exceeds
+ * {@link #MAX_TRACKED_IPS}, entries whose whole window has expired are pruned.
  */
 @Component
 public class OtpIpRateLimiter {
@@ -22,6 +24,9 @@ public class OtpIpRateLimiter {
 
   /** The sliding window over which {@link #MAX_REQUESTS_PER_IP} applies. */
   public static final Duration WINDOW = Duration.ofMinutes(10);
+
+  /** Distinct IPs tracked before expired windows are pruned to keep memory bounded. */
+  public static final int MAX_TRACKED_IPS = 10_000;
 
   private final ConcurrentHashMap<String, ArrayDeque<Instant>> requestsByIp =
       new ConcurrentHashMap<>();
@@ -49,5 +54,18 @@ public class OtpIpRateLimiter {
       }
       timestamps.addLast(now);
     }
+    if (requestsByIp.size() > MAX_TRACKED_IPS) {
+      pruneExpiredWindows(now);
+    }
+  }
+
+  private void pruneExpiredWindows(Instant now) {
+    Instant windowStart = now.minus(WINDOW);
+    requestsByIp.forEach(
+        (clientIp, timestamps) -> {
+          if (timestamps.isEmpty() || timestamps.peekLast().isBefore(windowStart)) {
+            requestsByIp.remove(clientIp, timestamps);
+          }
+        });
   }
 }
