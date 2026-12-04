@@ -26,26 +26,34 @@ export default function ShopDirectoryPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    searchBusinesses({ q: query || undefined, category: category === 'ALL' ? undefined : category })
-      .then((page) => {
-        if (!cancelled) {
-          setItems(page.items);
-        }
+    // Debounce typing so the directory searches once the customer pauses, not on
+    // every keystroke.
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      searchBusinesses({
+        q: query || undefined,
+        category: category === 'ALL' ? undefined : category,
       })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not load the directory');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
+        .then((page) => {
+          if (!cancelled) {
+            setItems(page.items);
+          }
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : 'Could not load the directory');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+    }, 250);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [query, category]);
 

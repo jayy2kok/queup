@@ -36,6 +36,7 @@ const OTP_CODE = '000000';
 
 export class E2EApiError extends Error {
   readonly status: number;
+
   readonly code: string;
 
   constructor(status: number, code: string, message: string) {

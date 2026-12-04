@@ -12,6 +12,7 @@ import styles from './ShopPage.module.css';
 
 type BusinessPublic = components['schemas']['BusinessPublic'];
 type QueueSummary = components['schemas']['QueueSummary'];
+type CustomerProfile = components['schemas']['CustomerProfile'];
 
 interface JoinError {
   message: string;
@@ -43,12 +44,15 @@ function haversineMeters(
 interface QueueJoinProps {
   shop: BusinessPublic;
   queue: QueueSummary;
+  /** Shared auth state — hoisted so every queue card uses one `/auth/me` lookup. */
+  customer: CustomerProfile | null;
+  authLoading: boolean;
+  rememberedName: string;
 }
 
 /** One-tap join control for a single queue, with geo-fence enforcement. */
-function QueueJoin({ shop, queue }: QueueJoinProps) {
+function QueueJoin({ shop, queue, customer, authLoading, rememberedName }: QueueJoinProps) {
   const navigate = useNavigate();
-  const { customer, loading: authLoading, rememberedName } = useCustomerAuth();
   const { locate, isLocating } = useGeolocation();
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<JoinError | null>(null);
@@ -152,6 +156,7 @@ function QueueJoin({ shop, queue }: QueueJoinProps) {
  */
 export default function ShopPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { customer, loading: authLoading, rememberedName } = useCustomerAuth();
   const [shop, setShop] = useState<BusinessPublic | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -220,7 +225,13 @@ export default function ShopPage() {
                   <span className={styles.queueMeta}>
                     {queue.peopleWaiting} waiting · ~{Math.round(queue.estimatedWaitSec / 60)} min
                   </span>
-                  <QueueJoin shop={shop} queue={queue} />
+                  <QueueJoin
+                    shop={shop}
+                    queue={queue}
+                    customer={customer}
+                    authLoading={authLoading}
+                    rememberedName={rememberedName}
+                  />
                 </li>
               ))}
               {shop.queues.length === 0 ? (
