@@ -24,8 +24,9 @@ const eslintConfig = [
     },
   },
   {
-    files: ['src/test/**/*.ts', 'src/test/**/*.tsx'],
+    files: ['src/test/**/*.ts', 'src/test/**/*.tsx', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
     rules: {
+      // Test frameworks (vitest, @testing-library) live in devDependencies.
       'import/no-extraneous-dependencies': 'off',
     },
   },
