@@ -1,8 +1,13 @@
 package com.queup.config;
 
+import com.queup.api.model.ErrorResponse;
 import com.queup.config.security.QueUpAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.OffsetDateTime;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -12,6 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Security configuration.
@@ -27,9 +33,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
   private final QueUpAuthenticationFilter queUpAuthenticationFilter;
+  private final ObjectMapper objectMapper;
 
-  public SecurityConfig(QueUpAuthenticationFilter queUpAuthenticationFilter) {
+  public SecurityConfig(
+      QueUpAuthenticationFilter queUpAuthenticationFilter, ObjectMapper objectMapper) {
     this.queUpAuthenticationFilter = queUpAuthenticationFilter;
+    this.objectMapper = objectMapper;
   }
 
   /** BCrypt hashes business owner passwords and the OTP codes stored by the auth module. */
@@ -82,8 +91,29 @@ public class SecurityConfig {
             // Everything else (business self-service, queues, tokens, appointments,
             // analytics, customer SSE stream) needs a session or bearer token.
             .anyRequest().authenticated())
+        // Emit the contract's JSON ErrorResponse instead of Spring's default HTML 403.
+        .exceptionHandling(exceptions -> exceptions
+            .authenticationEntryPoint((request, response, authFailure) ->
+                writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                    "AUTH_REQUIRED", "Authentication is required."))
+            .accessDeniedHandler((request, response, denied) ->
+                writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                    "FORBIDDEN", "You do not have access to this resource.")))
         // Install the JWT/session reader ahead of the standard authentication entry point.
         .addFilterBefore(queUpAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
     return http.build();
+  }
+
+  private void writeError(
+      HttpServletResponse response, int status, String code, String message) throws IOException {
+    response.setStatus(status);
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    ErrorResponse body =
+        new ErrorResponse()
+            .timestamp(OffsetDateTime.now())
+            .status(status)
+            .code(code)
+            .message(message);
+    objectMapper.writeValue(response.getWriter(), body);
   }
 }
