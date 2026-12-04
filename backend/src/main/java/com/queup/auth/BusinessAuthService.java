@@ -62,6 +62,15 @@ public class BusinessAuthService {
     if (businessRepository.existsByOwnerEmail(ownerEmail)) {
       throw new BadRequestException("An account with this email already exists.");
     }
+    boolean geofenceEnabled = Boolean.TRUE.equals(request.getGeofenceEnabled());
+    if (geofenceEnabled
+        && (request.getLatitude() == null
+            || request.getLongitude() == null
+            || request.getGeofenceRadiusM() == null
+            || request.getGeofenceRadiusM() <= 0)) {
+      throw new BadRequestException(
+          "geofenceEnabled requires latitude, longitude and a positive geofenceRadiusM.");
+    }
     Business business = new Business();
     business.setOwnerEmail(ownerEmail);
     business.setPasswordHash(passwordEncoder.encode(request.getPassword()));
@@ -71,7 +80,7 @@ public class BusinessAuthService {
     business.setAddress(request.getAddress());
     business.setLatitude(request.getLatitude());
     business.setLongitude(request.getLongitude());
-    business.setGeofenceEnabled(Boolean.TRUE.equals(request.getGeofenceEnabled()));
+    business.setGeofenceEnabled(geofenceEnabled);
     business.setGeofenceRadiusM(request.getGeofenceRadiusM());
     business.setDirectoryListed(request.getDirectoryListed() == null || request.getDirectoryListed());
     Business saved;

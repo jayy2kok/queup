@@ -23,6 +23,10 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
   List<QueueToken> findByQueueIdAndServiceDateAndStatusInOrderBySeqNumberAsc(
       UUID queueId, LocalDate serviceDate, Collection<TokenStatus> statuses);
 
+  /** Prior-day tokens that still hold a place; cancelled when the queue rolls to a new day. */
+  List<QueueToken> findByQueueIdAndServiceDateBeforeAndStatusIn(
+      UUID queueId, LocalDate serviceDate, Collection<TokenStatus> statuses);
+
   /**
    * The customer's current active token (WAITING/CALLED/SERVING), if any. The partial unique index
    * guarantees at most one row matches. Returns the most recent by sequence number so a stale

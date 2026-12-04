@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 
 /**
  * Thrown when a customer join attempt is outside the business's geo-fence
- * (409 {@code GEOFENCE_OUT_OF_RANGE}). Carries the fence radius and the measured distance so the
+ * (403 {@code GEOFENCE_OUT_OF_RANGE}). Carries the fence radius and the measured distance so the
  * handler can build the {@code GeofenceError} contract body.
  */
 public class GeofenceOutOfRangeException extends ApiException {
@@ -13,7 +13,7 @@ public class GeofenceOutOfRangeException extends ApiException {
   private final double distanceM;
 
   public GeofenceOutOfRangeException(int radiusM, double distanceM) {
-    super(HttpStatus.CONFLICT, "GEOFENCE_OUT_OF_RANGE",
+    super(HttpStatus.FORBIDDEN, "GEOFENCE_OUT_OF_RANGE",
         "You are outside the business's serve area (" + Math.round(distanceM) + "m away, "
             + "limit " + radiusM + "m).");
     this.radiusM = radiusM;

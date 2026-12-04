@@ -39,8 +39,10 @@ public class StreamingController {
 
   private final SnapshotService snapshotService;
   private final SseBroadcaster sseBroadcaster;
+  // A small pool rather than one thread: a slow TV socket write must not delay every other
+  // board's heartbeat.
   private final ScheduledExecutorService heartbeats =
-      Executors.newSingleThreadScheduledExecutor(runnable -> {
+      Executors.newScheduledThreadPool(4, runnable -> {
         Thread thread = new Thread(runnable, "tv-heartbeat");
         thread.setDaemon(true);
         return thread;
@@ -69,7 +71,15 @@ public class StreamingController {
   public SseEmitter streamTvBoard(@PathVariable("slug") String slug) {
     TvSnapshot snapshot = snapshotService.buildTvSnapshot(slug);
     SseEmitter emitter = sseBroadcaster.subscribeToBusiness(slug);
-    send(emitter, "tv.snapshot", snapshot);
+    // The broadcaster owns the emitter's callbacks; hook heartbeat cleanup into its close path.
+    // A clean client disconnect never triggers a failed send, so the heartbeat would otherwise
+    // keep pinging the completed emitter until an IO error.
+    sseBroadcaster.onClose(emitter, () -> stopHeartbeat(emitter));
+    if (!send(emitter, "tv.snapshot", snapshot)) {
+      // The initial frame could not be delivered; never schedule a heartbeat on a dead stream.
+      emitter.complete();
+      return emitter;
+    }
     heartbeatTasks.put(
         emitter,
         heartbeats.scheduleAtFixedRate(
@@ -77,23 +87,21 @@ public class StreamingController {
             PING_INTERVAL_SECONDS,
             PING_INTERVAL_SECONDS,
             TimeUnit.SECONDS));
-    // A clean client disconnect never triggers a failed send, so the heartbeat would otherwise
-    // keep pinging the completed emitter until an IO error; stop it as soon as the stream ends.
-    emitter.onCompletion(() -> stopHeartbeat(emitter));
-    emitter.onTimeout(() -> stopHeartbeat(emitter));
-    emitter.onError(error -> stopHeartbeat(emitter));
     return emitter;
   }
 
   private void ping(SseEmitter emitter) {
-    send(emitter, "ping", OffsetDateTime.now().toString());
+    if (!send(emitter, "ping", OffsetDateTime.now().toString())) {
+      emitter.complete();
+    }
   }
 
-  private void send(SseEmitter emitter, String eventName, Object payload) {
+  private boolean send(SseEmitter emitter, String eventName, Object payload) {
     try {
       emitter.send(SseEmitter.event().name(eventName).data(payload));
+      return true;
     } catch (IOException | IllegalStateException clientGone) {
-      stopHeartbeat(emitter);
+      return false;
     }
   }
 

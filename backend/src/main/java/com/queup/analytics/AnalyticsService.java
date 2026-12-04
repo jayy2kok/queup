@@ -25,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  * daily analytics endpoint.
  *
  * <p>A single token query feeds every number: served/skipped counts, walk-in versus online
- * sources, and the average wait between {@code calledAt} and {@code servedAt}.
+ * sources, and the average wait between joining ({@code createdAt}) and being called
+ * ({@code calledAt}).
  */
 @Service
 public class AnalyticsService {
@@ -88,9 +89,9 @@ public class AnalyticsService {
       totalTokens++;
       if (token.getStatus() == TokenStatus.SERVED) {
         served++;
-        if (token.getCalledAt() != null && token.getServedAt() != null) {
+        if (token.getCreatedAt() != null && token.getCalledAt() != null) {
           waitSeconds +=
-              Math.max(0, Duration.between(token.getCalledAt(), token.getServedAt()).getSeconds());
+              Math.max(0, Duration.between(token.getCreatedAt(), token.getCalledAt()).getSeconds());
           waitSamples++;
         }
       } else if (token.getStatus() == TokenStatus.SKIPPED) {

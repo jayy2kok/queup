@@ -133,6 +133,12 @@ public class OtpService {
     if (otp.getExpiresAt().isBefore(OffsetDateTime.now())) {
       throw new InvalidOtpException("The OTP has expired; request a new code.");
     }
+    // The lock is checked before the hash comparison: once five attempts are spent, even the
+    // correct code must not authenticate. The row was loaded FOR UPDATE, so concurrent verifiers
+    // serialize and cannot both act on the same attempt count.
+    if (otp.getAttempts() >= MAX_ATTEMPTS) {
+      throw new OtpLockedException("Too many incorrect attempts; request a new OTP.");
+    }
     if (!passwordEncoder.matches(code, otp.getOtpHash())) {
       int attempts = otp.getAttempts() + 1;
       otp.setAttempts(attempts);

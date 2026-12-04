@@ -1,7 +1,7 @@
 package com.queup.auth;
 
 import com.queup.api.model.Business;
-import com.queup.api.model.Queue;
+import com.queup.queue.service.QueueDtoMapper;
 import java.util.List;
 
 /**
@@ -53,19 +53,6 @@ final class AuthMappers {
         .directoryListed(business.isDirectoryListed())
         .createdAt(business.getCreatedAt())
         .updatedAt(business.getUpdatedAt())
-        .queues(queues.stream().map(AuthMappers::queue).toList());
-  }
-
-  private static Queue queue(com.queup.queue.entity.Queue queue) {
-    return new Queue()
-        .id(queue.getId())
-        .businessId(queue.getBusiness().getId())
-        .name(queue.getName())
-        .prefix(queue.getPrefix())
-        .isOpen(queue.isOpen())
-        .avgServiceSec(queue.getAvgServiceSec())
-        .notifyAheadCount(queue.getNotifyAheadCount())
-        .createdAt(queue.getCreatedAt())
-        .updatedAt(queue.getUpdatedAt());
+        .queues(queues.stream().map(QueueDtoMapper::toDto).toList());
   }
 }

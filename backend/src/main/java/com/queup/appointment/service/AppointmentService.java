@@ -89,9 +89,11 @@ public class AppointmentService {
     int capacity = queue.getAppointmentCapacity();
     List<AppointmentSlot> slots = new ArrayList<>();
     for (SlotWindow window : generateSlots(queue, date)) {
+      // Same overlap definition as bookAppointment, so availability can never advertise a slot
+      // that booking would reject after a slot-length/config change.
       long booked =
-          appointmentRepository.countByQueueIdAndStatusInAndSlotStart(
-              queueId, ACTIVE_STATUSES, window.start());
+          appointmentRepository.countByQueueIdAndStatusInAndSlotStartLessThanAndSlotEndGreaterThan(
+              queueId, ACTIVE_STATUSES, window.end(), window.start());
       int available = Math.max(0, capacity - (int) booked);
       slots.add(new AppointmentSlot(window.start(), window.end(), available, capacity));
     }
@@ -133,6 +135,9 @@ public class AppointmentService {
     if (request.getSlotEnd() != null
         && !request.getSlotEnd().toInstant().equals(slot.end().toInstant())) {
       throw new BadRequestException("slotEnd does not match the configured slot.");
+    }
+    if (slot.start().isBefore(OffsetDateTime.now())) {
+      throw new BadRequestException("slotStart must be in the future.");
     }
 
     long booked =
@@ -184,13 +189,14 @@ public class AppointmentService {
    */
   @Transactional
   public AppointmentCheckInResponse checkIn(UUID id, String customerPhone, UUID businessId) {
-    Appointment appointment = requireAppointment(id);
+    Appointment appointment =
+        appointmentRepository
+            .findWithLockById(id)
+            .orElseThrow(() -> new NotFoundException("Appointment not found."));
     requireAccess(appointment, customerPhone, businessId);
     if (appointment.getStatus() != AppointmentStatus.BOOKED) {
       throw new InvalidTransitionException("Only a BOOKED appointment can be checked in.");
     }
-    tokenService.requireNoActiveToken(
-        appointment.getQueue().getId(), appointment.getCustomerPhone());
     appointment.setStatus(AppointmentStatus.CHECKED_IN);
     appointmentRepository.save(appointment);
 

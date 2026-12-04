@@ -62,6 +62,7 @@ public class QueueStreamController {
     }
 
     SseEmitter emitter = sseBroadcaster.subscribeToQueue(queueId);
+    sseBroadcaster.onClose(emitter, () -> registry.unregister(queueId, emitter));
     try {
       QueueSnapshot snapshot = snapshotService.buildQueueSnapshot(queueId, customerPhone);
       emitter.send(SseEmitter.event().name("queue.snapshot").data(snapshot));

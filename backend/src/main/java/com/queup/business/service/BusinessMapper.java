@@ -4,6 +4,7 @@ import com.queup.api.model.BusinessPublic;
 import com.queup.api.model.QueueSummary;
 import com.queup.business.entity.Business;
 import com.queup.queue.entity.Queue;
+import com.queup.queue.service.QueueDtoMapper;
 import java.util.List;
 
 /**
@@ -76,15 +77,6 @@ public final class BusinessMapper {
   }
 
   static com.queup.api.model.Queue toQueueDto(Queue queue) {
-    return new com.queup.api.model.Queue()
-        .id(queue.getId())
-        .businessId(queue.getBusiness().getId())
-        .name(queue.getName())
-        .prefix(queue.getPrefix())
-        .isOpen(queue.isOpen())
-        .avgServiceSec(queue.getAvgServiceSec())
-        .notifyAheadCount(queue.getNotifyAheadCount())
-        .createdAt(queue.getCreatedAt())
-        .updatedAt(queue.getUpdatedAt());
+    return QueueDtoMapper.toDto(queue);
   }
 }

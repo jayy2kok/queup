@@ -8,8 +8,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import com.queup.api.model.ActiveTokenError;
 import com.queup.api.model.ErrorResponse;
 import com.queup.api.model.GeofenceError;
@@ -85,6 +87,14 @@ public class GlobalExceptionHandler {
     return badRequest("Malformed request body.");
   }
 
+  @ExceptionHandler({
+      MissingServletRequestParameterException.class,
+      MethodArgumentTypeMismatchException.class
+  })
+  public ResponseEntity<ErrorResponse> handleBadParameter(Exception e) {
+    return badRequest(e.getMessage() == null ? "Invalid request parameters." : e.getMessage());
+  }
+
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) {
     log.error("Unhandled exception", e);
@@ -102,7 +112,7 @@ public class GlobalExceptionHandler {
         new ErrorResponse()
             .timestamp(java.time.OffsetDateTime.now())
             .status(400)
-            .code("BAD_REQUEST")
+            .code("VALIDATION_ERROR")
             .message(message);
     return ResponseEntity.badRequest().body(body);
   }

@@ -70,6 +70,7 @@ public class QueueService {
         businessRepository
             .findById(businessId)
             .orElseThrow(() -> new NotFoundException("Business not found."));
+    validateQueueLimits(request.getAvgServiceSec(), request.getNotifyAheadCount());
     requirePrefixAvailable(businessId, request.getPrefix());
 
     Queue queue = new Queue();
@@ -142,6 +143,7 @@ public class QueueService {
   public com.queup.api.model.Queue updateQueue(
       UUID queueId, UUID businessId, QueueUpdateRequest request) {
     Queue queue = requireOwnedQueue(queueId, businessId);
+    validateQueueLimits(request.getAvgServiceSec(), request.getNotifyAheadCount());
 
     if (request.getName() != null) {
       queue.setName(request.getName());
@@ -207,6 +209,15 @@ public class QueueService {
     }
   }
 
+  private static void validateQueueLimits(Integer avgServiceSec, Integer notifyAheadCount) {
+    if (avgServiceSec != null && avgServiceSec < 1) {
+      throw new BadRequestException("avgServiceSec must be at least 1.");
+    }
+    if (notifyAheadCount != null && notifyAheadCount < 0) {
+      throw new BadRequestException("notifyAheadCount must be zero or greater.");
+    }
+  }
+
   private static LocalTime parseAppointmentTime(String field, String value) {
     try {
       return LocalTime.parse(value, DateTimeFormatter.ofPattern("HH:mm"));
@@ -238,7 +249,6 @@ public class QueueService {
       throw new BadRequestException("This queue is currently closed.");
     }
     enforceGeofence(queue.getBusiness(), request);
-    tokenService.requireNoActiveToken(queueId, customerPhone);
 
     String customerName =
         request.getDisplayName() != null && !request.getDisplayName().isBlank()
@@ -267,9 +277,7 @@ public class QueueService {
       UUID queueId, UUID businessId, WalkInRequest request) {
     requireOwnedQueue(queueId, businessId);
     String phone = request.getPhone();
-    if (phone != null && !phone.isBlank()) {
-      tokenService.requireNoActiveToken(queueId, phone);
-    } else {
+    if (phone == null || phone.isBlank()) {
       phone = null;
     }
     return tokenService.issueToken(

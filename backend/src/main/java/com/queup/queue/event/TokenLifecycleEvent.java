@@ -37,6 +37,8 @@ public record TokenLifecycleEvent(
   /** The lifecycle transitions the alarms and streams react to. */
   public enum Type {
     WAITING_ISSUED,
+    /** A waiting token moved into the queue's {@code notifyAheadCount} window. */
+    POSITION_CHANGED,
     CALLED,
     SERVING,
     SERVED,

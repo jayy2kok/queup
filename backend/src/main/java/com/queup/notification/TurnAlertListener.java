@@ -15,9 +15,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Converts queue lifecycle events into customer SMS/WhatsApp alerts.
  *
  * <p>{@code CALLED} always alerts the holder that their token is at the counter.
- * {@code WAITING_ISSUED} and {@code RECALLED} alert when the token is within the queue's
- * {@code notifyAheadCount} threshold. Phone-less walk-ins are ignored, and duplicate alerts are
- * absorbed by the {@code notification_log} unique constraint.
+ * {@code WAITING_ISSUED}, {@code RECALLED}, and {@code POSITION_CHANGED} alert when the token is
+ * within the queue's {@code notifyAheadCount} threshold. Phone-less walk-ins are ignored, and
+ * duplicate alerts are absorbed by the {@code notification_log} unique constraint.
  *
  * <p>Alerts are delivered after the publishing transaction commits
  * ({@link TransactionPhase#AFTER_COMMIT}). A newly issued token is only inserted at commit time, so
@@ -60,7 +60,7 @@ public class TurnAlertListener {
     switch (event.type()) {
       case CALLED -> deliver(event, NotificationType.TOKEN_CALLED,
           Map.of("tokenCode", tokenCode(event)));
-      case WAITING_ISSUED, RECALLED -> alertWhenApproaching(event);
+      case WAITING_ISSUED, RECALLED, POSITION_CHANGED -> alertWhenApproaching(event);
       default -> {
         // Other transitions do not notify the customer.
       }

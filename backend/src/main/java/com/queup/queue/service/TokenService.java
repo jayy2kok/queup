@@ -24,6 +24,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Owns the token lifecycle: atomic daily numbering, every legal state transition, and the SSE /
@@ -106,8 +108,19 @@ public class TokenService {
 
     LocalDate today = LocalDate.now(ZoneOffset.UTC);
     if (queue.getCurrentServiceDate() == null || queue.getCurrentServiceDate().isBefore(today)) {
+      // Prior-day active tokens are invisible to the date-scoped staff views (getQueue/callNext)
+      // but still block customers through uq_active_token_per_phone_queue and still inflate
+      // directory waiting counts. Close them as part of the rollover.
+      tokenRepository
+          .findByQueueIdAndServiceDateBeforeAndStatusIn(queueId, today, ACTIVE_STATUSES)
+          .forEach(stale -> stale.setStatus(TokenStatus.CANCELLED));
       queue.setCurrentServiceDate(today);
       queue.setLastSeqNumber(0);
+    }
+    // The active-token guard runs while the queue row is locked, so two concurrent requests for
+    // the same phone serialize here instead of racing into the partial unique index (a 500).
+    if (customerPhone != null) {
+      requireNoActiveToken(queueId, customerPhone);
     }
     int seqNumber = queue.getLastSeqNumber() + 1;
     queue.setLastSeqNumber(seqNumber);
@@ -225,16 +238,6 @@ public class TokenService {
     QueueToken referenced = requireCustomerToken(tokenId, customerPhone);
     Queue queue = referenced.getQueue();
 
-    tokenRepository
-        .findFirstByQueueIdAndCustomerPhoneAndStatusInOrderBySeqNumberDesc(
-            queue.getId(), customerPhone, ACTIVE_STATUSES)
-        .ifPresent(
-            existing -> {
-              throw new ActiveTokenExistsException(
-                  "You already hold an active token in this queue.",
-                  toDtoWithPosition(existing));
-            });
-
     requireStatus(referenced, TokenStatus.SKIPPED, "Only a SKIPPED token can be re-joined.");
     String customerName =
         referenced.getCustomerName() != null ? referenced.getCustomerName() : displayName;
@@ -256,7 +259,7 @@ public class TokenService {
     } else {
       throw new NotFoundException("Token not found.");
     }
-    int peopleAhead = countPeopleAhead(token);
+    int peopleAhead = token.getStatus() == TokenStatus.WAITING ? countPeopleAhead(token) : 0;
     return QueueDtoMapper.toDto(
         token, peopleAhead, estimateWaitSec(token.getQueue(), peopleAhead));
   }
@@ -298,15 +301,38 @@ public class TokenService {
       QueueToken token, TokenLifecycleEvent.Type type) {
     int peopleAhead = countPeopleAhead(token);
     publish(token, type, peopleAhead + 1);
+    if (type == TokenLifecycleEvent.Type.CALLED
+        || type == TokenLifecycleEvent.Type.CANCELLED) {
+      // Removing one waiting token shifts everyone behind it up one place; the token that moves
+      // into the notifyAheadCount window now gets its TURN_APPROACHING alert.
+      publishApproachingAlert(token.getQueue());
+    }
     publishSnapshots(token.getQueue());
     return QueueDtoMapper.toDto(
         token, peopleAhead, estimateWaitSec(token.getQueue(), peopleAhead));
   }
 
   private com.queup.api.model.QueueToken toDtoWithPosition(QueueToken token) {
-    int peopleAhead = countPeopleAhead(token);
+    int peopleAhead = token.getStatus() == TokenStatus.WAITING ? countPeopleAhead(token) : 0;
     return QueueDtoMapper.toDto(
         token, peopleAhead, estimateWaitSec(token.getQueue(), peopleAhead));
+  }
+
+  private void publishApproachingAlert(Queue queue) {
+    int threshold = queue.getNotifyAheadCount();
+    if (threshold < 1) {
+      return;
+    }
+    List<QueueToken> waiting =
+        tokenRepository.findByQueueIdAndServiceDateAndStatusOrderBySeqNumberAsc(
+            queue.getId(), queue.getCurrentServiceDate(), TokenStatus.WAITING);
+    if (waiting.size() < threshold) {
+      return;
+    }
+    QueueToken enteringWindow = waiting.get(threshold - 1);
+    if (enteringWindow.getCustomerPhone() != null) {
+      publish(enteringWindow, TokenLifecycleEvent.Type.POSITION_CHANGED, threshold);
+    }
   }
 
   private int countPeopleAhead(QueueToken token) {
@@ -375,10 +401,30 @@ public class TokenService {
   }
 
   private void publishSnapshots(Queue queue) {
-    sseBroadcaster.publishToQueue(
-        queue.getId(), snapshotService.buildQueueSnapshot(queue.getId(), null));
-    sseBroadcaster.publishToBusiness(
-        queue.getBusiness().getSlug(),
-        snapshotService.buildTvSnapshot(queue.getBusiness().getSlug()));
+    UUID queueId = queue.getId();
+    String businessSlug = queue.getBusiness().getSlug();
+    // Build the payloads inside the transaction (the writes may still be pending in the
+    // persistence context), but deliver them only after commit so clients never observe a
+    // transition that later rolls back.
+    com.queup.api.model.QueueSnapshot queueSnapshot =
+        snapshotService.buildQueueSnapshot(queueId, null);
+    com.queup.api.model.TvSnapshot tvSnapshot =
+        snapshotService.buildTvSnapshot(businessSlug);
+    Runnable publish =
+        () -> {
+          sseBroadcaster.publishToQueue(queueId, queueSnapshot);
+          sseBroadcaster.publishToBusiness(businessSlug, tvSnapshot);
+        };
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              publish.run();
+            }
+          });
+    } else {
+      publish.run();
+    }
   }
 }

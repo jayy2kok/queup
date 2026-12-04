@@ -1,8 +1,11 @@
 package com.queup.notification;
 
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,7 +19,10 @@ public class DevMockNotificationProvider implements NotificationProvider {
 
   private static final Logger log = LoggerFactory.getLogger(DevMockNotificationProvider.class);
 
-  private final List<NotificationOutbound> sent = new CopyOnWriteArrayList<>();
+  /** Keep the most recent alerts only; an unbounded audit list would grow forever in a pilot. */
+  private static final int MAX_RETAINED = 1_000;
+
+  private final Deque<NotificationOutbound> sent = new ConcurrentLinkedDeque<>();
 
   @Override
   public String channel() {
@@ -25,13 +31,16 @@ public class DevMockNotificationProvider implements NotificationProvider {
 
   @Override
   public String send(NotificationOutbound outbound) {
-    sent.add(outbound);
+    sent.addLast(outbound);
+    while (sent.size() > MAX_RETAINED) {
+      sent.pollFirst();
+    }
     log.info("NOTIFICATION [dev] to {} type={} params={}",
-        mask(outbound.recipient()), outbound.type(), outbound.params());
+        mask(outbound.recipient()), outbound.type(), redacted(outbound.params()));
     return "dev-" + UUID.randomUUID();
   }
 
-  /** @return an immutable snapshot of every alert delivered through this provider. */
+  /** @return an immutable snapshot of the most recent alerts delivered through this provider. */
   public List<NotificationOutbound> sentMessages() {
     return List.copyOf(sent);
   }
@@ -41,5 +50,16 @@ public class DevMockNotificationProvider implements NotificationProvider {
       return recipient == null ? "" : "***";
     }
     return recipient.substring(0, 2) + "***" + recipient.substring(recipient.length() - 2);
+  }
+
+  /** Masks OTP codes and phone numbers before they reach the logs. */
+  private static Map<String, String> redacted(Map<String, String> params) {
+    Map<String, String> safe = new LinkedHashMap<>(params);
+    safe.replaceAll(
+        (key, value) -> switch (key) {
+          case "code", "phone" -> mask(value);
+          default -> value;
+        });
+    return safe;
   }
 }

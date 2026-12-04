@@ -90,6 +90,7 @@ public class BusinessService {
       Double latitude,
       Double longitude,
       Double radiusKm) {
+    validateRadiusFilter(latitude, longitude, radiusKm);
     int safePage = Math.max(page, 0);
     int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
 
@@ -123,17 +124,20 @@ public class BusinessService {
   }
 
   /**
-   * Returns the PII-safe public shop profile for a listed business.
+   * Returns the PII-safe public shop profile for a business slug.
+   *
+   * <p>Directory listing only controls search visibility; QR codes and direct shareable links
+   * must keep working for unlisted shops (FR-1.2).
    *
    * @param slug the unique business slug.
    * @return the public profile with live queue summaries.
-   * @throws NotFoundException when no listed business owns the slug.
+   * @throws NotFoundException when no business owns the slug.
    */
   @Transactional(readOnly = true)
   public BusinessPublic getPublicBySlug(String slug) {
     Business business =
-        businessRepository.findBySlug(slug)
-            .filter(Business::isDirectoryListed)
+        businessRepository
+            .findBySlug(slug)
             .orElseThrow(() -> new NotFoundException("Business not found."));
     return BusinessMapper.toPublic(business, queueSummaries(business.getId()));
   }
@@ -198,9 +202,22 @@ public class BusinessService {
         request.getGeofenceRadiusM() != null
             ? request.getGeofenceRadiusM()
             : business.getGeofenceRadiusM();
-    if (latitude == null || longitude == null || radiusM == null) {
+    if (latitude == null || longitude == null) {
       throw new BadRequestException(
           "geofenceEnabled requires latitude, longitude and geofenceRadiusM.");
+    }
+    if (radiusM == null || radiusM <= 0) {
+      throw new BadRequestException("geofenceRadiusM must be greater than zero.");
+    }
+  }
+
+  private static void validateRadiusFilter(
+      Double latitude, Double longitude, Double radiusKm) {
+    if (radiusKm != null && (latitude == null || longitude == null)) {
+      throw new BadRequestException("radiusKm requires both latitude and longitude.");
+    }
+    if (radiusKm != null && radiusKm < 0) {
+      throw new BadRequestException("radiusKm must be zero or greater.");
     }
   }
 

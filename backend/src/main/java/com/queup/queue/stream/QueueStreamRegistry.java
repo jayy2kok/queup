@@ -6,9 +6,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
@@ -27,14 +28,18 @@ public class QueueStreamRegistry {
   private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<Session>> sessions =
       new ConcurrentHashMap<>();
 
-  /** Attaches a stream to a queue for an optional owning customer. */
+  /**
+   * Attaches a stream to a queue for an optional owning customer.
+   *
+   * <p>Cleanup callbacks are not set here: {@link com.queup.streaming.SseBroadcaster} owns the
+   * emitter's single completion/timeout/error callback. The controller registers
+   * {@code () -> unregister(queueId, emitter)} with the broadcaster's
+   * {@code onClose} hook instead.
+   */
   public void register(UUID queueId, String customerPhone, SseEmitter emitter) {
     sessions
         .computeIfAbsent(queueId, key -> new CopyOnWriteArrayList<>())
         .add(new Session(customerPhone, emitter));
-    emitter.onCompletion(() -> unregister(queueId, emitter));
-    emitter.onTimeout(() -> unregister(queueId, emitter));
-    emitter.onError(error -> unregister(queueId, emitter));
   }
 
   /** Detaches a stream. */
@@ -49,8 +54,13 @@ public class QueueStreamRegistry {
     }
   }
 
-  /** Pushes a {@code token.status} event to every session that owns the transitioned token. */
-  @EventListener
+  /**
+   * Pushes a {@code token.status} event to every session that owns the transitioned token, after
+   * the publishing transaction commits so clients never observe an uncommitted transition.
+   */
+  @TransactionalEventListener(
+      phase = TransactionPhase.AFTER_COMMIT,
+      fallbackExecution = true)
   public void onTokenLifecycle(TokenLifecycleEvent event) {
     if (event.customerPhone() == null) {
       return;
@@ -108,7 +118,7 @@ public class QueueStreamRegistry {
 
   private static String statusFor(TokenLifecycleEvent.Type type) {
     return switch (type) {
-      case WAITING_ISSUED -> "WAITING";
+      case WAITING_ISSUED, POSITION_CHANGED -> "WAITING";
       case CALLED, RECALLED -> "CALLED";
       case SERVING -> "SERVING";
       case SERVED -> "SERVED";

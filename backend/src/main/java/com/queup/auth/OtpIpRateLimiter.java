@@ -41,31 +41,43 @@ public class OtpIpRateLimiter {
    */
   public void check(String clientIp) {
     Instant now = Instant.now();
-    ArrayDeque<Instant> timestamps =
-        requestsByIp.computeIfAbsent(clientIp, ignored -> new ArrayDeque<>());
-    synchronized (timestamps) {
-      Instant windowStart = now.minus(WINDOW);
-      while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(windowStart)) {
-        timestamps.pollFirst();
-      }
-      if (timestamps.size() >= MAX_REQUESTS_PER_IP) {
-        throw new RateLimitException(
-            "Too many OTP requests from this address; please try again later.");
-      }
-      timestamps.addLast(now);
+    Instant windowStart = now.minus(WINDOW);
+    boolean[] limited = {false};
+    // compute holds the map bin for this key, so the deque is only ever read and mutated under
+    // that lock — no unsynchronized peek, and no window evicted between lookup and insertion.
+    requestsByIp.compute(
+        clientIp,
+        (key, timestamps) -> {
+          ArrayDeque<Instant> window = timestamps == null ? new ArrayDeque<>() : timestamps;
+          while (!window.isEmpty() && window.peekFirst().isBefore(windowStart)) {
+            window.pollFirst();
+          }
+          if (window.size() >= MAX_REQUESTS_PER_IP) {
+            limited[0] = true;
+            return window;
+          }
+          window.addLast(now);
+          return window;
+        });
+    if (limited[0]) {
+      throw new RateLimitException(
+          "Too many OTP requests from this address; please try again later.");
     }
     if (requestsByIp.size() > MAX_TRACKED_IPS) {
-      pruneExpiredWindows(now);
+      pruneExpiredWindows(windowStart);
     }
   }
 
-  private void pruneExpiredWindows(Instant now) {
-    Instant windowStart = now.minus(WINDOW);
-    requestsByIp.forEach(
-        (clientIp, timestamps) -> {
-          if (timestamps.isEmpty() || timestamps.peekLast().isBefore(windowStart)) {
-            requestsByIp.remove(clientIp, timestamps);
-          }
-        });
+  private void pruneExpiredWindows(Instant windowStart) {
+    requestsByIp
+        .keySet()
+        .forEach(
+            clientIp ->
+                requestsByIp.computeIfPresent(
+                    clientIp,
+                    (key, timestamps) ->
+                        timestamps.isEmpty() || timestamps.peekLast().isBefore(windowStart)
+                            ? null
+                            : timestamps));
   }
 }

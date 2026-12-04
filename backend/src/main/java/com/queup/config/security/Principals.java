@@ -21,7 +21,7 @@ public final class Principals {
     CustomerPrincipal principal = currentCustomer();
     if (principal == null) {
       throw new ApiException(
-          HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "Customer authentication required.");
+          HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Customer authentication required.");
     }
     return principal;
   }
@@ -49,6 +49,6 @@ public final class Principals {
           HttpStatus.FORBIDDEN, "FORBIDDEN", "Business owner access required.");
     }
     throw new ApiException(
-        HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "Business owner authentication required.");
+        HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Business owner authentication required.");
   }
 }

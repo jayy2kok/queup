@@ -95,7 +95,7 @@ public class SecurityConfig {
         .exceptionHandling(exceptions -> exceptions
             .authenticationEntryPoint((request, response, authFailure) ->
                 writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
-                    "AUTH_REQUIRED", "Authentication is required."))
+                    "UNAUTHENTICATED", "Authentication is required."))
             .accessDeniedHandler((request, response, denied) ->
                 writeError(response, HttpServletResponse.SC_FORBIDDEN,
                     "FORBIDDEN", "You do not have access to this resource.")))

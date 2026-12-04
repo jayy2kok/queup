@@ -15,6 +15,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * delivers the newest snapshot to all live emitters exactly once; a dead emitter is removed from
  * the set on send failure, completion, or timeout. Thread-safe: publishes may arrive from any
  * request thread.
+ *
+ * <p>Spring allows only one completion/timeout/error callback per {@link SseEmitter}, so the
+ * broadcaster owns those callbacks and exposes {@link #onClose(SseEmitter, Runnable)} for callers
+ * that also need cleanup (for example stopping a heartbeat). Calling {@code emitter.onCompletion}
+ * directly would silently replace the broadcaster's removal callback.
  */
 @Component
 public class SseBroadcaster {
@@ -23,6 +28,8 @@ public class SseBroadcaster {
   private static final String BUSINESS_PREFIX = "business:";
 
   private final ConcurrentHashMap<String, CopyOnWriteArrayList<SseEmitter>> channels =
+      new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<SseEmitter, Registration> registrations =
       new ConcurrentHashMap<>();
 
   /** Opens a queue-snapshot stream for a queue. */
@@ -33,6 +40,23 @@ public class SseBroadcaster {
   /** Opens a TV board stream for a business slug. */
   public SseEmitter subscribeToBusiness(String slug) {
     return subscribe(BUSINESS_PREFIX + slug);
+  }
+
+  /**
+   * Registers extra cleanup that runs once when the emitter closes, after the broadcaster has
+   * removed it from its channel. Call this during subscription setup; a later call on an emitter
+   * that already closed runs the cleanup immediately.
+   *
+   * @param emitter the emitter returned by a {@code subscribeTo*} method.
+   * @param cleanup the action to run on completion, timeout, or error.
+   */
+  public void onClose(SseEmitter emitter, Runnable cleanup) {
+    Registration registration = registrations.get(emitter);
+    if (registration == null) {
+      cleanup.run();
+      return;
+    }
+    registration.cleanups().add(cleanup);
   }
 
   /** Publishes a queue snapshot update to every live subscriber. */
@@ -52,10 +76,18 @@ public class SseBroadcaster {
 
   private SseEmitter subscribe(String channel) {
     SseEmitter emitter = new SseEmitter(0L); // no server-side timeout
-    channels.computeIfAbsent(channel, key -> new CopyOnWriteArrayList<>()).add(emitter);
-    emitter.onCompletion(() -> remove(channel, emitter));
-    emitter.onTimeout(() -> remove(channel, emitter));
-    emitter.onError(error -> remove(channel, emitter));
+    registrations.put(emitter, new Registration(channel, new CopyOnWriteArrayList<>()));
+    channels.compute(
+        channel,
+        (key, subscribers) -> {
+          CopyOnWriteArrayList<SseEmitter> updated =
+              subscribers == null ? new CopyOnWriteArrayList<>() : subscribers;
+          updated.add(emitter);
+          return updated;
+        });
+    emitter.onCompletion(() -> close(emitter));
+    emitter.onTimeout(() -> close(emitter));
+    emitter.onError(error -> close(emitter));
     return emitter;
   }
 
@@ -68,22 +100,27 @@ public class SseBroadcaster {
       try {
         emitter.send(SseEmitter.event().name(eventName).data(payload));
       } catch (IOException | IllegalStateException e) {
-        remove(channel, emitter);
+        close(emitter);
       }
     }
   }
 
-  private void remove(String channel, SseEmitter emitter) {
-    boolean removed = false;
-    List<SseEmitter> subscribers = channels.get(channel);
-    if (subscribers != null) {
-      removed = subscribers.remove(emitter);
-      if (subscribers.isEmpty()) {
-        channels.remove(channel, subscribers);
-      }
+  private void close(SseEmitter emitter) {
+    Registration registration = registrations.remove(emitter);
+    if (registration == null) {
+      return; // already closed
     }
-    if (removed) {
+    channels.computeIfPresent(
+        registration.channel(),
+        (channel, subscribers) -> {
+          subscribers.remove(emitter);
+          return subscribers.isEmpty() ? null : subscribers;
+        });
+    registration.cleanups().forEach(Runnable::run);
+    try {
       emitter.complete();
+    } catch (RuntimeException ignored) {
+      // The emitter is already broken; completion is best effort.
     }
   }
 
@@ -91,4 +128,7 @@ public class SseBroadcaster {
     List<SseEmitter> subscribers = channels.get(channel);
     return subscribers == null ? 0 : subscribers.size();
   }
+
+  /** One subscribed emitter plus the callbacks owned by other components. */
+  private record Registration(String channel, List<Runnable> cleanups) {}
 }

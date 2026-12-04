@@ -10,15 +10,15 @@ import java.time.format.DateTimeFormatter;
 /**
  * Maps queue persistence entities to the OpenAPI-generated response DTOs.
  *
- * <p>Kept package-private so entity-to-DTO translation never leaks out of the service layer. The
- * public {@code peopleAhead} and {@code estimatedWaitSec} fields are filled by the caller, which
- * owns the daily queue counters.
+ * <p>Shared by the queue, auth, and business modules so every {@code Queue} response carries the
+ * same fields. The public {@code peopleAhead} and {@code estimatedWaitSec} fields are filled by
+ * the caller, which owns the daily queue counters.
  */
-final class QueueDtoMapper {
+public final class QueueDtoMapper {
 
   private QueueDtoMapper() {}
 
-  static Queue toDto(com.queup.queue.entity.Queue entity) {
+  public static Queue toDto(com.queup.queue.entity.Queue entity) {
     return new Queue()
         .id(entity.getId())
         .businessId(entity.getBusiness().getId())
@@ -35,7 +35,7 @@ final class QueueDtoMapper {
         .updatedAt(entity.getUpdatedAt());
   }
 
-  static QueueToken toDto(
+  public static QueueToken toDto(
       com.queup.queue.entity.QueueToken entity,
       Integer peopleAhead,
       Integer estimatedWaitSec) {
