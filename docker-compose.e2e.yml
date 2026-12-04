@@ -7,6 +7,9 @@
 #   cd frontend && npx playwright test
 #
 # Overrides (test-only, never used for local dev or production):
+#   SPRING_PROFILES_ACTIVE        — activates the `e2e` profile so OtpService honors
+#                                   QUEUP_OTP_DEV_CODE; without a dev/e2e profile the fixed
+#                                   code is never used (guards against a prod backdoor).
 #   QUEUP_OTP_DEV_CODE            — every OTP is this fixed 6-digit code, so the
 #                                   suite never has to read a generated code.
 #   QUEUP_OTP_MAX_REQUESTS_PER_IP — many test flows share one source address, far
@@ -14,5 +17,6 @@
 services:
   api:
     environment:
+      SPRING_PROFILES_ACTIVE: "e2e"
       QUEUP_OTP_DEV_CODE: "000000"
       QUEUP_OTP_MAX_REQUESTS_PER_IP: "200"

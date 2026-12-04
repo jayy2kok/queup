@@ -40,7 +40,8 @@ public class OtpIpRateLimiter {
    *     {@link #MAX_REQUESTS_PER_IP}. Test/demo environments relax this to survive many flows from
    *     one address (e.g. {@code queup.otp.max-requests-per-ip}).
    */
-  public OtpIpRateLimiter(@Value("${queup.otp.max-requests-per-ip:5}") int maxRequestsPerIp) {
+  public OtpIpRateLimiter(
+      @Value("${queup.otp.max-requests-per-ip:" + MAX_REQUESTS_PER_IP + "}") int maxRequestsPerIp) {
     this.maxRequestsPerIp = maxRequestsPerIp;
   }
 

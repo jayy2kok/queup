@@ -34,6 +34,7 @@ class OtpServiceTest {
 
   private static final String PHONE = "+601234567890";
   private static final String CODE = "123456";
+  private static final String DEV_CODE = "000000";
 
   private final OtpVerificationRepository otpVerificationRepository =
       mock(OtpVerificationRepository.class);
@@ -53,6 +54,7 @@ class OtpServiceTest {
           jwtService,
           sessionCookieService,
           ipRateLimiter,
+          "",
           "");
 
   @Test
@@ -206,6 +208,53 @@ class OtpServiceTest {
     assertThat(outbound.params().get("code")).matches("\\d{6}");
     assertThat(outbound.params()).containsEntry("phone", PHONE);
     verify(ipRateLimiter).check("1.2.3.4");
+  }
+
+  @Test
+  void fixedDevCodeIsIgnoredWithoutDevOrE2eProfile() {
+    allowRequests();
+    OtpService prodService = serviceWith("prod", DEV_CODE);
+
+    prodService.requestOtp(PHONE, "1.2.3.4");
+
+    NotificationOutbound outbound = dispatchedOutbound();
+    assertThat(outbound.params().get("code")).matches("\\d{6}");
+    assertThat(outbound.params().get("code")).isNotEqualTo(DEV_CODE);
+  }
+
+  @Test
+  void fixedDevCodeIsUsedUnderE2eProfile() {
+    allowRequests();
+    OtpService e2eService = serviceWith("e2e", DEV_CODE);
+
+    e2eService.requestOtp(PHONE, "1.2.3.4");
+
+    assertThat(dispatchedOutbound().params().get("code")).isEqualTo(DEV_CODE);
+  }
+
+  private void allowRequests() {
+    when(otpVerificationRepository.countByPhoneAndCreatedAtAfter(eq(PHONE), any())).thenReturn(0L);
+    when(otpVerificationRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+  }
+
+  private NotificationOutbound dispatchedOutbound() {
+    ArgumentCaptor<NotificationOutbound> dispatchCaptor =
+        ArgumentCaptor.forClass(NotificationOutbound.class);
+    verify(notificationDispatcher).send(dispatchCaptor.capture());
+    return dispatchCaptor.getValue();
+  }
+
+  private OtpService serviceWith(String activeProfiles, String devCode) {
+    return new OtpService(
+        otpVerificationRepository,
+        customerProfileRepository,
+        passwordEncoder,
+        notificationDispatcher,
+        jwtService,
+        sessionCookieService,
+        ipRateLimiter,
+        devCode,
+        activeProfiles);
   }
 
   private static OtpVerification unexpiredVerification() {
