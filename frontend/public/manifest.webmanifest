@@ -1,0 +1,19 @@
+{
+  "name": "QueUp",
+  "short_name": "QueUp",
+  "description": "Join shop queues, book appointments, and follow your turn live.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0D1014",
+  "theme_color": "#E84A27",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

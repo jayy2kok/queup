@@ -19,16 +19,22 @@
 ---
 
 ## Milestone 1: Contract-First OpenAPI & Repo Scaffolding
-- [ ] Author `openapi.yaml` (OpenAPI 3.1) covering:
+- [x] Author `openapi.yaml` (OpenAPI 3.1) covering:
   - Auth (`/auth/otp/request`, `/auth/otp/verify`, `/auth/me`, `/auth/logout`, `/auth/business/register`, `/auth/business/login`)
   - Public Directory & Shop (`/businesses`, `/businesses/{slug}`)
   - Queues & Tokens (`/queues/{id}/tokens`, `/tokens/{id}/rejoin`, `/tokens/{id}/leave`, staff `call-next`, `serve`, `skip`, `recall`, `walk-in`)
   - Appointments (`/businesses/{slug}/slots`, `/appointments`, `/appointments/{id}/check-in`)
   - Live SSE stream (`/queues/{id}/stream`, `/tv/{slug}/stream`)
   - Analytics (`/businesses/me/analytics/daily`)
-- [ ] Initialize `backend/` (Java 25, Spring Boot 4.x, Maven, Checkstyle Google Java Style, Flyway, OpenAPI Generator)
-- [ ] Initialize `frontend/` (React, TypeScript, Vite, ESLint/Airbnb, Prettier, `openapi-typescript` client gen, PWA manifest)
-- [ ] Create root `docker-compose.yml` (`postgres`, `api`, `web`) with health checks
+- [x] Initialize `backend/` (Java 25, Spring Boot 4.x, Maven, Checkstyle Google Java Style, Flyway, OpenAPI Generator)
+- [x] Initialize `frontend/` (React, TypeScript, Vite, ESLint/Airbnb, Prettier, `openapi-typescript` client gen, PWA manifest)
+- [x] Create root `docker-compose.yml` (`postgres`, `api`, `web`) with health checks
+
+> **Milestone 1 verification status:** openapi.yaml validated (YAML parse, `openapi-typescript`, OpenAPI Generator 7.28.0 `generate-sources` → BUILD SUCCESS). Frontend gate verified locally: `npm run lint`, `npx prettier --check .`, `npm run build`, `npm test` all pass. Docker Compose config is YAML-valid and every `${VAR}` resolves against `.env.example`.
+>
+> **Verification gates:**
+> 1. ✅ Backend `mvn clean compile checkstyle:check test` — **PASSED on JDK 25** (`BUILD SUCCESS`, 0 Checkstyle violations, generated sources compiled under `backend/target/generated-sources/openapi`). Required one fix: added `io.swagger.core.v3:swagger-annotations-jakarta` (2.2.55) to `backend/pom.xml` because generated `@Tag`/`@Schema`/`@Operation` imports were not on the classpath.
+> 2. ✅ Docker E2E (`docker-compose up -d --build`) — **PASSED** with the standalone `docker-compose` v5.7.0: `queup-db`, `queup-api`, `queup-web` all `healthy`; API responds at `http://localhost:8080/api/v1/actuator/health` (direct and via the nginx proxy at `http://localhost:5173`); Swagger UI renders the bundled contract at `http://localhost:8080/api/v1/swagger-ui.html`. Note: the `docker compose` subcommand plugin is not installed; `docker-compose` v5.7.0 works in its place.
 
 ---
 
@@ -36,7 +42,7 @@
 - [ ] Flyway migration `V1__init_schema.sql` matching `plan/ERD.md` (including `customer_profile`)
 - [ ] `auth` module: One-time OTP login, rate limiting, `customer_profile` upsert, 30-day `HttpOnly` cookie + Bearer JWT support (`/auth/me`, `/auth/logout`)
 - [ ] `business` module: Onboarding, QR slug generation, public directory search, geo-fence settings
-- [ ] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster
+- [ ] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `complete` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster
 - [ ] `appointment` module: Slot scheduling, booking, check-in conversion to `QUEUE_TOKEN`
 - [ ] `notification` module: `NotificationProvider` interface + `DevMockProvider` + SMS/WhatsApp adapter + deduplication via `notification_log`
 - [ ] `analytics` module: Daily served/skipped counts and average wait-time queries

@@ -1,0 +1,1774 @@
+openapi: 3.1.0
+info:
+  title: QueUp API
+  version: 1.0.0
+  description: |-
+    QueUp is a zero-install digital queue and appointment platform for service-oriented
+    businesses (restaurants, banks, clinics, government offices, retail shops).
+
+    This OpenAPI 3.1 document is the single source of truth shared by the Spring Boot
+    backend, the React/TypeScript PWA, and future Flutter clients.
+
+    Conventions:
+    * All endpoints live under the /api/v1 base path; nginx proxies /api to the API
+      container unchanged.
+    * Customer operations authenticate with either the queup_session HttpOnly cookie or a
+      Bearer JWT. Staff operations require a Bearer JWT.
+    * Errors use ErrorResponse with a machine-readable code.
+    * Public directory, queue snapshot, and TV stream payloads never expose customer phone
+      numbers or full names (PII-safe).
+  license:
+    name: Proprietary
+    # SPDX custom license reference — OAS 3.1 requires name plus either identifier or url.
+    identifier: LicenseRef-Proprietary
+  contact:
+    name: QueUp
+servers:
+  - url: /api/v1
+    description: QueUp API v1 base path (behind the nginx /api proxy)
+tags:
+  - name: auth
+    description: Customer OTP login and business owner authentication.
+  - name: businesses
+    description: Public business directory, shop profiles, and business self-management.
+  - name: queues
+    description: Multi-queue management, live queue operations, and queue SSE streams.
+  - name: tokens
+    description: Customer and staff queue token lifecycle operations.
+  - name: appointments
+    description: Scheduled time-slot appointments and check-in.
+  - name: analytics
+    description: Daily queue metrics for business owners.
+  - name: streaming
+    description: Public and authenticated Server-Sent Events streams.
+paths:
+  /auth/otp/request:
+    post:
+      tags: [auth]
+      operationId: requestOtp
+      summary: Request a one-time password for customer phone login
+      description: >-
+        Sends a 6-digit OTP to the customer phone via the configured SMS/WhatsApp gateway.
+        Rate-limited per phone and IP address. Unauthenticated: the OTP is the credential
+        being requested.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequest'
+      responses:
+        '202':
+          description: OTP accepted and dispatched. No response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/otp/verify:
+    post:
+      tags: [auth]
+      operationId: verifyOtp
+      summary: Verify an OTP and establish a customer session
+      description: >-
+        Validates the 6-digit OTP, upserts the customer profile, returns an access token, and
+        sets the 30-day HttpOnly queup_session cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerifyRequest'
+      responses:
+        '200':
+          description: OTP verified; session cookie set and access token issued.
+          headers:
+            Set-Cookie:
+              description: Sets the HttpOnly queup_session cookie (SameSite=Lax; Secure; 30-day expiry).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidOtp'
+        '429':
+          $ref: '#/components/responses/OtpLocked'
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Get the current customer profile
+      description: Returns the authenticated customer profile from the session cookie or bearer token.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The authenticated customer profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Log out the current customer
+      description: Revokes the current session and clears the queup_session cookie.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Session revoked and the queup_session cookie cleared.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/business/register:
+    post:
+      tags: [auth]
+      operationId: registerBusiness
+      summary: Register a new business owner account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessRegisterRequest'
+      responses:
+        '201':
+          description: Business created and an access token issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessAuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /auth/business/login:
+    post:
+      tags: [auth]
+      operationId: loginBusiness
+      summary: Log in as a business owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Credentials accepted and an access token issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessAuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+  /businesses:
+    get:
+      tags: [businesses]
+      operationId: searchBusinesses
+      summary: Search the public business directory
+      description: PII-safe public directory search. No owner email or phone is exposed.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Free-text search against business name.
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          description: Filter by business category.
+          schema:
+            type: string
+        - name: listedOnly
+          in: query
+          required: false
+          description: Only return businesses with directory listed enabled. Defaults to true.
+          schema:
+            type: boolean
+            default: true
+        - name: page
+          in: query
+          required: false
+          description: Zero-based page index. Defaults to 0.
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Page size. Defaults to 20.
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: lat
+          in: query
+          required: false
+          description: Customer latitude used to compute and sort by distanceKm.
+          schema:
+            type: number
+            format: double
+        - name: lng
+          in: query
+          required: false
+          description: Customer longitude used to compute and sort by distanceKm.
+          schema:
+            type: number
+            format: double
+      responses:
+        '200':
+          description: A page of public directory results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessDirectoryPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /businesses/{slug}:
+    get:
+      tags: [businesses]
+      operationId: getBusinessBySlug
+      summary: Get a business public shop profile
+      description: Public, PII-safe shop detail including queue summaries. No owner email or phone.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: Unique business URL slug.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public shop profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessPublic'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /businesses/me:
+    get:
+      tags: [businesses]
+      operationId: getMyBusiness
+      summary: Get the authenticated business profile and its queues
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The authenticated business, including owner email and its queues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [businesses]
+      operationId: updateMyBusiness
+      summary: Update the authenticated business profile
+      description: Updates profile, directory visibility, and geo-fence settings.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessUpdateRequest'
+      responses:
+        '200':
+          description: The updated business.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /businesses/me/analytics/daily:
+    get:
+      tags: [analytics]
+      operationId: getDailyAnalytics
+      summary: Get daily analytics for the authenticated business
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: ISO date (yyyy-mm-dd). Defaults to today.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Daily shop-wide and per-queue analytics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsDaily'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /queues:
+    post:
+      tags: [queues]
+      operationId: createQueue
+      summary: Create a queue for the authenticated business
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueCreateRequest'
+      responses:
+        '201':
+          description: Queue created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Queue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /queues/{queueId}:
+    get:
+      tags: [queues]
+      operationId: getQueue
+      summary: Get a queue with its token lists (staff view)
+      description: Staff view including waiting, called, serving, and skipped tokens with phone numbers.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Queue and its live token lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [queues]
+      operationId: updateQueue
+      summary: Update queue settings
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueUpdateRequest'
+      responses:
+        '200':
+          description: The updated queue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Queue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /queues/{queueId}/tokens:
+    post:
+      tags: [queues]
+      operationId: joinQueue
+      summary: Join a queue as a customer
+      description: >-
+        Issues a fresh WAITING token with server-computed peopleAhead and estimatedWaitSec.
+        Enforces the geo-fence (unless disabled) and the one-active-token-per-phone-per-queue rule.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinQueueRequest'
+      responses:
+        '201':
+          description: Token created and placed in the queue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/GeofenceOutOfRange'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTokenExists'
+  /queues/{queueId}/call-next:
+    post:
+      tags: [queues]
+      operationId: callNext
+      summary: Call the next waiting token (staff)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token moved to CALLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/QueueEmpty'
+  /queues/{queueId}/walk-in:
+    post:
+      tags: [queues]
+      operationId: addWalkIn
+      summary: Add a walk-in token (staff)
+      description: Creates a WAITING token with source WALK_IN. Bypasses the geo-fence.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalkInRequest'
+      responses:
+        '201':
+          description: Walk-in token created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /queues/{queueId}/stream:
+    get:
+      tags: [queues]
+      operationId: streamQueue
+      summary: Subscribe to live queue updates via Server-Sent Events
+      description: >-
+        Emits named events: queue.snapshot (QueueSnapshot) on every state change, token.status
+        for the authenticated customer's own token transitions, and a ping heartbeat every 15
+        seconds. Supports Last-Event-ID reconnection: the current snapshot is emitted immediately
+        after subscribe. Authenticated by session cookie or bearer token.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: SSE stream (content type text/event-stream).
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/QueueSnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tokens/{tokenId}:
+    get:
+      tags: [tokens]
+      operationId: getToken
+      summary: Get a queue token with live position and wait estimate
+      description: Returns the token with server-computed peopleAhead and estimatedWaitSec.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The queue token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tokens/{tokenId}/rejoin:
+    post:
+      tags: [tokens]
+      operationId: rejoinQueue
+      summary: Re-join the queue after being skipped
+      description: >-
+        Issues a FRESH WAITING token (new id, new sequence number) at the back of the line.
+        The previous SKIPPED token remains SKIPPED for accurate analytics. The referenced token
+        must be SKIPPED (otherwise 409 INVALID_TRANSITION), and the customer must not already
+        hold an active token in the queue (409 ACTIVE_TOKEN_EXISTS, carried on the response).
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: A fresh WAITING token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTokenExists'
+  /tokens/{tokenId}/leave:
+    post:
+      tags: [tokens]
+      operationId: leaveQueue
+      summary: Leave the queue (cancel a waiting token)
+      description: Transitions a WAITING token to CANCELLED.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token, now CANCELLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tokens/{tokenId}/serve:
+    post:
+      tags: [tokens]
+      operationId: serveToken
+      summary: Mark a called token as serving (staff)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token, now SERVING.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+  /tokens/{tokenId}/skip:
+    post:
+      tags: [tokens]
+      operationId: skipToken
+      summary: Skip a called token (staff no-show)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token, now SKIPPED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+  /tokens/{tokenId}/recall:
+    post:
+      tags: [tokens]
+      operationId: recallToken
+      summary: Recall a skipped token back to called (staff)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token, now CALLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+  /tokens/{tokenId}/complete:
+    post:
+      tags: [tokens]
+      operationId: completeToken
+      summary: Mark a serving token as served (staff)
+      description: >-
+        Transitions a SERVING token to SERVED and stamps servedAt. This is the required
+        terminal transition of the lifecycle (FR-3.4); served count and average wait time in
+        the daily analytics (FR-7.1) are derived from tokens that reach SERVED.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token, now SERVED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+  /businesses/{slug}/slots:
+    get:
+      tags: [appointments]
+      operationId: getAvailableSlots
+      summary: List available appointment slots for a queue on a date
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: queueId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: date
+          in: query
+          required: true
+          description: ISO date (yyyy-mm-dd).
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Available appointment slots.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppointmentSlot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /appointments:
+    post:
+      tags: [appointments]
+      operationId: bookAppointment
+      summary: Book an appointment slot
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookAppointmentRequest'
+      responses:
+        '201':
+          description: Appointment booked with a booking code and status BOOKED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SlotTaken'
+  /appointments/{id}:
+    get:
+      tags: [appointments]
+      operationId: getAppointment
+      summary: Get an appointment booking detail
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The appointment booking detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /appointments/{id}/check-in:
+    post:
+      tags: [appointments]
+      operationId: checkInAppointment
+      summary: Check in an appointment and convert it into a queue token
+      description: >-
+        Transitions the appointment BOOKED -> CHECKED_IN and creates a queue token with source
+        APPOINTMENT.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The checked-in appointment and its new queue token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentCheckInResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+  /tv/{slug}/stream:
+    get:
+      tags: [streaming]
+      operationId: streamTvBoard
+      summary: Subscribe to the public PII-masked Now Serving TV board
+      description: >-
+        Emits a tv.snapshot event (TvSnapshot) whenever the board changes and a ping heartbeat
+        every 15 seconds. Public, read-only, and PII-masked: tokens appear as a code plus optional
+        masked initials only.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SSE stream (content type text/event-stream).
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/TvSnapshot'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Business owner (staff) JWT access token.
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: queup_session
+      description: Customer HttpOnly session cookie set after OTP verification (30-day).
+  schemas:
+    ErrorResponse:
+      type: object
+      description: Standard error payload returned by all endpoints on non-2xx responses.
+      required: [timestamp, status, code, message]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        code:
+          type: string
+          description: Machine-readable error code (e.g. INVALID_OTP, GEOFENCE_OUT_OF_RANGE).
+        message:
+          type: string
+          description: Human-readable error message.
+        details:
+          type: object
+          description: Optional structured details about the error.
+    GeofenceError:
+      description: 403 error returned when a customer joins from outside the business geo-fence radius.
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required: [details]
+          properties:
+            details:
+              type: object
+              required: [radiusM, distanceM]
+              properties:
+                radiusM:
+                  type: integer
+                  format: int32
+                  description: Configured geo-fence radius in meters.
+                distanceM:
+                  type: number
+                  format: double
+                  description: Measured distance from the business location in meters.
+    ActiveTokenError:
+      description: 409 error returned when a customer already holds an active token; it carries the existing token.
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required: [token]
+          properties:
+            token:
+              $ref: '#/components/schemas/QueueToken'
+    CustomerProfile:
+      type: object
+      description: Verified customer identity and remembered profile.
+      required: [id, phone, lastLoginAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        phone:
+          type: string
+          description: Verified phone number in E.164 format.
+        displayName:
+          type: [string, 'null']
+          description: Customer-provided display name, saved for one-tap joins.
+        lastLoginAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, customer]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+          default: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds.
+        customer:
+          $ref: '#/components/schemas/CustomerProfile'
+    BusinessAuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, business]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+          default: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds.
+        business:
+          $ref: '#/components/schemas/Business'
+    Business:
+      type: object
+      description: A business (shop) entity, including owner-only fields.
+      required: [id, ownerEmail, name, category, slug, address, geofenceEnabled, directoryListed, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ownerEmail:
+          type: string
+          format: email
+        name:
+          type: string
+        category:
+          type: string
+        slug:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: [number, 'null']
+          format: double
+        longitude:
+          type: [number, 'null']
+          format: double
+        geofenceEnabled:
+          type: boolean
+          default: false
+        geofenceRadiusM:
+          type: [integer, 'null']
+          format: int32
+          description: Geo-fence radius in meters; required when geofenceEnabled is true.
+        directoryListed:
+          type: boolean
+          default: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        queues:
+          type: array
+          description: Queues owned by this business (returned on business self endpoints).
+          items:
+            $ref: '#/components/schemas/Queue'
+    BusinessPublic:
+      type: object
+      description: Public shop detail. PII-safe; never includes owner email or phone.
+      required: [businessId, name, category, slug, address, latitude, longitude, geofenceEnabled, geofenceRadiusM, directoryListed, queues]
+      properties:
+        businessId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+        slug:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: [number, 'null']
+          format: double
+        longitude:
+          type: [number, 'null']
+          format: double
+        geofenceEnabled:
+          type: boolean
+        geofenceRadiusM:
+          type: [integer, 'null']
+          format: int32
+        directoryListed:
+          type: boolean
+        queues:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueSummary'
+    BusinessDirectoryItem:
+      type: object
+      description: PII-safe public directory listing. Never includes owner email.
+      required: [businessId, name, category, slug, address, geoFenced, queuesOpen, estimatedWaitSec, liveWaiting]
+      properties:
+        businessId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+        slug:
+          type: string
+        address:
+          type: string
+        distanceKm:
+          type: [number, 'null']
+          format: double
+        geoFenced:
+          type: boolean
+        queuesOpen:
+          type: integer
+          format: int32
+          description: Number of currently open queues.
+        estimatedWaitSec:
+          type: integer
+          format: int32
+        liveWaiting:
+          type: integer
+          format: int32
+          description: Total live waiting customers across open queues.
+    BusinessDirectoryPage:
+      type: object
+      required: [items, page, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessDirectoryItem'
+        page:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    BusinessRegisterRequest:
+      type: object
+      required: [ownerEmail, password, name, category, slug, address]
+      properties:
+        ownerEmail:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          writeOnly: true
+        name:
+          type: string
+        category:
+          type: string
+        slug:
+          type: string
+          description: Unique URL slug. The literal 'me' is reserved for the /businesses/me owner endpoints.
+          pattern: '^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$'
+        address:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        geofenceEnabled:
+          type: boolean
+          default: false
+        geofenceRadiusM:
+          type: integer
+          format: int32
+        directoryListed:
+          type: boolean
+          default: true
+    BusinessUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        geofenceEnabled:
+          type: boolean
+        geofenceRadiusM:
+          type: integer
+          format: int32
+        directoryListed:
+          type: boolean
+    LoginRequest:
+      type: object
+      required: [ownerEmail, password]
+      properties:
+        ownerEmail:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    Queue:
+      type: object
+      required: [id, businessId, name, prefix, isOpen, avgServiceSec, notifyAheadCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        businessId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          description: Short prefix used in token codes (e.g. A, B).
+        isOpen:
+          type: boolean
+          description: Whether the queue is currently accepting new tokens.
+        avgServiceSec:
+          type: integer
+          format: int32
+          description: Average service time in seconds used for wait estimates.
+        notifyAheadCount:
+          type: integer
+          format: int32
+          description: People-ahead threshold that triggers the approaching-turn notification.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    QueueSummary:
+      type: object
+      description: Public live summary of a queue. PII-safe.
+      required: [queueId, name, prefix, isOpen, peopleWaiting, estimatedWaitSec, notifyAheadCount, avgServiceSec]
+      properties:
+        queueId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+        isOpen:
+          type: boolean
+        peopleWaiting:
+          type: integer
+          format: int32
+        estimatedWaitSec:
+          type: integer
+          format: int32
+        notifyAheadCount:
+          type: integer
+          format: int32
+        avgServiceSec:
+          type: integer
+          format: int32
+    QueueCreateRequest:
+      type: object
+      required: [name, prefix]
+      properties:
+        name:
+          type: string
+        prefix:
+          type: string
+        avgServiceSec:
+          type: integer
+          format: int32
+        notifyAheadCount:
+          type: integer
+          format: int32
+    QueueUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        prefix:
+          type: string
+        isOpen:
+          type: boolean
+        avgServiceSec:
+          type: integer
+          format: int32
+        notifyAheadCount:
+          type: integer
+          format: int32
+    QueueDetail:
+      type: object
+      description: Staff view of a queue with its live token lists. Includes customer phone numbers.
+      required: [queue, waiting, called, serving, skipped]
+      properties:
+        queue:
+          $ref: '#/components/schemas/Queue'
+        waiting:
+          type: array
+          description: Tokens in WAITING status, ordered by sequence number.
+          items:
+            $ref: '#/components/schemas/QueueToken'
+        called:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueToken'
+        serving:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueToken'
+        skipped:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueToken'
+    TokenStatus:
+      type: string
+      enum: [WAITING, CALLED, SERVING, SERVED, SKIPPED, CANCELLED]
+    TokenSource:
+      type: string
+      enum: [ONLINE, WALK_IN, APPOINTMENT]
+    QueueToken:
+      type: object
+      description: >-
+        A queue token. customerName/customerPhone are staff-only and must be omitted from public
+        and TV responses.
+      required: [id, queueId, queueName, queuePrefix, seqNumber, tokenCode, source, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        queueId:
+          type: string
+          format: uuid
+        queueName:
+          type: string
+        queuePrefix:
+          type: string
+        seqNumber:
+          type: integer
+          format: int32
+          description: Daily sequential number within the queue.
+        tokenCode:
+          type: string
+          description: Human-readable token code (e.g. A-014).
+        customerName:
+          type: [string, 'null']
+          description: Full customer name (staff-only; never exposed on public endpoints).
+        customerPhone:
+          type: [string, 'null']
+          description: Customer phone (staff-only; never exposed on public endpoints).
+        source:
+          $ref: '#/components/schemas/TokenSource'
+        status:
+          $ref: '#/components/schemas/TokenStatus'
+        calledAt:
+          type: [string, 'null']
+          format: date-time
+        servingAt:
+          type: [string, 'null']
+          format: date-time
+        servedAt:
+          type: [string, 'null']
+          format: date-time
+        skippedAt:
+          type: [string, 'null']
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        peopleAhead:
+          type: [integer, 'null']
+          format: int32
+          description: Server-computed number of WAITING tokens ahead of this token.
+        estimatedWaitSec:
+          type: [integer, 'null']
+          format: int32
+          description: Server-computed estimated wait in seconds.
+    PublicQueueToken:
+      type: object
+      description: PII-safe token representation for TV and public snapshots. Never holds phone or full name.
+      required: [tokenCode]
+      properties:
+        tokenCode:
+          type: string
+        maskedInitials:
+          type: [string, 'null']
+          description: Masked display initials (e.g. "R. S."), optional.
+    Appointment:
+      type: object
+      required: [id, businessId, queueId, slotStart, slotEnd, bookingCode, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        businessId:
+          type: string
+          format: uuid
+        queueId:
+          type: string
+          format: uuid
+        queueName:
+          type: string
+        slotStart:
+          type: string
+          format: date-time
+        slotEnd:
+          type: string
+          format: date-time
+        customerName:
+          type: [string, 'null']
+        customerPhone:
+          type: [string, 'null']
+          description: Customer phone (staff-only; never exposed on public endpoints).
+        bookingCode:
+          type: string
+        status:
+          $ref: '#/components/schemas/AppointmentStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AppointmentSlot:
+      type: object
+      required: [slotStart, slotEnd, available, capacity]
+      properties:
+        slotStart:
+          type: string
+          format: date-time
+        slotEnd:
+          type: string
+          format: date-time
+        available:
+          type: integer
+          format: int32
+          description: Remaining bookable places in the slot.
+        capacity:
+          type: integer
+          format: int32
+          description: Total capacity of the slot.
+    AppointmentStatus:
+      type: string
+      enum: [BOOKED, CHECKED_IN, CANCELLED, COMPLETED]
+    AppointmentCheckInResponse:
+      type: object
+      required: [appointment, token]
+      properties:
+        appointment:
+          $ref: '#/components/schemas/Appointment'
+        token:
+          $ref: '#/components/schemas/QueueToken'
+    OtpRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          pattern: '^\+[1-9]\d{1,14}$'
+          description: Customer phone number in E.164 format.
+    OtpVerifyRequest:
+      type: object
+      required: [phone, code]
+      properties:
+        phone:
+          type: string
+          pattern: '^\+[1-9]\d{1,14}$'
+        code:
+          type: string
+          pattern: '^\d{6}$'
+          description: The 6-digit OTP.
+        displayName:
+          type: string
+          description: Customer display name to save on first login.
+    JoinQueueRequest:
+      type: object
+      description: >-
+        Join payload. The customer phone is NOT accepted here: joinQueue is authenticated
+        (sessionCookie or bearerAuth) and the verified phone always comes from the
+        authenticated customer profile (FR-2.2), so no second phone can be spoofed onto a token.
+      properties:
+        displayName:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    WalkInRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+        phone:
+          type: string
+    BookAppointmentRequest:
+      type: object
+      required: [queueId, slotStart]
+      properties:
+        queueId:
+          type: string
+          format: uuid
+        slotStart:
+          type: string
+          format: date-time
+        slotEnd:
+          type: string
+          format: date-time
+        customerName:
+          type: string
+    QueueSnapshot:
+      type: object
+      description: >-
+        Live queue state pushed over SSE. PII-safe: only PublicQueueToken entries, never phone
+        numbers or full names.
+      required: [businessId, queueId, queueName, nowServing, nextUp, updatedAt]
+      properties:
+        businessId:
+          type: string
+          format: uuid
+        queueId:
+          type: string
+          format: uuid
+        queueName:
+          type: string
+        nowServing:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicQueueToken'
+        nextUp:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicQueueToken'
+        myToken:
+          $ref: '#/components/schemas/PublicQueueToken'
+        peopleAhead:
+          type: integer
+          format: int32
+        estimatedWaitSec:
+          type: integer
+          format: int32
+        updatedAt:
+          type: string
+          format: date-time
+    TvSnapshot:
+      type: object
+      description: Public, read-only, PII-masked Now Serving board state.
+      required: [businessId, businessName, nowServing, nextUp, updatedAt]
+      properties:
+        businessId:
+          type: string
+          format: uuid
+        businessName:
+          type: string
+        nowServing:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicQueueToken'
+        nextUp:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicQueueToken'
+        updatedAt:
+          type: string
+          format: date-time
+    AnalyticsDaily:
+      type: object
+      required: [date, shop, queues]
+      properties:
+        date:
+          type: string
+          format: date
+          description: ISO date (yyyy-mm-dd) of the analytics day.
+        shop:
+          type: object
+          required: [served, skipped, avgWaitSec, walkIns, online, totalTokens]
+          properties:
+            served:
+              type: integer
+              format: int32
+            skipped:
+              type: integer
+              format: int32
+            avgWaitSec:
+              type: integer
+              format: int32
+              description: Average wait in seconds (0 when no tokens were served).
+            walkIns:
+              type: integer
+              format: int32
+            online:
+              type: integer
+              format: int32
+            totalTokens:
+              type: integer
+              format: int32
+        queues:
+          type: array
+          items:
+            type: object
+            required: [queueId, queueName, served, skipped, avgWaitSec, walkIns, online]
+            properties:
+              queueId:
+                type: string
+                format: uuid
+              queueName:
+                type: string
+              served:
+                type: integer
+                format: int32
+              skipped:
+                type: integer
+                format: int32
+              avgWaitSec:
+                type: integer
+                format: int32
+              walkIns:
+                type: integer
+                format: int32
+              online:
+                type: integer
+                format: int32
+  responses:
+    BadRequest:
+      description: The request body or parameters are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 400
+            code: VALIDATION_ERROR
+            message: 'request.phone: must be a valid E.164 phone number'
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 401
+            code: UNAUTHENTICATED
+            message: Authentication is required.
+    InvalidOtp:
+      description: The supplied OTP code is incorrect or has expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 401
+            code: INVALID_OTP
+            message: The OTP is invalid or has expired.
+    InvalidCredentials:
+      description: The owner email or password is incorrect.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 401
+            code: INVALID_CREDENTIALS
+            message: Invalid email or password.
+    GeofenceOutOfRange:
+      description: The customer attempted to join from outside the business geo-fence radius.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GeofenceError'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 403
+            code: GEOFENCE_OUT_OF_RANGE
+            message: You must be within the shop geo-fence to join this queue.
+            details:
+              radiusM: 250
+              distanceM: 1830.4
+    NotFound:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 404
+            code: NOT_FOUND
+            message: The requested resource was not found.
+    Conflict:
+      description: The customer already holds an active token in this queue.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 409
+            code: ACTIVE_TOKEN_EXISTS
+            message: You already hold an active token in this queue.
+    ActiveTokenExists:
+      description: The customer already holds an active token; the existing token is included in the body.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ActiveTokenError'
+    InvalidTransition:
+      description: The requested status transition is not allowed for the resource's current status.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 409
+            code: INVALID_TRANSITION
+            message: The resource is not in a state that permits this transition.
+    QueueEmpty:
+      description: There are no WAITING tokens to call.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 409
+            code: QUEUE_EMPTY
+            message: There are no waiting tokens in this queue.
+    SlotTaken:
+      description: The requested appointment slot has already been booked.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 409
+            code: SLOT_TAKEN
+            message: The requested appointment slot is no longer available.
+    TooManyRequests:
+      description: Too many OTP requests. Retry after the rate-limit window.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 429
+            code: TOO_MANY_REQUESTS
+            message: Too many OTP requests; please try again later.
+    OtpLocked:
+      description: Too many failed OTP attempts; the OTP is locked until a new one is requested.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 429
+            code: OTP_LOCKED
+            message: Too many incorrect attempts; request a new OTP.

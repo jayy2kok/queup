@@ -1,0 +1,91 @@
+# QueUp — Local Development Stack (Docker Compose v2, no obsolete "version" key)
+#
+# Three-container modular monolith (see plan/architecture.md):
+#   db  : PostgreSQL 17 (postgres:17-alpine)        — ACID state + Flyway migrations
+#   api : Spring Boot 4.x / Java 25 (./backend)     — REST + SSE, context path /api/v1
+#   web : Nginx serving the React PWA (./frontend)  — static assets + /api reverse proxy
+#
+# Usage:
+#   cp .env.example .env      # then edit the change-me values
+#   docker compose up -d --build
+#
+# URL map:
+#   http://localhost:5173          Web UI (Nginx) and /api -> api:8080 proxy
+#   http://localhost:8080/api/v1   API directly (health: /actuator/health)
+#   localhost:5432                 PostgreSQL (user/db/password from .env)
+#
+# Note: host port 5173 maps to the web container's port 80 because 8080 is
+# already bound by the api service.
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: queup-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    # Repo-root build context: backend/Dockerfile copies backend/pom.xml AND the
+    # repo-root openapi.yaml, so the OpenAPI generator can run during the build.
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: queup-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # application.yml reads DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD.
+      # Map them from the POSTGRES_* source of truth so db and api can't diverge.
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      # Probe the ACTUATOR health endpoint as served — spring.servlet.context-path=/api/v1.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/v1/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  web:
+    # Repo-root build context: frontend/Dockerfile runs npm run generate:api against
+    # the repo-root openapi.yaml before building the PWA.
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: queup-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      # Host 5173 -> Nginx port 80 inside the container (8080 is taken by api).
+      - "5173:80"
+    healthcheck:
+      # nginx:alpine ships busybox wget.
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ > /dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata:

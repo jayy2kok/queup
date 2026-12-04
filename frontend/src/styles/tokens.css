@@ -1,0 +1,48 @@
+/*
+ * Civic Swiss Ticket design tokens — source of truth: plan/design.md
+ * Light mode is the default for the customer PWA and business dashboard.
+ * Dark mode is applied by adding the `.dark` class to a root element.
+ */
+:root {
+  /* Light Mode */
+  --bg-canvas: #f9f8f4; /* Warm paper / ivory */
+  --bg-surface: #ffffff; /* Crisp ticket card */
+  --bg-subtle: #efece6; /* Perforation / secondary strip */
+  --text-primary: #111315; /* High-contrast charcoal ink */
+  --text-muted: #5a6068; /* Secondary metadata */
+  --border-outline: #c7c7c3; /* Button / control borders */
+  --border-hairline: #dcd8ce; /* Structural grid lines */
+
+  /* Semantic Signals (Light) */
+  --accent-signal: #e84a27; /* Signal Vermilion: Primary CTA & "Your Turn" */
+  --accent-signal-soft: #ffede9;
+  --accent-signal-ink: #8b1900;
+  --accent-ready: #15803d; /* Civic Emerald: Live / Serving */
+  --accent-ready-soft: #dcfce7;
+  --accent-ready-ink: #005323;
+  --accent-amber-soft: #fef3c7;
+  --accent-amber-ink: #92400e;
+  --accent-amber-border: #d97706;
+}
+
+.dark {
+  /* Dark Mode */
+  --bg-canvas: #0d1014; /* Obsidian board / slate ground */
+  --bg-surface: #171b22; /* Elevated ticket / panel surface */
+  --bg-subtle: #202630; /* Perforation / secondary strip */
+  --text-primary: #f9f8f4; /* Warm off-white */
+  --text-muted: #9ca3af; /* Cool slate metadata */
+  --border-outline: #3e4654; /* Button / control borders */
+  --border-hairline: #2b323d; /* Structural grid lines */
+
+  /* Semantic Signals (Dark) */
+  --accent-signal: #ff5c38; /* Luminous Vermilion */
+  --accent-signal-soft: #3b1209;
+  --accent-signal-ink: #ffb4a3;
+  --accent-ready: #22c55e; /* Bright Emerald */
+  --accent-ready-soft: #052e16;
+  --accent-ready-ink: #86efac;
+  --accent-amber-soft: #3b2506;
+  --accent-amber-ink: #fcd34d;
+  --accent-amber-border: #d97706;
+}
