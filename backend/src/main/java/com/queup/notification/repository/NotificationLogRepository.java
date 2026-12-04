@@ -1,6 +1,7 @@
 package com.queup.notification.repository;
 
 import com.queup.notification.entity.NotificationLog;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -9,4 +10,7 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
 
   /** Dedup pre-check; the {@code UNIQUE(token_id, channel, event_type)} constraint is the backstop. */
   boolean existsByTokenIdAndChannelAndEventType(UUID tokenId, String channel, String eventType);
+
+  /** Every alert recorded for one token. */
+  List<NotificationLog> findByTokenId(UUID tokenId);
 }
