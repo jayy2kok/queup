@@ -80,3 +80,22 @@
   border-radius: 1rem;
   text-align: center;
 }
+
+.joinBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.joiningAs {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.joinError {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--accent-signal);
+}

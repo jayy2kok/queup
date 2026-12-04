@@ -15,6 +15,21 @@
   gap: 1rem;
 }
 
+.headRight {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The board is always dark, so the ghost control needs light-on-dark ink. */
+.head .soundToggle {
+  color: #9ca3af;
+}
+
+.head .soundToggle:hover {
+  color: #f9f8f4;
+}
+
 .shopName {
   font-family: 'Space Grotesk', system-ui, sans-serif;
   font-size: clamp(1.75rem, 4vw, 3rem);
@@ -107,6 +122,14 @@
   color: #6b7280;
   padding: 1rem;
   text-align: center;
+}
+
+.footer {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+  text-align: right;
 }
 
 @media (max-width: 720px) {

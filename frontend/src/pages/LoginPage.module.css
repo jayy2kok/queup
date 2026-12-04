@@ -44,6 +44,12 @@
   outline-offset: 2px;
 }
 
+.error {
+  margin: 0;
+  color: var(--accent-signal);
+  font-size: 0.875rem;
+}
+
 .backLink {
   border: none;
   background: none;

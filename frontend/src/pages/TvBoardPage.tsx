@@ -1,10 +1,16 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTvStream } from '@/hooks/useTvStream';
+import { playYourTurnChime } from '@/lib/audio';
+import { formatClockTime, readStorage, writeStorage } from '@/lib/format';
 import type { components } from '@/lib/api/schema';
+import Button from '@/components/Button';
 import Spinner from '@/components/Spinner';
 import styles from './TvBoardPage.module.css';
 
 type PublicQueueToken = components['schemas']['PublicQueueToken'];
+
+const SOUND_STORAGE_KEY = 'queup.tv.sound';
 
 function TokenRow({ entry, emphasized }: { entry: PublicQueueToken; emphasized: boolean }) {
   return (
@@ -21,20 +27,62 @@ function TokenRow({ entry, emphasized }: { entry: PublicQueueToken; emphasized: 
  * TV Display Mode — public fullscreen waiting-room board (`/tv/:slug`).
  *
  * Owner: Wave-1 worker C (TV Board). The backend already PII-masks every token
- * (tokenCode + maskedInitials only). This stub renders the live snapshot; the
- * worker adds the big-panel layout, audio chime toggle and dark chrome.
+ * (tokenCode + maskedInitials only). The board is read-only: it renders the live
+ * snapshot, chimes when a new token is called, and offers a persistent mute.
  */
 export default function TvBoardPage() {
   const { slug } = useParams<{ slug: string }>();
   const { snapshot, connectionState } = useTvStream(slug ?? null);
+  const [muted, setMuted] = useState(() => readStorage(SOUND_STORAGE_KEY) === 'off');
+  const previousServingRef = useRef<Set<string> | null>(null);
+  const nowServing = snapshot?.nowServing;
+
+  useEffect(() => {
+    if (!nowServing) {
+      // Board cleared (e.g. slug change) — forget the old baseline.
+      previousServingRef.current = null;
+      return;
+    }
+
+    const currentCodes = new Set(nowServing.map((entry) => entry.tokenCode));
+    const previousCodes = previousServingRef.current;
+    previousServingRef.current = currentCodes;
+
+    if (!previousCodes) {
+      // First snapshot only establishes the baseline — no token was "just called".
+      return;
+    }
+
+    const hasNewCode = [...currentCodes].some((code) => !previousCodes.has(code));
+    if (hasNewCode && !muted) {
+      playYourTurnChime();
+    }
+  }, [nowServing, muted]);
+
+  const toggleSound = useCallback(() => {
+    const nextMuted = !muted;
+    writeStorage(SOUND_STORAGE_KEY, nextMuted ? 'off' : null);
+    setMuted(nextMuted);
+  }, [muted]);
 
   return (
     <main className={styles.board}>
       <header className={styles.head}>
         <h1 className={styles.shopName}>{snapshot?.businessName ?? 'Now Serving'}</h1>
-        <span className={styles.liveBadge} data-state={connectionState}>
-          {connectionState === 'connected' ? '● LIVE' : 'RECONNECTING…'}
-        </span>
+        <div className={styles.headRight}>
+          <Button
+            variant="ghost"
+            size="md"
+            className={styles.soundToggle}
+            onClick={toggleSound}
+            aria-label="Toggle sound"
+          >
+            {muted ? '🔕 Muted' : '🔔 On'}
+          </Button>
+          <span className={styles.liveBadge} data-state={connectionState}>
+            {connectionState === 'connected' ? '● LIVE' : 'RECONNECTING…'}
+          </span>
+        </div>
       </header>
 
       {!snapshot ? (
@@ -68,6 +116,12 @@ export default function TvBoardPage() {
           </section>
         </div>
       )}
+
+      {snapshot ? (
+        <footer className={styles.footer}>
+          Updated {formatClockTime(new Date(snapshot.updatedAt))}
+        </footer>
+      ) : null}
     </main>
   );
 }
