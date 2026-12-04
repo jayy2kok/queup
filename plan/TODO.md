@@ -1,0 +1,65 @@
+# QueUp — Implementation Roadmap & TODO (`TODO.md`)
+
+> **Workflow Rules (from [AGENTS.md](../AGENTS.md)):**
+> - Work on `feature/*` or `bugfix/*` branches (never `main` / `master`).
+> - Define `openapi.yaml` contract **before** implementing endpoints.
+> - Generate backend DTOs/APIs (Maven OpenAPI generator) and frontend TypeScript clients from `openapi.yaml`.
+> - Run lint, style, test, and Docker E2E verification gates before marking milestones complete.
+
+---
+
+## Milestone 0: Planning & Design Completion
+- [x] Clarify requirements, NFRs, and non-goals (`plan/requirements.md`)
+- [x] Finalize Option 1 Architecture & Decision Log (`plan/architecture.md`)
+- [x] Document Data Model & Token Lifecycle (`plan/ERD.md`)
+- [x] Define UI/UX Design System & Stitch Prompts (`plan/design.md`)
+- [x] Finalize Testing Strategy & Verification Plan (`plan/architecture.md`)
+- [ ] Generate & review Stitch UI mockups from prompts in `plan/design.md`
+
+---
+
+## Milestone 1: Contract-First OpenAPI & Repo Scaffolding
+- [ ] Author `openapi.yaml` (OpenAPI 3.1) covering:
+  - Auth (`/auth/otp/request`, `/auth/otp/verify`, `/auth/me`, `/auth/logout`, `/auth/business/register`, `/auth/business/login`)
+  - Public Directory & Shop (`/businesses`, `/businesses/{slug}`)
+  - Queues & Tokens (`/queues/{id}/tokens`, `/tokens/{id}/rejoin`, `/tokens/{id}/leave`, staff `call-next`, `serve`, `skip`, `recall`, `walk-in`)
+  - Appointments (`/businesses/{slug}/slots`, `/appointments`, `/appointments/{id}/check-in`)
+  - Live SSE stream (`/queues/{id}/stream`, `/tv/{slug}/stream`)
+  - Analytics (`/businesses/me/analytics/daily`)
+- [ ] Initialize `backend/` (Java 25, Spring Boot 4.x, Maven, Checkstyle Google Java Style, Flyway, OpenAPI Generator)
+- [ ] Initialize `frontend/` (React, TypeScript, Vite, ESLint/Airbnb, Prettier, `openapi-typescript` client gen, PWA manifest)
+- [ ] Create root `docker-compose.yml` (`postgres`, `api`, `web`) with health checks
+
+---
+
+## Milestone 2: Backend Core Implementation (Spring Boot 4.x)
+- [ ] Flyway migration `V1__init_schema.sql` matching `plan/ERD.md` (including `customer_profile`)
+- [ ] `auth` module: One-time OTP login, rate limiting, `customer_profile` upsert, 30-day `HttpOnly` cookie + Bearer JWT support (`/auth/me`, `/auth/logout`)
+- [ ] `business` module: Onboarding, QR slug generation, public directory search, geo-fence settings
+- [ ] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster
+- [ ] `appointment` module: Slot scheduling, booking, check-in conversion to `QUEUE_TOKEN`
+- [ ] `notification` module: `NotificationProvider` interface + `DevMockProvider` + SMS/WhatsApp adapter + deduplication via `notification_log`
+- [ ] `analytics` module: Daily served/skipped counts and average wait-time queries
+- [ ] Unit & Testcontainers PostgreSQL integration tests (concurrency, state transitions, skipped re-join, persistent cookie/JWT auth, geo-fencing, contract compliance)
+
+---
+
+## Milestone 3: Frontend PWA & TV Display (React + TypeScript)
+- [ ] Implement Civic Swiss Ticket CSS tokens & typography (`Space Grotesk`, `JetBrains Mono`, `Plus Jakarta Sans`)
+- [ ] Customer PWA: Shop Directory, QR Landing, One-Time OTP Login + Remembered Name/Profile (`HttpOnly` cookie + `localStorage`), 1-Tap Queue Join, Live Perforated Ticket (SSE + audio/web alerts + Re-join if Skipped), Appointment Booking
+- [ ] Business Dashboard: Queue Control Deck (`Call Next`, `Serve`, `Skip`, `Recall`, `+ Walk-in`), Appointment Check-in, Geo-fence & Queue Settings, Printable QR Poster, Daily Analytics
+- [ ] TV Display Mode (`/tv/:slug`): Fullscreen dark-mode board with masked PII and audio chime
+
+---
+
+## Milestone 4: Verification & Quality Gates
+- [ ] Backend gate: `mvn clean compile checkstyle:check test`
+- [ ] Frontend gate: `npm run lint && npx prettier --check .`
+- [ ] Frontend component tests (Vitest + RTL: SSE snapshot, returning 1-tap join vs. OTP login, geo-fence error, `SKIPPED` re-join)
+- [ ] Full Docker Compose E2E verification (`docker compose up -d` + automated Playwright E2E covering Business onboarding, Customer OTP login once + 1-tap repeat join, Geo-fence block/allow, Staff Call/Skip/Recall, Skipped Re-join fresh token, Appointment check-in, TV Board PII masking, and Daily Analytics)
+
+---
+
+## Milestone 5: Future Mobile App (v2)
+- [ ] Generate OpenAPI Dart client from `openapi.yaml`
+- [ ] Scaffold Flutter mobile client (`flutter-expert`) and verify E2E on `Pixel_9a_jayraj`
