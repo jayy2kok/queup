@@ -1,0 +1,483 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QueUp — Operator Queue Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'signal-vermilion': '#E84A27',
+        'signal-vermilion-soft': '#FFEDE9',
+        'signal-vermilion-ink': '#8B1900',
+        'live-emerald': '#15803D',
+        'live-emerald-soft': '#DCFCE7',
+        'live-emerald-ink': '#005323',
+        'amber-soft': '#FEF3C7',
+        'amber-ink': '#92400E',
+        'amber-border': '#D97706',
+        'warm-ivory': '#F9F8F4',
+        'charcoal-ink': '#111315',
+        'light-primary': '#B52603',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#F9F8F4',
+        'light-on-surface': '#111315',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#111315',
+        'light-surface-muted': '#EFECE6',
+        'light-on-surface-muted': '#5A6068',
+        'light-outline': '#C7C7C3',
+        'light-outline-subtle': '#DCD8CE',
+        'light-cta-vermilion': '#E84A27',
+        'light-ready-emerald': '#15803D',
+        'light-emerald-soft': '#DCFCE7',
+        'light-emerald-ink': '#005323',
+        'light-vermilion-soft': '#FFEDE9',
+        'light-vermilion-ink': '#8B1900',
+        'light-amber-soft': '#FEF3C7',
+        'light-amber-ink': '#92400E',
+        'light-amber-border': '#D97706',
+        'dark-primary': '#FF8B70',
+        'dark-on-primary': '#3D0600',
+        'dark-surface': '#0D1014',
+        'dark-on-surface': '#F9F8F4',
+        'dark-surface-card': '#171B22',
+        'dark-on-surface-card': '#F9F8F4',
+        'dark-surface-muted': '#202630',
+        'dark-on-surface-muted': '#9CA3AF',
+        'dark-outline': '#3E4654',
+        'dark-outline-subtle': '#2B323D',
+        'dark-cta-vermilion': '#FF5C38',
+        'dark-ready-emerald': '#22C55E',
+        'dark-emerald-soft': '#052E16',
+        'dark-emerald-ink': '#86EFAC',
+        'dark-vermilion-soft': '#3B1209',
+        'dark-vermilion-ink': '#FFB4A3',
+        'dark-amber-soft': '#3B2506',
+        'dark-amber-ink': '#FCD34D',
+        'dark-amber-border': '#D97706',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'tv': ['"JetBrains Mono"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Space Grotesk"', 'sans-serif'],
+      },
+      fontSize: {
+        'tv-token': ['88px', { lineHeight: '92px', letterSpacing: '-3px', fontWeight: '700' }],
+        'tv-token-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-display': ['56px', { lineHeight: '60px', letterSpacing: '-2px', fontWeight: '700' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-state-change">
+  <div class="min-h-[1024px] w-full flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Compact Top Header -->
+    <header class="bg-light-surface-card dark:bg-dark-surface-card border-b border-light-outline-subtle dark:border-dark-outline-subtle px-lg py-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-md">
+        <!-- Brand & Shop Name -->
+        <div class="flex flex-wrap items-center gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="px-sm py-xs rounded bg-charcoal-ink dark:bg-dark-surface-muted border border-transparent dark:border-dark-outline-subtle text-light-surface-card dark:text-dark-on-surface font-mono text-mono-xs tracking-wider uppercase" data-design-text-token="mono-xs">QueUp</span>
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">City Dental Clinic</h1>
+          </div>
+
+          <!-- Daily Summary Pills -->
+          <div class="flex flex-wrap items-center gap-sm" aria-label="Daily summary metrics">
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft text-light-emerald-ink dark:text-dark-emerald-ink">
+              <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">Served: 42</span>
+            </span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-vermilion-soft dark:bg-dark-vermilion-soft text-light-vermilion-ink dark:text-dark-vermilion-ink">
+              <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">Skipped: 3</span>
+            </span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-muted border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface">
+              <span class="font-mono text-mono-xs tabular-nums" data-design-text-token="mono-xs">Avg Wait: 11m</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Header Utility Actions -->
+        <div class="flex flex-wrap items-center gap-sm">
+          <a href="#tv-board" class="inline-flex items-center gap-xs px-md py-sm rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">open_in_new</span>
+            <span data-design-text-token="label-md">Open TV Board</span>
+          </a>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-xs px-md py-sm rounded border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-md">Download QR Poster</span>
+          </button>
+
+          <!-- Compact Sun/Moon Theme Toggle -->
+          <button type="button" id="theme-toggle" aria-label="Toggle color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+            <span class="material-symbols-outlined text-title-sm" id="theme-icon" aria-hidden="true">dark_mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <div class="flex-1 w-full max-w-7xl mx-auto px-lg py-lg grid grid-cols-1 lg:grid-cols-12 gap-lg items-start">
+
+      <!-- Left Sidebar: Active Queues -->
+      <aside class="lg:col-span-3 bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle rounded-md p-md flex flex-col gap-md" aria-label="Active queues">
+        <div class="flex items-center justify-between gap-sm pb-sm border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+          <h2 class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">Active Queues</h2>
+          <span class="font-mono text-mono-xs text-light-emerald-ink dark:text-dark-emerald-ink" data-design-text-token="mono-xs">3 OPEN</span>
+        </div>
+
+        <ul class="flex flex-col gap-sm" id="queue-list">
+          <!-- Queue 1: General (Selected) -->
+          <li class="rounded border border-charcoal-ink dark:border-dark-on-surface bg-light-surface-muted dark:bg-dark-surface-muted p-sm flex items-center justify-between gap-sm">
+            <button type="button" class="flex-1 text-left flex flex-col gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface rounded-sm" data-queue-select="General">
+              <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">General</span>
+              <span class="font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">12 waiting</span>
+            </button>
+            <button type="button" role="switch" aria-checked="true" aria-label="Toggle General queue open or closed" class="queue-toggle inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change">
+              <span class="w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+              <span data-design-text-token="mono-xs">OPEN</span>
+            </button>
+          </li>
+
+          <!-- Queue 2: Priority -->
+          <li class="rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card p-sm flex items-center justify-between gap-sm">
+            <button type="button" class="flex-1 text-left flex flex-col gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface rounded-sm" data-queue-select="Priority">
+              <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Priority</span>
+              <span class="font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">2 waiting</span>
+            </button>
+            <button type="button" role="switch" aria-checked="true" aria-label="Toggle Priority queue open or closed" class="queue-toggle inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change">
+              <span class="w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+              <span data-design-text-token="mono-xs">OPEN</span>
+            </button>
+          </li>
+
+          <!-- Queue 3: Appointments -->
+          <li class="rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card p-sm flex items-center justify-between gap-sm">
+            <button type="button" class="flex-1 text-left flex flex-col gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface rounded-sm" data-queue-select="Appointments">
+              <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Appointments</span>
+              <span class="font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">5</span>
+            </button>
+            <button type="button" role="switch" aria-checked="true" aria-label="Toggle Appointments queue open or closed" class="queue-toggle inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change">
+              <span class="w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+              <span data-design-text-token="mono-xs">OPEN</span>
+            </button>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- Main Control Deck -->
+      <main class="lg:col-span-9 flex flex-col gap-lg">
+
+        <!-- Deck Header + Add Walk-in Quick Button -->
+        <div class="flex flex-wrap items-center justify-between gap-md">
+          <div class="flex items-center gap-sm">
+            <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" id="active-queue-title" data-design-text-token="headline-lg">General Queue</h2>
+            <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-muted border border-light-outline-subtle dark:border-dark-outline-subtle font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">DESK 01</span>
+          </div>
+
+          <button data-component-id="button-walkin" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-xs px-md py-sm rounded border border-charcoal-ink dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+            <span data-design-text-token="label-md">+ Add Walk-in</span>
+          </button>
+        </div>
+
+        <!-- Primary Action & Currently Serving Row -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-md items-stretch">
+
+          <!-- Oversized Primary Action Button: Call Next Customer -->
+          <div class="md:col-span-5 flex">
+            <button data-component-id="button-call-next" data-component-type="button" data-component-variant="primary" type="button" class="w-full min-h-36 p-lg rounded-md bg-light-cta-vermilion dark:bg-dark-cta-vermilion text-charcoal-ink border border-light-cta-vermilion dark:border-dark-cta-vermilion flex flex-col items-start justify-between gap-md text-left transition-opacity duration-state-change hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface active:opacity-85">
+              <div class="w-full flex items-center justify-between gap-sm">
+                <span class="font-mono text-mono-xs uppercase tracking-wider" data-design-text-token="mono-xs">NEXT UP: A-012</span>
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">campaign</span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <span class="font-headline text-headline-lg" data-design-text-token="headline-lg">Call Next Customer</span>
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Alerts A-012 on TV board &amp; SMS</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Currently Serving Card -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="md:col-span-7 rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-lg flex flex-col justify-between gap-md">
+            <div class="flex flex-wrap items-start justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <div class="flex items-center gap-sm">
+                  <span class="w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">CURRENTLY SERVING</span>
+                </div>
+                <p class="font-mono text-mono-display-mobile md:text-mono-display tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="mono-display">A-011</p>
+              </div>
+
+              <div class="flex flex-col items-end gap-xs">
+                <span class="px-sm py-xs rounded bg-light-surface-muted dark:bg-dark-surface-muted border border-light-outline-subtle dark:border-dark-outline-subtle font-mono text-mono-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="mono-sm">Session: 04:18</span>
+                <span class="font-body text-body-sm tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="body-sm">Waited 12m before call</span>
+              </div>
+            </div>
+
+            <!-- Serving Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-sm pt-sm border-t border-light-outline-subtle dark:border-dark-outline-subtle">
+              <button type="button" class="inline-flex items-center justify-center gap-xs px-md py-sm rounded bg-light-ready-emerald dark:bg-dark-ready-emerald text-light-on-primary dark:text-charcoal-ink font-label text-label-md transition-opacity duration-state-change hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-md">Mark Served</span>
+              </button>
+
+              <button type="button" class="inline-flex items-center justify-center gap-xs px-md py-sm rounded bg-light-amber-soft dark:bg-dark-amber-soft border border-light-amber-border dark:border-dark-amber-border text-light-amber-ink dark:text-dark-amber-ink font-label text-label-md transition-opacity duration-state-change hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">person_off</span>
+                <span data-design-text-token="label-md">Skip / No-Show</span>
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <!-- Tabbed Waiting List & Skipped List -->
+        <section class="bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle rounded-md overflow-hidden" aria-label="Queue entries">
+          <!-- Tab Bar -->
+          <div class="flex items-center justify-between border-b border-light-outline-subtle dark:border-dark-outline-subtle px-md bg-light-surface-card dark:bg-dark-surface-card">
+            <div class="flex items-center gap-md" role="tablist" aria-label="Queue status lists">
+              <button type="button" role="tab" id="tab-waiting" aria-selected="true" aria-controls="panel-waiting" class="py-md border-b-2 border-charcoal-ink dark:border-dark-on-surface font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="title-sm">Waiting List (12)</span>
+              </button>
+              <button type="button" role="tab" id="tab-skipped" aria-selected="false" aria-controls="panel-skipped" class="py-md border-b-2 border-transparent font-headline text-title-sm text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="title-sm">Skipped List (3)</span>
+              </button>
+            </div>
+            <span class="font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted hidden sm:inline" data-design-text-token="mono-xs">AUTO-SYNCED</span>
+          </div>
+
+          <!-- Panel 1: Waiting List -->
+          <div id="panel-waiting" role="tabpanel" aria-labelledby="tab-waiting" class="divide-y divide-light-outline-subtle dark:divide-dark-outline-subtle">
+            <div class="px-md py-sm bg-light-surface-muted dark:bg-dark-surface-muted grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Token</span>
+              <span class="col-span-5 sm:col-span-4 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Customer</span>
+              <span class="hidden sm:block sm:col-span-3 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Source</span>
+              <span class="col-span-4 sm:col-span-3 text-right font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Wait Timer</span>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="title-sm">A-012</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">J. Patel</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">Web QR</span>
+              <span class="col-span-4 sm:col-span-3 text-right font-mono text-mono-sm tabular-nums text-light-vermilion-ink dark:text-dark-vermilion-ink" data-design-text-token="mono-sm">18m 12s</span>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="title-sm">A-013</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">R. Chen</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">Walk-in</span>
+              <span class="col-span-4 sm:col-span-3 text-right font-mono text-mono-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="mono-sm">15m 40s</span>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="title-sm">A-014</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">M. Kowalski</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">Web QR</span>
+              <span class="col-span-4 sm:col-span-3 text-right font-mono text-mono-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="mono-sm">13m 05s</span>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="title-sm">A-015</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">S. Alvarez</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">SMS Join</span>
+              <span class="col-span-4 sm:col-span-3 text-right font-mono text-mono-sm tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-sm">08m 49s</span>
+            </div>
+          </div>
+
+          <!-- Panel 2: Skipped List (Hidden by default) -->
+          <div id="panel-skipped" role="tabpanel" aria-labelledby="tab-skipped" class="hidden divide-y divide-light-outline-subtle dark:divide-dark-outline-subtle">
+            <div class="px-md py-sm bg-light-surface-muted dark:bg-dark-surface-muted grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Token</span>
+              <span class="col-span-5 sm:col-span-4 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Customer</span>
+              <span class="hidden sm:block sm:col-span-3 font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Skipped At</span>
+              <span class="col-span-4 sm:col-span-3 text-right font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Action</span>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-vermilion-ink dark:text-dark-vermilion-ink" data-design-text-token="title-sm">A-005</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">T. Nguyen</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">10:18 AM</span>
+              <div class="col-span-4 sm:col-span-3 flex justify-end">
+                <button type="button" class="px-md py-xs rounded border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Recall</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-vermilion-ink dark:text-dark-vermilion-ink" data-design-text-token="title-sm">A-008</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">L. Brooks</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">10:29 AM</span>
+              <div class="col-span-4 sm:col-span-3 flex justify-end">
+                <button type="button" class="px-md py-xs rounded border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Recall</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="px-md py-md grid grid-cols-12 gap-sm items-center">
+              <span class="col-span-3 sm:col-span-2 font-mono text-title-sm tabular-nums text-light-vermilion-ink dark:text-dark-vermilion-ink" data-design-text-token="title-sm">A-009</span>
+              <span class="col-span-5 sm:col-span-4 font-body text-body-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="body-md">E. Morales</span>
+              <span class="hidden sm:inline-flex sm:col-span-3 font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">10:36 AM</span>
+              <div class="col-span-4 sm:col-span-3 flex justify-end">
+                <button type="button" class="px-md py-xs rounded border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Recall</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var themeBtn = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+
+      function applyTheme(isDark) {
+        if (isDark) {
+          root.classList.add('dark');
+          if (themeIcon) themeIcon.textContent = 'light_mode';
+        } else {
+          root.classList.remove('dark');
+          if (themeIcon) themeIcon.textContent = 'dark_mode';
+        }
+      }
+
+      var saved = null;
+      try { saved = localStorage.getItem('queup-theme'); } catch (e) {}
+      if (saved === 'dark') {
+        applyTheme(true);
+      } else if (saved === 'light') {
+        applyTheme(false);
+      } else {
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        applyTheme(prefersDark);
+      }
+
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var nextDark = !root.classList.contains('dark');
+          applyTheme(nextDark);
+          try { localStorage.setItem('queup-theme', nextDark ? 'dark' : 'light'); } catch (e) {}
+        });
+      }
+
+      var tabWaiting = document.getElementById('tab-waiting');
+      var tabSkipped = document.getElementById('tab-skipped');
+      var panelWaiting = document.getElementById('panel-waiting');
+      var panelSkipped = document.getElementById('panel-skipped');
+
+      function activateTab(activeTab, inactiveTab, activePanel, inactivePanel) {
+        activeTab.setAttribute('aria-selected', 'true');
+        inactiveTab.setAttribute('aria-selected', 'false');
+        activeTab.classList.add('border-charcoal-ink', 'dark:border-dark-on-surface', 'text-light-on-surface', 'dark:text-dark-on-surface');
+        activeTab.classList.remove('border-transparent', 'text-light-on-surface-muted', 'dark:text-dark-on-surface-muted');
+        inactiveTab.classList.remove('border-charcoal-ink', 'dark:border-dark-on-surface', 'text-light-on-surface', 'dark:text-dark-on-surface');
+        inactiveTab.classList.add('border-transparent', 'text-light-on-surface-muted', 'dark:text-dark-on-surface-muted');
+        activePanel.classList.remove('hidden');
+        inactivePanel.classList.add('hidden');
+      }
+
+      tabWaiting.addEventListener('click', function () {
+        activateTab(tabWaiting, tabSkipped, panelWaiting, panelSkipped);
+      });
+      tabSkipped.addEventListener('click', function () {
+        activateTab(tabSkipped, tabWaiting, panelSkipped, panelWaiting);
+      });
+
+      var toggles = document.querySelectorAll('.queue-toggle');
+      toggles.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var isOpen = btn.getAttribute('aria-checked') === 'true';
+          var nextOpen = !isOpen;
+          btn.setAttribute('aria-checked', String(nextOpen));
+          var dot = btn.querySelector('span:first-child');
+          var label = btn.querySelector('span:last-child');
+          if (nextOpen) {
+            btn.className = 'queue-toggle inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change';
+            dot.className = 'w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald';
+            label.textContent = 'OPEN';
+          } else {
+            btn.className = 'queue-toggle inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-muted text-light-on-surface-muted dark:text-dark-on-surface-muted border border-light-outline-subtle dark:border-dark-outline-subtle font-mono text-mono-xs transition-colors duration-state-change';
+            dot.className = 'w-2 h-2 rounded-full bg-light-outline dark:bg-dark-outline';
+            label.textContent = 'CLOSED';
+          }
+        });
+      });
+
+      var queueButtons = document.querySelectorAll('[data-queue-select]');
+      var titleEl = document.getElementById('active-queue-title');
+      queueButtons.forEach(function (qBtn) {
+        qBtn.addEventListener('click', function () {
+          var name = qBtn.getAttribute('data-queue-select');
+          titleEl.textContent = name + ' Queue';
+          document.querySelectorAll('#queue-list > li').forEach(function (li) {
+            li.classList.remove('border-charcoal-ink', 'dark:border-dark-on-surface', 'bg-light-surface-muted', 'dark:bg-dark-surface-muted');
+            li.classList.add('border-light-outline-subtle', 'dark:border-dark-outline-subtle', 'bg-light-surface-card', 'dark:bg-dark-surface-card');
+          });
+          var parentLi = qBtn.closest('li');
+          parentLi.classList.remove('border-light-outline-subtle', 'dark:border-dark-outline-subtle', 'bg-light-surface-card', 'dark:bg-dark-surface-card');
+          parentLi.classList.add('border-charcoal-ink', 'dark:border-dark-on-surface', 'bg-light-surface-muted', 'dark:bg-dark-surface-muted');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

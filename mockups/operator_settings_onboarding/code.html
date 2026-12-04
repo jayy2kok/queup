@@ -1,0 +1,445 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QueUp — Operator Settings &amp; Onboarding</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'signal-vermilion': '#E84A27',
+        'signal-vermilion-soft': '#FFEDE9',
+        'signal-vermilion-ink': '#8B1900',
+        'live-emerald': '#15803D',
+        'live-emerald-soft': '#DCFCE7',
+        'live-emerald-ink': '#005323',
+        'amber-soft': '#FEF3C7',
+        'amber-ink': '#92400E',
+        'amber-border': '#D97706',
+        'warm-ivory': '#F9F8F4',
+        'charcoal-ink': '#111315',
+        'light-primary': '#B52603',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#F9F8F4',
+        'light-on-surface': '#111315',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#111315',
+        'light-surface-muted': '#EFECE6',
+        'light-on-surface-muted': '#5A6068',
+        'light-outline': '#C7C7C3',
+        'light-outline-subtle': '#DCD8CE',
+        'light-cta-vermilion': '#E84A27',
+        'light-ready-emerald': '#15803D',
+        'light-emerald-soft': '#DCFCE7',
+        'light-emerald-ink': '#005323',
+        'light-vermilion-soft': '#FFEDE9',
+        'light-vermilion-ink': '#8B1900',
+        'light-amber-soft': '#FEF3C7',
+        'light-amber-ink': '#92400E',
+        'light-amber-border': '#D97706',
+        'dark-primary': '#FF8B70',
+        'dark-on-primary': '#3D0600',
+        'dark-surface': '#0D1014',
+        'dark-on-surface': '#F9F8F4',
+        'dark-surface-card': '#171B22',
+        'dark-on-surface-card': '#F9F8F4',
+        'dark-surface-muted': '#202630',
+        'dark-on-surface-muted': '#9CA3AF',
+        'dark-outline': '#3E4654',
+        'dark-outline-subtle': '#2B323D',
+        'dark-cta-vermilion': '#FF5C38',
+        'dark-ready-emerald': '#22C55E',
+        'dark-emerald-soft': '#052E16',
+        'dark-emerald-ink': '#86EFAC',
+        'dark-vermilion-soft': '#3B1209',
+        'dark-vermilion-ink': '#FFB4A3',
+        'dark-amber-soft': '#3B2506',
+        'dark-amber-ink': '#FCD34D',
+        'dark-amber-border': '#D97706',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'tv': ['"JetBrains Mono"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Space Grotesk"', 'sans-serif'],
+      },
+      fontSize: {
+        'tv-token': ['88px', { lineHeight: '92px', letterSpacing: '-3px', fontWeight: '700' }],
+        'tv-token-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-display': ['56px', { lineHeight: '60px', letterSpacing: '-2px', fontWeight: '700' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-state-change">
+  <div class="min-h-[1024px] w-full flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Compact Top Header -->
+    <header class="bg-light-surface-card dark:bg-dark-surface-card border-b border-light-outline-subtle dark:border-dark-outline-subtle px-lg py-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-md">
+        <!-- Brand & Shop Name -->
+        <div class="flex flex-wrap items-center gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="px-sm py-xs rounded bg-charcoal-ink dark:bg-dark-surface-muted border border-transparent dark:border-dark-outline-subtle text-light-surface-card dark:text-dark-on-surface font-mono text-mono-xs tracking-wider uppercase" data-design-text-token="mono-xs">QueUp</span>
+            <span class="text-light-outline dark:text-dark-outline" aria-hidden="true">|</span>
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">City Dental Clinic</h1>
+          </div>
+        </div>
+
+        <!-- Header Utility Actions -->
+        <div class="flex flex-wrap items-center gap-sm">
+          <a href="../tv-display-board/TvDisplayBoard.html" class="inline-flex items-center gap-xs px-md py-sm rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">open_in_new</span>
+            <span data-design-text-token="label-md">Open TV Board</span>
+          </a>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-xs px-md py-sm rounded border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-md">Download QR Poster</span>
+          </button>
+
+          <!-- Compact Sun/Moon Theme Toggle -->
+          <button type="button" id="theme-toggle" aria-label="Toggle color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+            <span class="material-symbols-outlined text-title-sm" id="theme-icon" aria-hidden="true">dark_mode</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="max-w-7xl mx-auto mt-md pt-sm border-t border-light-outline-subtle dark:border-dark-outline-subtle flex flex-wrap items-center gap-sm" aria-label="Operator dashboard sections">
+        <a href="../operator-dashboard/OperatorDashboard.html" class="px-md py-xs rounded font-label text-label-md text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Live Deck</span>
+        </a>
+        <a href="#appointments" class="px-md py-xs rounded font-label text-label-md text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Appointments</span>
+        </a>
+        <a href="#analytics" class="px-md py-xs rounded font-label text-label-md text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Analytics</span>
+        </a>
+        <span aria-current="page" class="px-md py-xs rounded bg-charcoal-ink dark:bg-dark-on-surface text-light-surface-card dark:text-dark-surface font-label text-label-md">
+          <span data-design-text-token="label-md">Settings</span>
+        </span>
+      </nav>
+    </header>
+
+    <!-- Main Two-Column Settings Workspace -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-lg py-lg flex flex-col gap-lg">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-lg items-start">
+
+        <!-- Left Column -->
+        <div class="flex flex-col gap-lg">
+
+          <!-- Card 1: Shop Profile & Discovery -->
+          <section class="rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-lg flex flex-col gap-md" aria-labelledby="heading-shop-profile">
+            <div class="flex items-center justify-between gap-sm pb-sm border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+              <h2 id="heading-shop-profile" class="font-headline text-headline-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-md">Shop Profile &amp; Discovery</h2>
+              <span class="font-mono text-mono-xs text-light-emerald-ink dark:text-dark-emerald-ink uppercase" data-design-text-token="mono-xs">VERIFIED</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+              <div class="flex flex-col gap-xs">
+                <label for="shop-name" class="font-label text-label-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="label-md">Shop Name</label>
+                <input type="text" id="shop-name" value="City Dental Clinic" class="w-full px-md py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:border-charcoal-ink dark:focus:border-dark-on-surface focus:ring-0">
+              </div>
+
+              <div class="flex flex-col gap-xs">
+                <label for="shop-category" class="font-label text-label-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="label-md">Category</label>
+                <select id="shop-category" class="w-full px-md py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:border-charcoal-ink dark:focus:border-dark-on-surface focus:ring-0">
+                  <option selected>Clinics &amp; Healthcare</option>
+                  <option>Banks &amp; Financial</option>
+                  <option>Restaurants &amp; Cafes</option>
+                  <option>Government Offices</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-xs">
+              <label for="shop-address" class="font-label text-label-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="label-md">Address</label>
+              <input type="text" id="shop-address" value="420 Market St, Suite 210, San Francisco, CA" class="w-full px-md py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:border-charcoal-ink dark:focus:border-dark-on-surface focus:ring-0">
+            </div>
+
+            <!-- Switch Toggle: List in Public QueUp Directory -->
+            <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle p-md flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">List in Public QueUp Directory</span>
+                <span class="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty" data-design-text-token="body-sm">Allow nearby customers to discover and join queues online.</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="List in Public QueUp Directory" class="setting-switch shrink-0 inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft border border-light-ready-emerald dark:border-dark-ready-emerald text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change">
+                <span class="w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+                <span class="switch-label" data-design-text-token="mono-xs">ON</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Card 2: Multi-Queue Configuration -->
+          <section class="rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-lg flex flex-col gap-md" aria-labelledby="heading-multi-queue">
+            <div class="flex flex-wrap items-center justify-between gap-sm pb-sm border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+              <h2 id="heading-multi-queue" class="font-headline text-headline-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-md">Multi-Queue Configuration</h2>
+              <button type="button" class="inline-flex items-center gap-xs px-md py-xs rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-body-sm transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted">
+                <span data-design-text-token="body-sm">+ Create Queue</span>
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-sm">
+              <!-- Queue Row 1 -->
+              <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle p-md flex flex-wrap items-center justify-between gap-sm">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">General</span>
+                  <span class="font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">Prefix A • Notify 2 ahead • 4m avg</span>
+                </div>
+                <button type="button" class="inline-flex items-center gap-xs px-sm py-xs rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-body-sm hover:border-charcoal-ink dark:hover:border-dark-on-surface">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">edit</span>
+                  <span data-design-text-token="body-sm">Edit</span>
+                </button>
+              </div>
+
+              <!-- Queue Row 2 -->
+              <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle p-md flex flex-wrap items-center justify-between gap-sm">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Priority</span>
+                  <span class="font-mono text-mono-xs tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">Prefix B • Notify 1 ahead • 5m avg</span>
+                </div>
+                <button type="button" class="inline-flex items-center gap-xs px-sm py-xs rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-body-sm hover:border-charcoal-ink dark:hover:border-dark-on-surface">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">edit</span>
+                  <span data-design-text-token="body-sm">Edit</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- Right Column -->
+        <div class="flex flex-col gap-lg">
+
+          <!-- Card 3: Proximity Geo-Fencing -->
+          <section class="rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-lg flex flex-col gap-md" aria-labelledby="heading-geofence">
+            <div class="flex items-center justify-between gap-sm pb-sm border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+              <h2 id="heading-geofence" class="font-headline text-headline-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-md">Proximity Geo-Fencing</h2>
+              <span class="font-mono text-mono-xs text-light-amber-ink dark:text-dark-amber-ink uppercase" data-design-text-token="mono-xs">ON-SITE CHECK</span>
+            </div>
+
+            <!-- Geo-fence Toggle -->
+            <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle p-md flex items-center justify-between gap-md">
+              <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface text-pretty" data-design-text-token="title-sm">Require customers to be near shop to join online</span>
+              <button type="button" role="switch" aria-checked="true" aria-label="Require customers to be near shop to join online" class="setting-switch shrink-0 inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft border border-light-ready-emerald dark:border-dark-ready-emerald text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change">
+                <span class="w-2 h-2 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+                <span class="switch-label" data-design-text-token="mono-xs">ON</span>
+              </button>
+            </div>
+
+            <!-- Latitude / Longitude Preview Card -->
+            <div class="rounded bg-light-surface-muted dark:bg-dark-surface-muted border border-light-outline-subtle dark:border-dark-outline-subtle p-md flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-headline-md text-light-on-surface dark:text-dark-on-surface shrink-0" aria-hidden="true">my_location</span>
+                <div class="flex flex-col gap-xs">
+                  <span class="font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Shop Coordinates</span>
+                  <span class="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">37.7897° N, 122.4014° W</span>
+                </div>
+              </div>
+              <span class="font-mono text-mono-xs text-light-emerald-ink dark:text-dark-emerald-ink uppercase" data-design-text-token="mono-xs">LOCKED</span>
+            </div>
+
+            <!-- Radius Selector Pills -->
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="label-md">Allowed Radius</span>
+              <div class="grid grid-cols-4 gap-sm" role="radiogroup" aria-label="Allowed geo-fence radius">
+                <button type="button" role="radio" aria-checked="false" class="radius-pill px-sm py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs tabular-nums text-center hover:border-charcoal-ink dark:hover:border-dark-on-surface">
+                  <span data-design-text-token="mono-xs">100m</span>
+                </button>
+                <button type="button" role="radio" aria-checked="true" class="radius-pill px-sm py-sm rounded bg-charcoal-ink dark:bg-dark-on-surface border border-charcoal-ink dark:border-dark-on-surface text-light-surface-card dark:text-dark-surface font-mono text-mono-xs tabular-nums text-center">
+                  <span data-design-text-token="mono-xs">250m</span>
+                </button>
+                <button type="button" role="radio" aria-checked="false" class="radius-pill px-sm py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs tabular-nums text-center hover:border-charcoal-ink dark:hover:border-dark-on-surface">
+                  <span data-design-text-token="mono-xs">500m</span>
+                </button>
+                <button type="button" role="radio" aria-checked="false" class="radius-pill px-sm py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs tabular-nums text-center hover:border-charcoal-ink dark:hover:border-dark-on-surface">
+                  <span data-design-text-token="mono-xs">1 km</span>
+                </button>
+              </div>
+            </div>
+
+            <p class="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="body-sm">Walk-ins added by staff bypass geo-fencing.</p>
+          </section>
+
+          <!-- Card 4: Shop QR Code & Poster -->
+          <section class="rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-lg flex flex-col gap-md" aria-labelledby="heading-qr-poster">
+            <div class="flex items-center justify-between gap-sm pb-sm border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+              <h2 id="heading-qr-poster" class="font-headline text-headline-md text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-md">Shop QR Code &amp; Poster</h2>
+              <span class="font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="mono-xs">/s/city-dental-clinic</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-md">
+              <!-- Scannable QR Preview -->
+              <div class="p-sm rounded bg-light-surface-card border border-light-outline-subtle shrink-0" aria-label="QR code for /s/city-dental-clinic">
+                <svg width="96" height="96" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shop QR Code">
+                  <rect width="21" height="21" fill="#FFFFFF"></rect>
+                  <path fill="#111315" d="M1 1h7v7H1V1zm1 1v5h5V2H2zm1 1h3v3H3V3zm10-2h7v7h-7V1zm1 1v5h5V2h-5zm1 1h3v3h-3V3zM1 13h7v7H1v-7zm1 1v5h5v-5H2zm1 1h3v3H3v-3zm6-13h2v2H9V1zm0 4h2v2H9V5zm2 2h1v2h-1V7zM9 9h2v2H9V9zm3 0h2v1h-2V9zm3 0h2v2h-2V9zm3 0h2v1h-2V9zM1 9h2v2H1V9zm3 1h2v1H4v-1zm3-1h1v2H7V9zm2 3h2v2H9v-2zm3 1h2v2h-2v-2zm3-1h2v2h-2v-2zm3 1h2v1h-2v-1zm-9 3h2v2H9v-2zm3 2h2v2h-2v-2zm3-1h2v2h-2v-1zm3 1h2v2h-2v-2z"></path>
+                </svg>
+              </div>
+
+              <div class="flex-1 flex flex-col gap-sm w-full">
+                <p class="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty" data-design-text-token="body-sm">Print and place at your reception desk so walk-in patients can scan to join.</p>
+
+                <div class="flex flex-wrap items-center gap-sm">
+                  <button type="button" class="inline-flex items-center gap-xs px-md py-sm rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-body-sm transition-colors duration-state-change hover:bg-light-surface-muted dark:hover:bg-dark-surface-muted">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">picture_as_pdf</span>
+                    <span data-design-text-token="body-sm">Download Print Poster (PDF)</span>
+                  </button>
+
+                  <button type="button" id="copy-link-btn" class="inline-flex items-center gap-xs px-md py-sm rounded border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface dark:text-dark-on-surface font-label text-body-sm transition-colors duration-state-change hover:border-charcoal-ink dark:hover:border-dark-on-surface">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">content_copy</span>
+                    <span id="copy-link-label" data-design-text-token="body-sm">Copy Link</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- Bottom-Right Solid Vermilion Save Settings Button -->
+      <div class="flex items-center justify-end pt-sm border-t border-light-outline-subtle dark:border-dark-outline-subtle">
+        <!-- COMPONENT: button-primary -->
+        <button type="button" id="save-settings-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-sm px-xl py-md rounded bg-light-cta-vermilion dark:bg-dark-cta-vermilion text-charcoal-ink font-label text-label-md transition-opacity duration-state-change hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+          <span id="save-settings-label" data-design-text-token="label-md">Save Settings</span>
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('theme-toggle');
+      var icon = document.getElementById('theme-icon');
+
+      function applyTheme(isDark) {
+        if (isDark) {
+          root.classList.add('dark');
+          if (icon) icon.textContent = 'light_mode';
+        } else {
+          root.classList.remove('dark');
+          if (icon) icon.textContent = 'dark_mode';
+        }
+      }
+
+      var saved = null;
+      try { saved = localStorage.getItem('queup-theme'); } catch (e) {}
+      if (saved === 'dark') {
+        applyTheme(true);
+      } else if (saved === 'light') {
+        applyTheme(false);
+      } else {
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        applyTheme(prefersDark);
+      }
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var nextDark = !root.classList.contains('dark');
+          applyTheme(nextDark);
+          try { localStorage.setItem('queup-theme', nextDark ? 'dark' : 'light'); } catch (e) {}
+        });
+      }
+
+      var switches = document.querySelectorAll('.setting-switch');
+      var onClass = 'setting-switch shrink-0 inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-emerald-soft dark:bg-dark-emerald-soft border border-light-ready-emerald dark:border-dark-ready-emerald text-light-emerald-ink dark:text-dark-emerald-ink font-mono text-mono-xs transition-colors duration-state-change';
+      var offClass = 'setting-switch shrink-0 inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-muted border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface-muted dark:text-dark-on-surface-muted font-mono text-mono-xs transition-colors duration-state-change';
+
+      switches.forEach(function (sw) {
+        sw.addEventListener('click', function () {
+          var next = sw.getAttribute('aria-checked') !== 'true';
+          sw.setAttribute('aria-checked', String(next));
+          sw.className = next ? onClass : offClass;
+          var lbl = sw.querySelector('.switch-label');
+          if (lbl) lbl.textContent = next ? 'ON' : 'OFF';
+        });
+      });
+
+      var radiusPills = document.querySelectorAll('.radius-pill');
+      var activeRadiusClass = 'radius-pill px-sm py-sm rounded bg-charcoal-ink dark:bg-dark-on-surface border border-charcoal-ink dark:border-dark-on-surface text-light-surface-card dark:text-dark-surface font-mono text-mono-xs tabular-nums text-center';
+      var inactiveRadiusClass = 'radius-pill px-sm py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface dark:text-dark-on-surface font-mono text-mono-xs tabular-nums text-center hover:border-charcoal-ink dark:hover:border-dark-on-surface';
+
+      radiusPills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          radiusPills.forEach(function (p) {
+            var selected = p === pill;
+            p.setAttribute('aria-checked', String(selected));
+            p.className = selected ? activeRadiusClass : inactiveRadiusClass;
+          });
+        });
+      });
+
+      var copyBtn = document.getElementById('copy-link-btn');
+      var copyLbl = document.getElementById('copy-link-label');
+      if (copyBtn && copyLbl) {
+        copyBtn.addEventListener('click', function () {
+          copyLbl.textContent = 'Copied';
+        });
+      }
+
+      var saveBtn = document.getElementById('save-settings-btn');
+      var saveLbl = document.getElementById('save-settings-label');
+      if (saveBtn && saveLbl) {
+        saveBtn.addEventListener('click', function () {
+          saveLbl.textContent = 'Settings Saved';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -14,7 +14,7 @@
 - [x] Document Data Model & Token Lifecycle (`plan/ERD.md`)
 - [x] Define UI/UX Design System & Stitch Prompts (`plan/design.md`)
 - [x] Finalize Testing Strategy & Verification Plan (`plan/architecture.md`)
-- [ ] Generate & review Stitch UI mockups from prompts in `plan/design.md`
+- [x] Generate & review Stitch UI mockups from prompts in `plan/design.md` (10 screens exported in `mockups/`)
 
 ---
 

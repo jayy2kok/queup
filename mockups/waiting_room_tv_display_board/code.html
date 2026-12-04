@@ -1,0 +1,346 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QueUp — Waiting Room TV Display Board</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'signal-vermilion': '#E84A27',
+        'signal-vermilion-soft': '#FFEDE9',
+        'signal-vermilion-ink': '#8B1900',
+        'live-emerald': '#15803D',
+        'live-emerald-soft': '#DCFCE7',
+        'live-emerald-ink': '#005323',
+        'amber-soft': '#FEF3C7',
+        'amber-ink': '#92400E',
+        'amber-border': '#D97706',
+        'warm-ivory': '#F9F8F4',
+        'charcoal-ink': '#111315',
+        'light-primary': '#B52603',
+        'light-on-primary': '#FFFFFF',
+        'light-surface': '#F9F8F4',
+        'light-on-surface': '#111315',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#111315',
+        'light-surface-muted': '#EFECE6',
+        'light-on-surface-muted': '#5A6068',
+        'light-outline': '#C7C7C3',
+        'light-outline-subtle': '#DCD8CE',
+        'light-cta-vermilion': '#E84A27',
+        'light-ready-emerald': '#15803D',
+        'light-emerald-soft': '#DCFCE7',
+        'light-emerald-ink': '#005323',
+        'light-vermilion-soft': '#FFEDE9',
+        'light-vermilion-ink': '#8B1900',
+        'light-amber-soft': '#FEF3C7',
+        'light-amber-ink': '#92400E',
+        'light-amber-border': '#D97706',
+        'dark-primary': '#FF8B70',
+        'dark-on-primary': '#3D0600',
+        'dark-surface': '#0D1014',
+        'dark-on-surface': '#F9F8F4',
+        'dark-surface-card': '#171B22',
+        'dark-on-surface-card': '#F9F8F4',
+        'dark-surface-muted': '#202630',
+        'dark-on-surface-muted': '#9CA3AF',
+        'dark-outline': '#3E4654',
+        'dark-outline-subtle': '#2B323D',
+        'dark-cta-vermilion': '#FF5C38',
+        'dark-ready-emerald': '#22C55E',
+        'dark-emerald-soft': '#052E16',
+        'dark-emerald-ink': '#86EFAC',
+        'dark-vermilion-soft': '#3B1209',
+        'dark-vermilion-ink': '#FFB4A3',
+        'dark-amber-soft': '#3B2506',
+        'dark-amber-ink': '#FCD34D',
+        'dark-amber-border': '#D97706',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'tv': ['"JetBrains Mono"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Space Grotesk"', 'sans-serif'],
+      },
+      fontSize: {
+        'tv-token': ['88px', { lineHeight: '92px', letterSpacing: '-3px', fontWeight: '700' }],
+        'tv-token-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'mono-display': ['56px', { lineHeight: '60px', letterSpacing: '-2px', fontWeight: '700' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full px-xl py-lg flex flex-col justify-between gap-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Bar -->
+    <header class="flex items-center justify-between gap-lg pb-md border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+      <div class="flex items-center gap-md">
+        <span class="px-md py-xs rounded bg-signal-vermilion text-charcoal-ink font-mono text-headline-md tracking-wider uppercase" data-design-text-token="headline-md">QueUp</span>
+        <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">City Dental Clinic</h1>
+      </div>
+
+      <div class="flex items-center gap-md">
+        <!-- Subtle Audio-Chime Status -->
+        <div class="inline-flex items-center gap-sm px-md py-sm rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle">
+          <span class="material-symbols-outlined text-light-ready-emerald dark:text-dark-ready-emerald text-headline-md" aria-hidden="true">volume_up</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">Chime Active</span>
+        </div>
+
+        <!-- Current Local Time -->
+        <time datetime="10:42" class="font-mono text-headline-lg tabular-nums text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">10:42 AM</time>
+
+        <!-- Subtle Daylight / Dark Mode Toggle -->
+        <button type="button" id="tv-theme-toggle" aria-label="Toggle Daylight Mode" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal-ink dark:focus-visible:outline-dark-on-surface">
+          <span class="material-symbols-outlined text-title-sm" id="tv-theme-icon" aria-hidden="true">light_mode</span>
+          <span class="font-mono text-mono-xs uppercase" id="tv-theme-label" data-design-text-token="mono-xs">Daylight</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 60% / 40% Split Layout -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-xl items-stretch">
+
+      <!-- Left 60% Panel (7/12): NOW SERVING -->
+      <section class="lg:col-span-7 flex flex-col gap-md" aria-label="Now serving">
+        <div class="flex items-center justify-between gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="w-3 h-3 rounded-full bg-light-ready-emerald dark:bg-dark-ready-emerald" aria-hidden="true"></span>
+            <h2 class="font-headline text-headline-lg tracking-wide uppercase text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">NOW SERVING</h2>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">PROCEED TO ASSIGNED DESK</span>
+        </div>
+
+        <div class="flex-1 grid grid-cols-1 gap-md">
+          <!-- Card 1: Newly Called Token (Vermilion Highlight Border) -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-tv-serving" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border-2 border-light-cta-vermilion dark:border-dark-cta-vermilion p-xl flex items-center justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center gap-sm">
+                <span class="px-sm py-xs rounded-full bg-light-cta-vermilion dark:bg-dark-cta-vermilion text-charcoal-ink font-mono text-mono-sm uppercase" data-design-text-token="mono-sm">JUST CALLED</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">DESK 01</span>
+              </div>
+              <h3 class="font-headline text-headline-lg text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">General Consultation</h3>
+            </div>
+
+            <p class="font-tv text-tv-token-mobile lg:text-tv-token tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="tv-token">A-011</p>
+          </article>
+
+          <!-- Card 2: Priority Care -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-tv-serving" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-xl flex items-center justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <span class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">DESK 02</span>
+              <h3 class="font-headline text-headline-lg text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">Priority Care</h3>
+            </div>
+
+            <p class="font-tv text-tv-token-mobile lg:text-tv-token tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="tv-token">B-004</p>
+          </article>
+
+          <!-- Card 3: Appointments -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-tv-serving" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-xl flex items-center justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <span class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">ROOM 04</span>
+              <h3 class="font-headline text-headline-lg text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">Appointments</h3>
+            </div>
+
+            <p class="font-tv text-tv-token-mobile lg:text-tv-token tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="tv-token">C-002</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Right 40% Panel (5/12): 50/50 Split — NEXT IN LINE + Large Far-Scan QR Code Card -->
+      <aside class="lg:col-span-5 grid grid-rows-2 gap-lg" aria-label="Next in line and QR check-in">
+        <!-- Top Half: Upcoming Tokens List -->
+        <div class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-lg flex flex-col justify-between gap-sm">
+          <div class="flex items-center justify-between gap-md pb-sm border-b border-light-outline-subtle dark:border-dark-outline-subtle">
+            <h2 class="font-headline text-headline-lg tracking-wide uppercase text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">NEXT IN LINE</h2>
+            <span class="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-sm">EST. WAIT</span>
+          </div>
+
+          <ul class="flex-1 flex flex-col justify-between divide-y divide-light-outline-subtle dark:divide-dark-outline-subtle">
+            <li class="py-sm flex items-center justify-between gap-md">
+              <div class="flex items-center gap-md">
+                <span class="font-mono text-headline-lg tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">A-012</span>
+                <span class="px-sm py-xs rounded bg-light-surface-muted dark:bg-dark-surface-muted font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="body-sm">General</span>
+              </div>
+              <span class="font-mono text-headline-md tabular-nums text-light-vermilion-ink dark:text-dark-primary" data-design-text-token="headline-md">~4 min</span>
+            </li>
+
+            <li class="py-sm flex items-center justify-between gap-md">
+              <div class="flex items-center gap-md">
+                <span class="font-mono text-headline-lg tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">B-005</span>
+                <span class="px-sm py-xs rounded bg-light-surface-muted dark:bg-dark-surface-muted font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="body-sm">Priority</span>
+              </div>
+              <span class="font-mono text-headline-md tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="headline-md">~6 min</span>
+            </li>
+
+            <li class="py-sm flex items-center justify-between gap-md">
+              <div class="flex items-center gap-md">
+                <span class="font-mono text-headline-lg tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">A-013</span>
+                <span class="px-sm py-xs rounded bg-light-surface-muted dark:bg-dark-surface-muted font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="body-sm">General</span>
+              </div>
+              <span class="font-mono text-headline-md tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="headline-md">~9 min</span>
+            </li>
+
+            <li class="py-sm flex items-center justify-between gap-md">
+              <div class="flex items-center gap-md">
+                <span class="font-mono text-headline-lg tabular-nums text-light-on-surface-card dark:text-dark-on-surface-card" data-design-text-token="headline-lg">A-014</span>
+                <span class="px-sm py-xs rounded bg-light-surface-muted dark:bg-dark-surface-muted font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="body-sm">General</span>
+              </div>
+              <span class="font-mono text-headline-md tabular-nums text-light-on-surface-muted dark:text-dark-on-surface-muted" data-design-text-token="headline-md">~16 min</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Bottom Half: Large Far-Scannable QR Code Card -->
+        <div class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline-subtle dark:border-dark-outline-subtle p-xl flex items-center justify-between gap-xl">
+          <!-- Oversized High-Contrast SVG QR Code with Quiet Zone -->
+          <div class="p-md rounded-md bg-light-surface-card border-2 border-light-cta-vermilion dark:border-dark-cta-vermilion shrink-0" aria-label="QR Code to join queue">
+            <svg width="240" height="240" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QueUp check-in QR code">
+              <rect width="28" height="28" fill="#FFFFFF"></rect>
+              <!-- Top-left finder -->
+              <rect x="2" y="2" width="7" height="7" fill="#111315"></rect>
+              <rect x="3" y="3" width="5" height="5" fill="#FFFFFF"></rect>
+              <rect x="4" y="4" width="3" height="3" fill="#111315"></rect>
+              <!-- Top-right finder -->
+              <rect x="19" y="2" width="7" height="7" fill="#111315"></rect>
+              <rect x="20" y="3" width="5" height="5" fill="#FFFFFF"></rect>
+              <rect x="21" y="4" width="3" height="3" fill="#111315"></rect>
+              <!-- Bottom-left finder -->
+              <rect x="2" y="19" width="7" height="7" fill="#111315"></rect>
+              <rect x="3" y="20" width="5" height="5" fill="#FFFFFF"></rect>
+              <rect x="4" y="21" width="3" height="3" fill="#111315"></rect>
+              <!-- Data modules -->
+              <rect x="11" y="2" width="2" height="2" fill="#111315"></rect>
+              <rect x="15" y="2" width="2" height="2" fill="#111315"></rect>
+              <rect x="11" y="6" width="2" height="2" fill="#111315"></rect>
+              <rect x="13" y="4" width="2" height="2" fill="#111315"></rect>
+              <rect x="15" y="6" width="2" height="2" fill="#111315"></rect>
+              <rect x="2" y="11" width="2" height="2" fill="#111315"></rect>
+              <rect x="6" y="11" width="2" height="2" fill="#111315"></rect>
+              <rect x="4" y="13" width="2" height="2" fill="#111315"></rect>
+              <rect x="2" y="15" width="2" height="2" fill="#111315"></rect>
+              <rect x="6" y="15" width="2" height="2" fill="#111315"></rect>
+              <rect x="11" y="11" width="6" height="6" fill="#E84A27"></rect>
+              <rect x="13" y="13" width="2" height="2" fill="#FFFFFF"></rect>
+              <rect x="19" y="11" width="2" height="2" fill="#111315"></rect>
+              <rect x="23" y="11" width="3" height="2" fill="#111315"></rect>
+              <rect x="21" y="13" width="2" height="2" fill="#111315"></rect>
+              <rect x="19" y="15" width="2" height="2" fill="#111315"></rect>
+              <rect x="24" y="15" width="2" height="2" fill="#111315"></rect>
+              <rect x="11" y="19" width="2" height="2" fill="#111315"></rect>
+              <rect x="15" y="19" width="2" height="2" fill="#111315"></rect>
+              <rect x="13" y="21" width="2" height="2" fill="#111315"></rect>
+              <rect x="11" y="24" width="2" height="2" fill="#111315"></rect>
+              <rect x="15" y="24" width="2" height="2" fill="#111315"></rect>
+              <rect x="19" y="19" width="3" height="3" fill="#111315"></rect>
+              <rect x="24" y="19" width="2" height="2" fill="#111315"></rect>
+              <rect x="22" y="22" width="2" height="2" fill="#111315"></rect>
+              <rect x="19" y="24" width="2" height="2" fill="#111315"></rect>
+              <rect x="24" y="24" width="2" height="2" fill="#111315"></rect>
+            </svg>
+          </div>
+
+          <div class="flex flex-col gap-md">
+            <span class="self-start px-sm py-xs rounded-full bg-light-vermilion-soft dark:bg-dark-vermilion-soft font-mono text-mono-sm text-light-vermilion-ink dark:text-dark-vermilion-ink uppercase" data-design-text-token="mono-sm">MOBILE CHECK-IN</span>
+            <h3 class="font-headline text-mono-display-mobile text-light-on-surface-card dark:text-dark-on-surface-card text-balance" data-design-text-token="mono-display-mobile">Scan to Join Queue on Your Phone</h3>
+            <p class="font-body text-body-md text-light-on-surface-muted dark:text-dark-on-surface-muted text-pretty" data-design-text-token="body-md">Point your camera from anywhere in the lobby to get a live token &amp; SMS alerts.</p>
+          </div>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('tv-theme-toggle');
+      var icon = document.getElementById('tv-theme-icon');
+      var label = document.getElementById('tv-theme-label');
+
+      function applyTvTheme(isDark) {
+        if (isDark) {
+          root.classList.add('dark');
+          if (icon) icon.textContent = 'light_mode';
+          if (label) label.textContent = 'Daylight';
+        } else {
+          root.classList.remove('dark');
+          if (icon) icon.textContent = 'dark_mode';
+          if (label) label.textContent = 'Dark';
+        }
+      }
+
+      var saved = null;
+      try { saved = localStorage.getItem('queup-tv-theme'); } catch (e) {}
+      if (saved === 'light') {
+        applyTvTheme(false);
+      } else {
+        applyTvTheme(true);
+      }
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var nextDark = !root.classList.contains('dark');
+          applyTvTheme(nextDark);
+          try { localStorage.setItem('queup-tv-theme', nextDark ? 'dark' : 'light'); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
