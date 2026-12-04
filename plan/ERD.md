@@ -87,8 +87,10 @@ erDiagram
         varchar customer_name
         timestamptz slot_start
         timestamptz slot_end
+        varchar booking_code
         varchar status
         timestamptz created_at
+        timestamptz updated_at
     }
 
     OTP_VERIFICATION {

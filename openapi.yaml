@@ -235,6 +235,7 @@ paths:
           schema:
             type: number
             format: double
+            minimum: 0
       responses:
         '200':
           description: A page of public directory results.
@@ -1304,12 +1305,15 @@ components:
         avgServiceSec:
           type: integer
           format: int32
+          minimum: 1
         notifyAheadCount:
           type: integer
           format: int32
+          minimum: 0
         appointmentSlotMinutes:
           type: integer
           format: int32
+          minimum: 0
           description: Slot length in minutes; set above zero to enable appointment booking.
         appointmentOpenTime:
           type: string
@@ -1335,12 +1339,15 @@ components:
         avgServiceSec:
           type: integer
           format: int32
+          minimum: 1
         notifyAheadCount:
           type: integer
           format: int32
+          minimum: 0
         appointmentSlotMinutes:
           type: integer
           format: int32
+          minimum: 0
           description: Slot length in minutes; zero disables appointment booking.
         appointmentOpenTime:
           type: string
