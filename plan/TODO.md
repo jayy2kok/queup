@@ -39,7 +39,8 @@
 ---
 
 ## Milestone 2: Backend Core Implementation (Spring Boot 4.x)
-- [ ] Flyway migration `V1__init_schema.sql` matching `plan/ERD.md` (including `customer_profile`)
+- [x] Flyway migration `V1__init_schema.sql` matching `plan/ERD.md` (including `customer_profile`)
+- [x] Foundation infrastructure (`5f62326`): JPA entities/repositories, entry-row locking, JWT/session security (`JwtService`, cookie+bearer filter, principals, BCrypt), `SseBroadcaster`, `TokenLifecycleEvent` publisher, notification dispatch seam, `ApiException` hierarchy + advice, appointment-config columns documented in `plan/ERD.md`
 - [ ] `auth` module: One-time OTP login, rate limiting, `customer_profile` upsert, 30-day `HttpOnly` cookie + Bearer JWT support (`/auth/me`, `/auth/logout`)
 - [ ] `business` module: Onboarding, QR slug generation, public directory search, geo-fence settings
 - [ ] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `complete` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster
