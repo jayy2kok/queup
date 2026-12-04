@@ -57,18 +57,26 @@
 ---
 
 ## Milestone 3: Frontend PWA & TV Display (React + TypeScript)
-- [ ] Implement Civic Swiss Ticket CSS tokens & typography (`Space Grotesk`, `JetBrains Mono`, `Plus Jakarta Sans`)
-- [ ] Customer PWA: Shop Directory, QR Landing, One-Time OTP Login + Remembered Name/Profile (`HttpOnly` cookie + `localStorage`), 1-Tap Queue Join, Live Perforated Ticket (SSE + audio/web alerts + Re-join if Skipped), Appointment Booking
-- [ ] Business Dashboard: Queue Control Deck (`Call Next`, `Serve`, `Skip`, `Recall`, `+ Walk-in`), Appointment Check-in, Geo-fence & Queue Settings, Printable QR Poster, Daily Analytics
-- [ ] TV Display Mode (`/tv/:slug`): Fullscreen dark-mode board with masked PII and audio chime
+- [x] Implement Civic Swiss Ticket CSS tokens & typography (`Space Grotesk`, `JetBrains Mono`, `Plus Jakarta Sans`)
+- [x] Customer PWA: Shop Directory, QR Landing, One-Time OTP Login + Remembered Name/Profile (`HttpOnly` cookie + `localStorage`), 1-Tap Queue Join, Live Perforated Ticket (SSE + audio/web alerts + Re-join if Skipped), Appointment Booking
+- [x] Business Dashboard: Queue Control Deck (`Call Next`, `Serve`, `Skip`, `Recall`, `+ Walk-in`), Appointment Check-in, Geo-fence & Queue Settings, Printable QR Poster, Daily Analytics
+- [x] TV Display Mode (`/tv/:slug`): Fullscreen dark-mode board with masked PII and audio chime
+
+> **Milestone 3 verification status:** All pages committed (`7bc6224` foundation, `839d21e` pages). The 1-Tap join, re-join, geo-fence, appointment booking, control deck, and daily analytics behaviours are exercised end-to-end by the Milestone 4 Playwright suite (8/8 green) and by Vitest/RTL component tests.
 
 ---
 
 ## Milestone 4: Verification & Quality Gates
-- [ ] Backend gate: `mvn clean compile checkstyle:check test`
-- [ ] Frontend gate: `npm run lint && npx prettier --check .`
-- [ ] Frontend component tests (Vitest + RTL: SSE snapshot, returning 1-tap join vs. OTP login, geo-fence error, `SKIPPED` re-join)
-- [ ] Full Docker Compose E2E verification (`docker compose up -d` + automated Playwright E2E covering Business onboarding, Customer OTP login once + 1-tap repeat join, Geo-fence block/allow, Staff Call/Skip/Recall, Skipped Re-join fresh token, Appointment check-in, TV Board PII masking, and Daily Analytics)
+- [x] Backend gate: `mvn clean compile checkstyle:check test`
+- [x] Frontend gate: `npm run lint && npx prettier --check .`
+- [x] Frontend component tests (Vitest + RTL: SSE snapshot, returning 1-tap join vs. OTP login, geo-fence error, `SKIPPED` re-join)
+- [x] Full Docker Compose E2E verification (`docker compose up -d` + automated Playwright E2E covering Business onboarding, Customer OTP login once + 1-tap repeat join, Geo-fence block/allow, Staff Call/Skip/Recall, Skipped Re-join fresh token, Appointment check-in, TV Board PII masking, and Daily Analytics)
+
+> **Milestone 4 verification status:**
+> - ✅ Backend gate on JDK 25: `mvn clean compile checkstyle:check test` → BUILD SUCCESS, 0 Checkstyle violations (re-verified after OTP test tunables).
+> - ✅ Frontend gate: `npm run lint` (0 problems), `npx prettier --check .` (all clean), `npm run build` (`tsc -b && vite build`) green, `npx vitest run` → 12/12.
+> - ✅ E2E: `docker-compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build` then `cd frontend && npx playwright test` → **8/8 passed** (`analytics`, `appointment-checkin`, `customer-otp`, `geofence`, `onboarding`, `skipped-rejoin`, `staff-queue`, `tv-board`).
+> - **Notes:** (1) The e2e overlay pins `QUEUP_OTP_DEV_CODE=000000` and relaxes the per-IP OTP budget (default `5`/10min) so a whole suite runs from one IP and the code is deterministic — defaults stay secure in production. (2) E2E surfaced a real customer-auth bug (the HTTP client crashed on the OTP request's empty 202 body); fixed in `client.ts`. (3) `docker compose` (v2 plugin) is unavailable — the standalone `docker-compose` v5.x binary is used instead.
 
 ---
 
