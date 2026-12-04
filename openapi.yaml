@@ -196,6 +196,36 @@ paths:
           schema:
             type: boolean
             default: true
+        - name: page
+          in: query
+          required: false
+          description: Zero-based page index. Defaults to 0.
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Page size. Defaults to 20.
+          schema:
+            type: integer
+            format: int32
+            default: 20
+        - name: lat
+          in: query
+          required: false
+          description: Customer latitude used to compute and sort by distanceKm.
+          schema:
+            type: number
+            format: double
+        - name: lng
+          in: query
+          required: false
+          description: Customer longitude used to compute and sort by distanceKm.
+          schema:
+            type: number
+            format: double
       responses:
         '200':
           description: A page of public directory results.
@@ -544,7 +574,9 @@ paths:
       summary: Re-join the queue after being skipped
       description: >-
         Issues a FRESH WAITING token (new id, new sequence number) at the back of the line.
-        The previous SKIPPED token remains SKIPPED for accurate analytics.
+        The previous SKIPPED token remains SKIPPED for accurate analytics. The referenced token
+        must be SKIPPED (otherwise 409 INVALID_TRANSITION), and the customer must not already
+        hold an active token in the queue (409 ACTIVE_TOKEN_EXISTS, carried on the response).
       security:
         - sessionCookie: []
         - bearerAuth: []
@@ -569,7 +601,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/ActiveTokenExists'
   /tokens/{tokenId}/leave:
     post:
       tags: [tokens]
@@ -674,6 +706,39 @@ paths:
       responses:
         '200':
           description: The token, now CALLED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+  /tokens/{tokenId}/complete:
+    post:
+      tags: [tokens]
+      operationId: completeToken
+      summary: Mark a serving token as served (staff)
+      description: >-
+        Transitions a SERVING token to SERVED and stamps servedAt. This is the required
+        terminal transition of the lifecycle (FR-3.4); served count and average wait time in
+        the daily analytics (FR-7.1) are derived from tokens that reach SERVED.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The token, now SERVED.
           content:
             application/json:
               schema:
@@ -1094,7 +1159,8 @@ components:
           type: string
         slug:
           type: string
-          pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+          description: Unique URL slug. The literal 'me' is reserved for the /businesses/me owner endpoints.
+          pattern: '^(?!me$)[a-z0-9]+(?:-[a-z0-9]+)*$'
         address:
           type: string
         latitude:
@@ -1417,6 +1483,10 @@ components:
           description: Customer display name to save on first login.
     JoinQueueRequest:
       type: object
+      description: >-
+        Join payload. The customer phone is NOT accepted here: joinQueue is authenticated
+        (sessionCookie or bearerAuth) and the verified phone always comes from the
+        authenticated customer profile (FR-2.2), so no second phone can be spoofed onto a token.
       properties:
         displayName:
           type: string
@@ -1426,9 +1496,6 @@ components:
         longitude:
           type: number
           format: double
-        phone:
-          type: string
-          description: Optional phone to link the token to a verified profile.
     WalkInRequest:
       type: object
       properties:
