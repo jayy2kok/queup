@@ -76,7 +76,7 @@
 > - ✅ Backend gate on JDK 25: `mvn clean compile checkstyle:check test` → BUILD SUCCESS, 0 Checkstyle violations (re-verified after OTP test tunables).
 > - ✅ Frontend gate: `npm run lint` (0 problems), `npx prettier --check .` (all clean), `npm run build` (`tsc -b && vite build`) green, `npx vitest run` → 12/12.
 > - ✅ E2E: `docker-compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build` then `cd frontend && npx playwright test` → **8/8 passed** (`analytics`, `appointment-checkin`, `customer-otp`, `geofence`, `onboarding`, `skipped-rejoin`, `staff-queue`, `tv-board`).
-> - **Notes:** (1) The e2e overlay pins `QUEUP_OTP_DEV_CODE=000000` and relaxes the per-IP OTP budget (default `5`/10min) so a whole suite runs from one IP and the code is deterministic — defaults stay secure in production. (2) E2E surfaced a real customer-auth bug (the HTTP client crashed on the OTP request's empty 202 body); fixed in `client.ts`. (3) `docker compose` (v2 plugin) is unavailable — the standalone `docker-compose` v5.x binary is used instead.
+> - **Notes:** (1) The e2e overlay activates the `e2e` Spring profile and pins `QUEUP_OTP_DEV_CODE=000000`, relaxing the per-IP OTP budget (default `5`/10min) so a whole suite runs from one IP and the code is deterministic — the fixed code is honored **only** under a `dev`/`e2e` profile, so production stays secure. (2) E2E surfaced a real customer-auth bug (the HTTP client crashed on the OTP request's empty 202 body); fixed in `client.ts`. (3) `docker compose` (v2 plugin) is unavailable — the standalone `docker-compose` v5.x binary is used instead.
 
 ---
 

@@ -146,7 +146,7 @@ Following [AGENTS.md](../AGENTS.md), testing focuses on high-signal domain logic
   - Frontend: `npm run lint && npx prettier --check .` (Airbnb ESLint + Prettier)
 - **Mandatory Docker Compose E2E (`docker compose up -d` + Playwright):**
   - Full journey using `DevMockNotificationProvider`: Business onboarding → Customer OTP login once + Name saved → returning 1-tap queue join (no OTP) → Geo-fence block/allow → Staff `Call Next` / `Skip` / Customer `Re-join` / `Serve` → Appointment check-in → TV Display PII masking → Daily Analytics verification.
-  - Harness live in `frontend/e2e/` (8 specs; `npx playwright test`). The `docker-compose.e2e.yml` overlay pins `QUEUP_OTP_DEV_CODE=000000` and relaxes the per-IP OTP budget so the suite is deterministic from one IP; both defaults stay secure in production. On hosts without the Compose v2 plugin, the standalone `docker-compose` v5 binary is used.
+  - Harness live in `frontend/e2e/` (8 specs; `npx playwright test`). The `docker-compose.e2e.yml` overlay activates the `e2e` Spring profile (which gates `QUEUP_OTP_DEV_CODE=000000` so the fixed code can never be honored by a production deployment), pins the deterministic OTP code, and relaxes the per-IP OTP budget so a whole suite runs from one IP; the `frontend/Dockerfile` ships the e2e project because `tsc -b` type-checks it as a solution reference. On hosts without the Compose v2 plugin, the standalone `docker-compose` v5 binary is used.
   - *(Future v2 Flutter client will run E2E verification on Android emulator `Pixel_9a_jayraj`.)*
 
 ---
