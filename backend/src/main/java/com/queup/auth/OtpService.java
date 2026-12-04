@@ -16,6 +16,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,7 @@ public class OtpService {
   private final JwtService jwtService;
   private final SessionCookieService sessionCookieService;
   private final OtpIpRateLimiter ipRateLimiter;
+  private final String devCode;
 
   /**
    * Creates the OTP service.
@@ -65,6 +67,8 @@ public class OtpService {
    * @param jwtService customer token issuer.
    * @param sessionCookieService login cookie builder.
    * @param ipRateLimiter per-address OTP budget.
+   * @param devCode a fixed code sent instead of a random one when set (a test/demo knob; blank
+   *     and {@code null} keep the random 6-digit generator). Never set in production.
    */
   public OtpService(
       OtpVerificationRepository otpVerificationRepository,
@@ -73,7 +77,8 @@ public class OtpService {
       NotificationDispatcher notificationDispatcher,
       JwtService jwtService,
       SessionCookieService sessionCookieService,
-      OtpIpRateLimiter ipRateLimiter) {
+      OtpIpRateLimiter ipRateLimiter,
+      @Value("${queup.otp.dev-code:}") String devCode) {
     this.otpVerificationRepository = otpVerificationRepository;
     this.customerProfileRepository = customerProfileRepository;
     this.passwordEncoder = passwordEncoder;
@@ -81,6 +86,7 @@ public class OtpService {
     this.jwtService = jwtService;
     this.sessionCookieService = sessionCookieService;
     this.ipRateLimiter = ipRateLimiter;
+    this.devCode = devCode;
   }
 
   /**
@@ -94,7 +100,7 @@ public class OtpService {
   public void requestOtp(String phone, String clientIp) {
     enforcePhoneRateLimit(phone);
     ipRateLimiter.check(clientIp);
-    String code = generateCode();
+    String code = (devCode == null || devCode.isBlank()) ? generateCode() : devCode;
     OtpVerification verification = new OtpVerification();
     verification.setPhone(phone);
     verification.setOtpHash(passwordEncoder.encode(code));

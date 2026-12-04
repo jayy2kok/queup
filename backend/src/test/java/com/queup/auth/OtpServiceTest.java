@@ -52,7 +52,8 @@ class OtpServiceTest {
           notificationDispatcher,
           jwtService,
           sessionCookieService,
-          ipRateLimiter);
+          ipRateLimiter,
+          "");
 
   @Test
   void correctCodeIssuesTokenAndCookie() {

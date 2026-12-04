@@ -1,0 +1,18 @@
+# QueUp — end-to-end test overlay for the local dev stack.
+#
+# Layered over docker-compose.yml so the application can run its own automated
+# E2E (Playwright) suite against a deterministic stack:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+#   cd frontend && npx playwright test
+#
+# Overrides (test-only, never used for local dev or production):
+#   QUEUP_OTP_DEV_CODE            — every OTP is this fixed 6-digit code, so the
+#                                   suite never has to read a generated code.
+#   QUEUP_OTP_MAX_REQUESTS_PER_IP — many test flows share one source address, far
+#                                   above the default 5-per-10-min production budget.
+services:
+  api:
+    environment:
+      QUEUP_OTP_DEV_CODE: "000000"
+      QUEUP_OTP_MAX_REQUESTS_PER_IP: "200"

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,17 +20,29 @@ import org.springframework.stereotype.Component;
 @Component
 public class OtpIpRateLimiter {
 
-  /** Maximum OTP requests allowed per IP inside {@link #WINDOW}. */
+  /** Default OTP requests allowed per IP inside {@link #WINDOW}. */
   public static final int MAX_REQUESTS_PER_IP = 5;
 
-  /** The sliding window over which {@link #MAX_REQUESTS_PER_IP} applies. */
+  /** The sliding window over which the per-IP budget applies. */
   public static final Duration WINDOW = Duration.ofMinutes(10);
 
   /** Distinct IPs tracked before expired windows are pruned to keep memory bounded. */
   public static final int MAX_TRACKED_IPS = 10_000;
 
+  private final int maxRequestsPerIp;
   private final ConcurrentHashMap<String, ArrayDeque<Instant>> requestsByIp =
       new ConcurrentHashMap<>();
+
+  /**
+   * Creates the limiter with a configurable per-IP budget.
+   *
+   * @param maxRequestsPerIp requests allowed per IP inside {@link #WINDOW}; defaults to
+   *     {@link #MAX_REQUESTS_PER_IP}. Test/demo environments relax this to survive many flows from
+   *     one address (e.g. {@code queup.otp.max-requests-per-ip}).
+   */
+  public OtpIpRateLimiter(@Value("${queup.otp.max-requests-per-ip:5}") int maxRequestsPerIp) {
+    this.maxRequestsPerIp = maxRequestsPerIp;
+  }
 
   /**
    * Records one OTP request for {@code clientIp} or rejects it when the address already exhausted
@@ -52,7 +65,7 @@ public class OtpIpRateLimiter {
           while (!window.isEmpty() && window.peekFirst().isBefore(windowStart)) {
             window.pollFirst();
           }
-          if (window.size() >= MAX_REQUESTS_PER_IP) {
+          if (window.size() >= maxRequestsPerIp) {
             limited[0] = true;
             return window;
           }
