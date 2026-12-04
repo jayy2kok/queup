@@ -1,7 +1,9 @@
 # QueUp — UI/UX & Frontend Design Specification
 
 > **Skills Applied:** `frontend-design`, `stitch-ui-design`  
-> **Target v1 Frontend:** Decoupled React + TypeScript PWA (portable to Flutter in v2 via shared OpenAPI contract)
+> **Target v1 Frontend:** Decoupled React + TypeScript PWA (portable to Flutter in v2 via shared OpenAPI contract)  
+> **Google Stitch Project:** `https://stitch.google.com/projects/13305097303315904652`  
+> **Exported Design System & HTML Mockups (10/10 Screens):** [queup_design_system.md](../mockups/queup_design_system.md) | [Shop Directory](../mockups/shop_discovery_directory/code.html) | [Shop Landing](../mockups/shop_landing_queue_selection/code.html) | [OTP Login](../mockups/otp_login_profile_setup/code.html) | [Live Ticket](../mockups/live_queue_ticket/code.html) | [Skipped Ticket](../mockups/live_queue_ticket_skipped_state/code.html) | [Appointments](../mockups/appointment_booking_check_in_pass/code.html) | [Operator Dashboard](../mockups/operator_queue_dashboard/code.html) | [Operator Analytics & Appts](../mockups/operator_appointments_analytics/code.html) | [Operator Settings](../mockups/operator_settings_onboarding/code.html) | [TV Board](../mockups/waiting_room_tv_display_board/code.html)
 
 ---
 
@@ -22,26 +24,52 @@
 - **Tokens & Live Timers:** `JetBrains Mono` (`font-variant-numeric: tabular-nums`) — zero horizontal jitter when counters or wait timers update.
 - **Body & Controls:** `Plus Jakarta Sans` (400/500/600) — crisp readability at small mobile sizes.
 
-### Color Variables (CSS Custom Properties)
+### Color Variables (CSS Custom Properties — Light & Dark Modes)
+Aligned with [queup_design_system.md](../mockups/queup_design_system.md) (`darkMode: 'class'`):
+
 ```css
 :root {
-  /* Light Canvas (Customer PWA & Business Dashboard) */
+  /* Light Mode (Default for Customer PWA & Business Dashboard) */
   --bg-canvas: #F9F8F4;       /* Warm paper / ivory */
   --bg-surface: #FFFFFF;      /* Crisp ticket card */
   --bg-subtle: #EFECE6;       /* Perforation / secondary strip */
   --text-primary: #111315;    /* High-contrast charcoal ink */
   --text-muted: #5A6068;      /* Secondary metadata */
+  --border-outline: #C7C7C3;  /* Button / control borders */
   --border-hairline: #DCD8CE; /* Structural grid lines */
 
-  /* Semantic Signals */
+  /* Semantic Signals (Light) */
   --accent-signal: #E84A27;   /* Signal Vermilion: Primary CTA & "Your Turn" */
-  --accent-ready: #15803D;    /* Civic Emerald: Active / Serving */
-  --accent-warn: #B45309;     /* Amber: Approaching / Skipped notice */
+  --accent-signal-soft: #FFEDE9;
+  --accent-signal-ink: #8B1900;
+  --accent-ready: #15803D;    /* Civic Emerald: Live / Serving */
+  --accent-ready-soft: #DCFCE7;
+  --accent-ready-ink: #005323;
+  --accent-amber-soft: #FEF3C7;
+  --accent-amber-ink: #92400E;
+  --accent-amber-border: #D97706;
+}
 
-  /* Dark TV Display Mode */
-  --tv-bg: #0D1014;           /* Obsidian board background */
-  --tv-surface: #171B22;      /* Elevated token tile */
-  --tv-text: #F9F8F4;         /* High-contrast off-white */
+.dark {
+  /* Dark Mode (Default for TV Board; toggleable on Customer PWA & Dashboard) */
+  --bg-canvas: #0D1014;       /* Obsidian board / slate ground */
+  --bg-surface: #171B22;      /* Elevated ticket / panel surface */
+  --bg-subtle: #202630;       /* Perforation / secondary strip */
+  --text-primary: #F9F8F4;    /* Warm off-white */
+  --text-muted: #9CA3AF;      /* Cool slate metadata */
+  --border-outline: #3E4654;  /* Button / control borders */
+  --border-hairline: #2B323D; /* Structural grid lines */
+
+  /* Semantic Signals (Dark) */
+  --accent-signal: #FF5C38;   /* Luminous Vermilion */
+  --accent-signal-soft: #3B1209;
+  --accent-signal-ink: #FFB4A3;
+  --accent-ready: #22C55E;    /* Bright Emerald */
+  --accent-ready-soft: #052E16;
+  --accent-ready-ink: #86EFAC;
+  --accent-amber-soft: #3B2506;
+  --accent-amber-ink: #FCD34D;
+  --accent-amber-border: #D97706;
 }
 ```
 
@@ -140,4 +168,138 @@ Visual Style:
 - Ultra-high contrast readable from 15 feet away, JetBrains Mono tabular numbers, zero clutter
 
 Platform: Fullscreen TV / Kiosk Display (1920x1080)
+```
+
+---
+
+### Exported Mockup Status (All 10 Screens Complete — Light & Dark Mode)
+- `live_queue_ticket/code.html` (Prompt 1 — Waiting state)
+- `live_queue_ticket_skipped_state/code.html` (Prompt 1 — Skipped state)
+- `operator_queue_dashboard/code.html` (Prompt 2 — Control deck)
+- `waiting_room_tv_display_board/code.html` (Prompt 3 — Dark-default TV board with Daylight toggle)
+- `shop_discovery_directory/code.html` (Prompt 4 — Shop Directory & Search)
+- `shop_landing_queue_selection/code.html` (Prompt 5 — Shop Detail & 1-Tap Join)
+- `otp_login_profile_setup/code.html` (Prompt 6 — One-Time OTP Login & Profile)
+- `appointment_booking_check_in_pass/code.html` (Prompt 7 — Appointment Slot Picker & Check-in Pass)
+- `operator_settings_onboarding/code.html` (Prompt 8 — Settings, Multi-Queue & Geo-Fence)
+- `operator_appointments_analytics/code.html` (Prompt 9 — Appointments Manager & Daily Analytics)
+
+---
+
+### Stitch Screen Prompts Archive (Prompts 4–9 — Exported)
+
+#### Prompt 4 — Customer Shop Directory & Search (Mobile 375px)
+```text
+Mobile web app shop discovery directory screen for "QueUp" matching the existing "QueUp Civic Swiss Ticket" design system.
+
+Key Features:
+- Top bar with "QueUp" monospace brand mark, logged-in customer pill ("Hi, Maya • Verified" or "Sign In"), and compact Sun/Moon Light/Dark mode toggle
+- Search input ("Search clinics, banks, restaurants, offices...") with a quick "Scan QR Code" icon button
+- Horizontal scrollable category filter chips ("All", "Clinics", "Banks", "Restaurants", "Gov Offices")
+- Vertical list of onboarded shop cards; each card shows Shop Name, Category tag, Distance ("0.4 km"), live queue count ("2 queues open"), live estimated wait badge ("~12 min wait"), optional amber pill ("On-Site Geo-fenced") when proximity check is enabled, and a subtle arrow to open
+
+Visual Style:
+- Civic Swiss Ticket tokens with Light Mode (#F9F8F4 canvas, #FFFFFF cards, #111315 ink, #DCD8CE 1px hairline borders, #E84A27 vermilion CTA, #15803D live emerald) and Dark Mode (#0D1014 canvas, #171B22 cards, #F9F8F4 text, #2B323D borders, #FF5C38 vermilion, #22C55E emerald)
+- Space Grotesk headings, JetBrains Mono tabular-nums for wait times and counts, Plus Jakarta Sans body
+- Clean architectural 1px borders, zero glassmorphism or purple gradients
+
+Platform: Mobile web / PWA (375px width)
+```
+
+#### Prompt 5 — Customer Shop Detail & One-Tap Queue Join (Mobile 375px)
+```text
+Mobile web app shop landing and queue selection screen for "QueUp" (/s/city-dental-clinic), matching the "QueUp Civic Swiss Ticket" design system.
+
+Key Features:
+- Top header with Back button, "QueUp" mark, Sun/Moon theme toggle, Shop Name ("City Dental Clinic"), address, and verified status pill ("Logged in as Maya Patel — No OTP needed")
+- Segmented tab bar: "Live Queues" (active) and "Book Appointment"
+- Optional Geo-fence status strip ("Proximity verified: Within 250m of shop" in emerald, plus a subtle note state for "On-site check required")
+- Stack of selectable queue cards ("General Consultation — Prefix A • 4 waiting • ~16 min wait", "Priority Care — Prefix B • 1 waiting • ~5 min wait")
+- Each open queue card has a solid signal vermilion primary button: "Join Queue in 1 Tap"
+- Closed queues appear muted with "CLOSED" badge
+
+Visual Style:
+- Exact QueUp Civic Swiss Ticket Light/Dark tokens (#F9F8F4/#FFFFFF/#E84A27 light; #0D1014/#171B22/#FF5C38 dark), 1px borders, Space Grotesk + JetBrains Mono tabular-nums + Plus Jakarta Sans
+
+Platform: Mobile web / PWA (375px width)
+```
+
+#### Prompt 6 — Customer One-Time Phone OTP Login & Profile Sheet (Mobile 375px)
+```text
+Mobile web app one-time phone OTP login and profile setup screen for "QueUp", matching the "QueUp Civic Swiss Ticket" design system.
+
+Key Features:
+- Top bar with Back arrow, "QueUp" monospace badge, and Sun/Moon Light/Dark mode toggle
+- Headline: "Verify once to join queues" and concise reassuring subtext ("We remember your login on this device so you never repeat OTP on future visits.")
+- Card step layout showing:
+  - Phone number input with country code selector ("+1" / "+91") and inline "Send OTP" button
+  - 6 individual monospace OTP digit input boxes with countdown ("Resend code in 00:42")
+  - "Your Name" text input ("Used for queue callouts & ticket initials")
+- Full-width solid signal vermilion CTA button: "Verify & Save Profile"
+- Subtle privacy footer: "Your phone number is hidden from public TV boards"
+
+Visual Style:
+- QueUp Civic Swiss Ticket Light/Dark theme (#F9F8F4/#FFFFFF/#E84A27 light; #0D1014/#171B22/#FF5C38 dark), crisp 1px borders on OTP input boxes, JetBrains Mono for OTP digits and timers, Space Grotesk headings, Plus Jakarta Sans body
+
+Platform: Mobile web / PWA (375px width)
+```
+
+#### Prompt 7 — Customer Appointment Slot Picker & Check-in Pass (Mobile 375px)
+```text
+Mobile web app scheduled appointment booking and check-in pass screen for "QueUp", matching the "QueUp Civic Swiss Ticket" design system.
+
+Key Features:
+- Top bar with Shop Name ("City Dental Clinic"), "Live Queues | Appointments" tab switcher ("Appointments" active), and Sun/Moon Light/Dark toggle
+- Horizontal 5-day date selector strip ("Today Dec 4", "Fri 5", "Sat 6", etc.)
+- Queue/service dropdown ("General Consultation — 15 min slots")
+- Clean grid of available time-slot pills ("10:30 AM • 2 left", "11:00 AM • 1 left", "11:30 AM • Full" disabled) with selected slot highlighted in vermilion border
+- Primary vermilion CTA: "Book 11:00 AM Slot"
+- Below (or secondary confirmation card): Perforated "Confirmed Appointment Pass" showing booking code "APT-204", slot window "11:00 AM – 11:15 AM", and an emerald "Check In on Arrival" action button that converts the appointment into a live queue token
+
+Visual Style:
+- QueUp Civic Swiss Ticket Light/Dark tokens, perforated card motif for the appointment pass, JetBrains Mono tabular-nums for slot times and booking codes, Space Grotesk headings
+
+Platform: Mobile web / PWA (375px width)
+```
+
+#### Prompt 8 — Business Shop Settings, Queues & Geo-Fence Setup (Desktop/Tablet 1280px)
+```text
+Desktop and tablet settings and onboarding view inside the "QueUp" Business Operator Dashboard, matching the existing Operator Queue Dashboard and Civic Swiss Ticket design system.
+
+Key Features:
+- Same compact top header ("QueUp | City Dental Clinic", "Open TV Board", "Download QR Poster", Sun/Moon Light/Dark toggle) and navigation tabs ("Live Deck", "Appointments", "Analytics", "Settings" active)
+- Two-column structured layout:
+  - Left column:
+    1. "Shop Profile & Discovery" card: Shop Name, Category, Address, and switch toggle "List in Public QueUp Directory"
+    2. "Multi-Queue Configuration" card: table/list of queues ("General • Prefix A • Notify 2 ahead • 4m avg", "Priority • Prefix B • Notify 1 ahead • 5m avg") with edit actions and "+ Create Queue" button
+  - Right column:
+    1. "Proximity Geo-Fencing" card: toggle switch "Require customers to be near shop to join online", latitude/longitude preview card, radius selector pills ("100m", "250m", "500m", "1 km"), and helper note ("Walk-ins added by staff bypass geo-fencing")
+    2. "Shop QR Code & Poster" card: scannable QR preview for "/s/city-dental-clinic" with "Download Print Poster (PDF)" and "Copy Link" buttons
+- Sticky or bottom-right solid vermilion "Save Settings" button
+
+Visual Style:
+- Exact match to Operator Queue Dashboard Light/Dark tokens (#F9F8F4/#FFFFFF/#DCD8CE/#E84A27 light; #0D1014/#171B22/#2B323D/#FF5C38 dark), 1px structural borders, Space Grotesk + JetBrains Mono + Plus Jakarta Sans
+
+Platform: Responsive Web Dashboard (1280px desktop & tablet)
+```
+
+#### Prompt 9 — Business Appointments Manager & Daily Analytics (Desktop/Tablet 1280px)
+```text
+Desktop and tablet Appointments and Daily Analytics workspace inside the "QueUp" Business Operator Dashboard, matching the existing Operator Queue Dashboard and Civic Swiss Ticket design system.
+
+Key Features:
+- Same compact top header ("QueUp | City Dental Clinic", Sun/Moon Light/Dark toggle) and main workspace tabs ("Live Deck", "Appointments & Analytics" active, "Settings")
+- Top Daily Analytics KPI strip (4 hairline-bordered metric cards):
+  - "Served Today: 42" (emerald accent)
+  - "Skipped Today: 3" (vermilion/amber accent)
+  - "Avg Wait Time: 11m 20s"
+  - "Walk-ins vs Online: 14 / 28"
+- Main split workspace:
+  - Left (7 cols) — "Today's Scheduled Appointments": filter chips ("All", "Booked", "Checked In"), clean rows showing Time Slot ("11:00 AM"), Customer Name & masked phone ("R. Sharma • ••••4821"), Queue ("General"), Status pill ("BOOKED"), and primary action button "Check In -> Issue Token"
+  - Right (5 cols) — "Queue Breakdown & Hourly Flow": compact per-queue summary table (General, Priority, Appointments with Served/Skipped/Avg Wait columns) and a crisp Swiss-style bar chart of hourly served tokens using charcoal and vermilion bars
+
+Visual Style:
+- Exact match to Operator Queue Dashboard Light/Dark tokens, tabular monospace metrics, zero soft gradients or clutter
+
+Platform: Responsive Web Dashboard (1280px desktop & tablet)
 ```
