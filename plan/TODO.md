@@ -19,16 +19,22 @@
 ---
 
 ## Milestone 1: Contract-First OpenAPI & Repo Scaffolding
-- [ ] Author `openapi.yaml` (OpenAPI 3.1) covering:
+- [x] Author `openapi.yaml` (OpenAPI 3.1) covering:
   - Auth (`/auth/otp/request`, `/auth/otp/verify`, `/auth/me`, `/auth/logout`, `/auth/business/register`, `/auth/business/login`)
   - Public Directory & Shop (`/businesses`, `/businesses/{slug}`)
   - Queues & Tokens (`/queues/{id}/tokens`, `/tokens/{id}/rejoin`, `/tokens/{id}/leave`, staff `call-next`, `serve`, `skip`, `recall`, `walk-in`)
   - Appointments (`/businesses/{slug}/slots`, `/appointments`, `/appointments/{id}/check-in`)
   - Live SSE stream (`/queues/{id}/stream`, `/tv/{slug}/stream`)
   - Analytics (`/businesses/me/analytics/daily`)
-- [ ] Initialize `backend/` (Java 25, Spring Boot 4.x, Maven, Checkstyle Google Java Style, Flyway, OpenAPI Generator)
-- [ ] Initialize `frontend/` (React, TypeScript, Vite, ESLint/Airbnb, Prettier, `openapi-typescript` client gen, PWA manifest)
-- [ ] Create root `docker-compose.yml` (`postgres`, `api`, `web`) with health checks
+- [x] Initialize `backend/` (Java 25, Spring Boot 4.x, Maven, Checkstyle Google Java Style, Flyway, OpenAPI Generator)
+- [x] Initialize `frontend/` (React, TypeScript, Vite, ESLint/Airbnb, Prettier, `openapi-typescript` client gen, PWA manifest)
+- [x] Create root `docker-compose.yml` (`postgres`, `api`, `web`) with health checks
+
+> **Milestone 1 verification status:** openapi.yaml validated (YAML parse, `openapi-typescript`, OpenAPI Generator 7.28.0 `generate-sources` → BUILD SUCCESS). Frontend gate verified locally: `npm run lint`, `npx prettier --check .`, `npm run build`, `npm test` all pass. Docker Compose config is YAML-valid and every `${VAR}` resolves against `.env.example`.
+>
+> **Pending gates (blocked by local toolchain):**
+> 1. Backend `mvn clean compile checkstyle:check test` — blocked because the machine has **JDK 17** but the project releases to **Java 25**. Install JDK 25 and set `JAVA_HOME` (or build via Docker). Passing result: `BUILD SUCCESS` with generated sources under `backend/target/generated-sources/openapi`.
+> 2. Docker E2E (`docker compose up -d --build`) — blocked because this machine's Docker lacks the **Compose v2 plugin** (`docker compose` is an unknown command). Install the Compose plugin, then: `cp .env.example .env` → edit `change-me` secrets → `docker compose up -d --build` → expect `queup-db`, `queup-api`, `queup-web` all `healthy` and `http://localhost:5173`, `http://localhost:8080/api/v1/actuator/health` to respond.
 
 ---
 

@@ -1,0 +1,32 @@
+# Shared configuration for every environment.
+# The Docker Compose deployment supplies DB_HOST, DB_NAME, DB_USER, and DB_PASSWORD.
+spring:
+  application:
+    name: queup-api
+
+  datasource:
+    # Defaults target a local PostgreSQL instance; production overrides DB_HOST/DB_NAME.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:queup}
+    username: ${DB_USER:queup}
+    password: ${DB_PASSWORD:queup}
+
+  jpa:
+    # Keep lazy loading inside the transaction boundary; never render entities from the view layer.
+    open-in-view: false
+
+  flyway:
+    # Schema is owned by Flyway migrations in db/migration (V1 arrives in Milestone 2).
+    enabled: true
+
+server:
+  port: 8080
+  servlet:
+    # Every endpoint is served under /api/v1, e.g. http://localhost:8080/api/v1/businesses.
+    context-path: /api/v1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Expose only the operational endpoints the platform needs.
+        include: health,info

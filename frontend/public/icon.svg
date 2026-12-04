@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="QueUp ticket">
+  <rect width="512" height="512" rx="112" fill="#0D1014" />
+  <path
+    d="M128 128h256a32 32 0 0 1 32 32v64a32 32 0 0 0 0 64v64a32 32 0 0 1-32 32H128a32 32 0 0 1-32-32v-64a32 32 0 0 0 0-64v-64a32 32 0 0 1 32-32Z"
+    fill="#F9F8F4"
+  />
+  <circle cx="160" cy="256" r="20" fill="#0D1014" />
+  <circle cx="352" cy="256" r="20" fill="#0D1014" />
+  <rect x="236" y="176" width="40" height="160" rx="8" fill="#E84A27" />
+  <rect x="300" y="196" width="64" height="20" rx="10" fill="#E84A27" />
+  <rect x="300" y="246" width="64" height="20" rx="10" fill="#E84A27" />
+  <rect x="300" y="296" width="44" height="20" rx="10" fill="#E84A27" />
+</svg>

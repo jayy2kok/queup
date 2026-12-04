@@ -1,0 +1,15 @@
+# Root .dockerignore — both backend/ and frontend/ images build from the
+# repository-root context so the OpenAPI contract is available at build time.
+.git/
+**/node_modules/
+**/dist/
+**/target/
+.env
+.env.*
+!.env.example
+plan/
+mockups/
+graft/
+.claude/
+.gemini/
+*.log

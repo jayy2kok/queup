@@ -1,0 +1,17 @@
+# Local development overrides.
+# Activate with: mvn spring-boot:run -Dspring-boot.run.profiles=local
+# Targets either the docker-compose `db` service (published on localhost:5432) or a
+# PostgreSQL instance installed on the developer machine.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/queup
+    username: ${DB_USER:queup}
+    password: ${DB_PASSWORD:queup}
+
+  flyway:
+    # Apply migrations against the local database on startup.
+    enabled: true
+
+logging:
+  level:
+    com.queup: DEBUG
