@@ -77,6 +77,11 @@ public class StreamingController {
             PING_INTERVAL_SECONDS,
             PING_INTERVAL_SECONDS,
             TimeUnit.SECONDS));
+    // A clean client disconnect never triggers a failed send, so the heartbeat would otherwise
+    // keep pinging the completed emitter until an IO error; stop it as soon as the stream ends.
+    emitter.onCompletion(() -> stopHeartbeat(emitter));
+    emitter.onTimeout(() -> stopHeartbeat(emitter));
+    emitter.onError(error -> stopHeartbeat(emitter));
     return emitter;
   }
 
