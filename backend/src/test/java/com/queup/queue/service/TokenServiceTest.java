@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,6 +25,7 @@ import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Unit tests for token state-machine guards and live position computation. */
 @ExtendWith(MockitoExtension.class)
@@ -125,8 +129,14 @@ class TokenServiceTest {
 
   @Test
   void rejoiningWhileAlreadyActiveIsRejectedAndCarriesTheExistingToken() {
+    Queue queue = queue();
     com.queup.queue.entity.QueueToken skipped = token(TokenStatus.SKIPPED, 2);
+    skipped.setQueue(queue);
     com.queup.queue.entity.QueueToken active = token(TokenStatus.WAITING, 7);
+    active.setQueue(queue);
+    // The re-join delegates to issueToken, which enforces the one-active-token rule while the
+    // queue row is locked.
+    when(queueRepository.findWithLockById(queue.getId())).thenReturn(Optional.of(queue));
     when(tokenRepository.findFirstByQueueIdAndCustomerPhoneAndStatusInOrderBySeqNumberDesc(
         any(), any(), any())).thenReturn(Optional.of(active));
 
@@ -140,8 +150,6 @@ class TokenServiceTest {
   @Test
   void rejoiningANonSkippedTokenIsRejected() {
     com.queup.queue.entity.QueueToken called = token(TokenStatus.CALLED, 2);
-    when(tokenRepository.findFirstByQueueIdAndCustomerPhoneAndStatusInOrderBySeqNumberDesc(
-        any(), any(), any())).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> tokenService.rejoinQueue(called.getId(), PHONE, "Rina"))
         .isInstanceOf(InvalidTransitionException.class);
@@ -153,6 +161,91 @@ class TokenServiceTest {
 
     assertThatThrownBy(() -> tokenService.getToken(token.getId(), "+60999999999", null))
         .isInstanceOf(com.queup.common.error.NotFoundException.class);
+  }
+
+  @Test
+  void callingNextAlertsTheTokenEnteringTheNotifyWindow() {
+    Queue queue = queue();
+    queue.setNotifyAheadCount(2);
+    com.queup.queue.entity.QueueToken first = token(TokenStatus.WAITING, 1);
+    first.setQueue(queue);
+    com.queup.queue.entity.QueueToken second = token(TokenStatus.WAITING, 2);
+    second.setQueue(queue);
+    when(queueRepository.findWithLockById(queue.getId())).thenReturn(Optional.of(queue));
+    when(tokenRepository.findByQueueIdAndServiceDateAndStatusOrderBySeqNumberAsc(
+        any(), any(), any())).thenReturn(List.of(first, second));
+    when(tokenRepository.countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
+        any(), any(), any(), anyInt())).thenReturn(0L);
+
+    tokenService.callNext(queue.getId(), BUSINESS_ID);
+
+    ArgumentCaptor<TokenLifecycleEvent> events = ArgumentCaptor.forClass(TokenLifecycleEvent.class);
+    verify(eventPublisher, times(2)).publish(events.capture());
+    assertThat(events.getAllValues().get(0).type()).isEqualTo(TokenLifecycleEvent.Type.CALLED);
+    assertThat(events.getAllValues().get(0).tokenCode()).isEqualTo("A-001");
+    assertThat(events.getAllValues().get(1).type())
+        .isEqualTo(TokenLifecycleEvent.Type.POSITION_CHANGED);
+    assertThat(events.getAllValues().get(1).tokenCode()).isEqualTo("A-002");
+    assertThat(events.getAllValues().get(1).position()).isEqualTo(2);
+  }
+
+  @Test
+  void nonWaitingTokensReportZeroPeopleAhead() {
+    com.queup.queue.entity.QueueToken token = token(TokenStatus.CALLED, 4);
+
+    QueueToken result = tokenService.getToken(token.getId(), PHONE, null);
+
+    assertThat(result.getPeopleAhead()).isZero();
+    assertThat(result.getEstimatedWaitSec()).isZero();
+    verify(tokenRepository, never())
+        .countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(any(), any(), any(), anyInt());
+  }
+
+  @Test
+  void issuingOnANewServiceDayCancelsStaleActiveTokensAndResetsTheCounter() {
+    LocalDate yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1);
+    Queue queue = queue();
+    queue.setCurrentServiceDate(yesterday);
+    queue.setLastSeqNumber(3);
+    com.queup.queue.entity.QueueToken stale = new com.queup.queue.entity.QueueToken();
+    stale.setCustomerPhone("+60999887766");
+    when(queueRepository.findWithLockById(queue.getId())).thenReturn(Optional.of(queue));
+    when(tokenRepository.findByQueueIdAndServiceDateBeforeAndStatusIn(any(), any(), any()))
+        .thenReturn(List.of(stale));
+    when(tokenRepository.countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
+        any(), any(), any(), anyInt())).thenReturn(0L);
+    when(tokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    tokenService.issueToken(queue.getId(), null, null, TokenSource.WALK_IN);
+
+    assertThat(stale.getStatus()).isEqualTo(TokenStatus.CANCELLED);
+    assertThat(queue.getCurrentServiceDate()).isEqualTo(LocalDate.now(ZoneOffset.UTC));
+    assertThat(queue.getLastSeqNumber()).isEqualTo(1);
+  }
+
+  @Test
+  void snapshotsArePublishedOnlyAfterCommit() {
+    Queue queue = queue();
+    when(queueRepository.findWithLockById(queue.getId())).thenReturn(Optional.of(queue));
+    when(tokenRepository.countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
+        any(), any(), any(), anyInt())).thenReturn(0L);
+    when(tokenRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      tokenService.issueToken(queue.getId(), null, null, TokenSource.WALK_IN);
+
+      verify(sseBroadcaster, never()).publishToQueue(any(), any());
+      verify(sseBroadcaster, never()).publishToBusiness(any(), any());
+
+      TransactionSynchronizationManager.getSynchronizations()
+          .forEach(TransactionSynchronization::afterCommit);
+
+      verify(sseBroadcaster).publishToQueue(any(), any());
+      verify(sseBroadcaster).publishToBusiness(any(), any());
+    } finally {
+      TransactionSynchronizationManager.clear();
+    }
   }
 
   private com.queup.queue.entity.QueueToken token(TokenStatus status, int seqNumber) {

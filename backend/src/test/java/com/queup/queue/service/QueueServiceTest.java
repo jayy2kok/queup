@@ -143,6 +143,37 @@ class QueueServiceTest {
         .isInstanceOf(BadRequestException.class);
   }
 
+  @Test
+  void creatingAQueueWithSubSecondAverageServiceTimeIsRejected() {
+    when(businessRepository.findById(BUSINESS_ID)).thenReturn(Optional.of(business(false)));
+
+    assertThatThrownBy(() -> queueService.createQueue(
+            BUSINESS_ID, new QueueCreateRequest("General", "A").avgServiceSec(0)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("avgServiceSec");
+  }
+
+  @Test
+  void creatingAQueueWithNegativeNotifyAheadCountIsRejected() {
+    when(businessRepository.findById(BUSINESS_ID)).thenReturn(Optional.of(business(false)));
+
+    assertThatThrownBy(() -> queueService.createQueue(
+            BUSINESS_ID, new QueueCreateRequest("General", "A").notifyAheadCount(-1)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("notifyAheadCount");
+  }
+
+  @Test
+  void updatingAQueueWithInvalidServiceLimitsIsRejected() {
+    Queue queue = queue(false);
+    when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue));
+
+    assertThatThrownBy(() -> queueService.updateQueue(
+            QUEUE_ID, BUSINESS_ID, new QueueUpdateRequest().avgServiceSec(0)))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("avgServiceSec");
+  }
+
   private static Queue queue(boolean geofenceEnabled) {
     Business business = business(geofenceEnabled);
     Queue queue = new Queue();

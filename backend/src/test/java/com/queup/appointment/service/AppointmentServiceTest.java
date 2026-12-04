@@ -70,8 +70,9 @@ class AppointmentServiceTest {
     Queue queue = queue(30);
     when(businessRepository.findBySlug(SLUG)).thenReturn(Optional.of(business()));
     when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue));
-    when(appointmentRepository.countByQueueIdAndStatusInAndSlotStart(
-        eq(QUEUE_ID), any(), any())).thenReturn(1L, 0L);
+    when(appointmentRepository
+        .countByQueueIdAndStatusInAndSlotStartLessThanAndSlotEndGreaterThan(
+            eq(QUEUE_ID), any(), any(), any())).thenReturn(1L, 0L);
 
     List<AppointmentSlot> slots = appointmentService.getAvailableSlots(SLUG, QUEUE_ID, DATE);
 
@@ -118,7 +119,7 @@ class AppointmentServiceTest {
   @Test
   void checkingInABookedAppointmentMintsAnAppointmentToken() {
     Appointment appointment = appointment(AppointmentStatus.BOOKED);
-    when(appointmentRepository.findById(appointment.getId()))
+    when(appointmentRepository.findWithLockById(appointment.getId()))
         .thenReturn(Optional.of(appointment));
     QueueToken token = new QueueToken().id(UUID.randomUUID()).status(TokenStatus.WAITING);
     when(tokenService.issueToken(any(), any(), any(), any(), any())).thenReturn(token);
@@ -138,7 +139,7 @@ class AppointmentServiceTest {
   @Test
   void checkingInANonBookedAppointmentIsRejected() {
     Appointment appointment = appointment(AppointmentStatus.CHECKED_IN);
-    when(appointmentRepository.findById(appointment.getId()))
+    when(appointmentRepository.findWithLockById(appointment.getId()))
         .thenReturn(Optional.of(appointment));
 
     assertThatThrownBy(() -> appointmentService.checkIn(appointment.getId(), PHONE, null))

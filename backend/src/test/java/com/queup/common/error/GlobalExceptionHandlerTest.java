@@ -7,6 +7,7 @@ import com.queup.api.model.GeofenceErrorAllOfDetails;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 class GlobalExceptionHandlerTest {
 
@@ -18,11 +19,23 @@ class GlobalExceptionHandlerTest {
 
     ResponseEntity<GeofenceError> response = handler.handleGeofence(e);
 
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     GeofenceErrorAllOfDetails details = response.getBody().getDetails();
     assertThat(details.getRadiusM()).isEqualTo(500);
     assertThat(details.getDistanceM()).isEqualTo(812.4);
     assertThat(response.getBody().getCode()).isEqualTo("GEOFENCE_OUT_OF_RANGE");
+  }
+
+  @Test
+  void badRequestParameterProducesContractValidationError() {
+    MethodArgumentTypeMismatchException e =
+        new MethodArgumentTypeMismatchException(
+            "abc", Integer.class, "limit", null, new IllegalArgumentException("boom"));
+
+    ResponseEntity<com.queup.api.model.ErrorResponse> response = handler.handleBadParameter(e);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(response.getBody().getCode()).isEqualTo("VALIDATION_ERROR");
   }
 
   @Test

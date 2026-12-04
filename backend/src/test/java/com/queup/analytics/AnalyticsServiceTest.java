@@ -123,14 +123,14 @@ class AnalyticsServiceTest {
       Queue queue,
       TokenStatus status,
       TokenSource source,
-      OffsetDateTime calledAt,
-      OffsetDateTime servedAt) {
+      OffsetDateTime createdAt,
+      OffsetDateTime calledAt) {
     QueueToken token = new QueueToken();
     token.setQueue(queue);
     token.setStatus(status);
     token.setSource(source);
+    token.setCreatedAt(createdAt);
     token.setCalledAt(calledAt);
-    token.setServedAt(servedAt);
     return token;
   }
 }

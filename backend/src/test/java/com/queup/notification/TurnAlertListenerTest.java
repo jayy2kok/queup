@@ -72,6 +72,17 @@ class TurnAlertListenerTest {
   }
 
   @Test
+  void positionChangedWithinThresholdDispatchesApproachingAlert() {
+    when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue(2)));
+    TokenLifecycleEvent event = event(TokenLifecycleEvent.Type.POSITION_CHANGED, PHONE, 2);
+
+    listener.onTokenLifecycle(event);
+
+    verify(deliveryService).deliver(event, NotificationType.TURN_APPROACHING,
+        Map.of("tokenCode", TOKEN_CODE, "position", "2"));
+  }
+
+  @Test
   void issuedTokenBeyondThresholdSendsNothing() {
     when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue(3)));
     TokenLifecycleEvent event = event(TokenLifecycleEvent.Type.WAITING_ISSUED, PHONE, 4);

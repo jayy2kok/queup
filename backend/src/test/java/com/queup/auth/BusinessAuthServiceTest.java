@@ -98,6 +98,27 @@ class BusinessAuthServiceTest {
   }
 
   @Test
+  void registerRejectsGeofenceWithoutLocation() {
+    BusinessRegisterRequest request =
+        new BusinessRegisterRequest()
+            .ownerEmail(EMAIL)
+            .password(RAW_PASSWORD)
+            .name("Boba Tea KL")
+            .category("Cafe")
+            .slug("boba-tea-kl")
+            .address("1 Jalan Ampang")
+            .geofenceEnabled(true);
+    when(businessRepository.existsBySlug("boba-tea-kl")).thenReturn(false);
+    when(businessRepository.existsByOwnerEmail(EMAIL)).thenReturn(false);
+
+    assertThatThrownBy(() -> businessAuthService.register(request))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("geofence");
+
+    verify(businessRepository, never()).save(any());
+  }
+
+  @Test
   void registerRaceOnUniqueConstraintsSurfacesAsBadRequest() {
     BusinessRegisterRequest request =
         new BusinessRegisterRequest()

@@ -129,6 +129,23 @@ class OtpServiceTest {
   }
 
   @Test
+  void correctCodeAfterFiveAttemptsStillLocks() {
+    OtpVerification otp = unexpiredVerification();
+    otp.setAttempts(5);
+    when(otpVerificationRepository.findTopByPhoneOrderByCreatedAtDesc(PHONE))
+        .thenReturn(Optional.of(otp));
+
+    assertThatThrownBy(() -> otpService.verifyOtp(PHONE, CODE, null))
+        .isInstanceOf(OtpLockedException.class);
+
+    // The lock is checked before the hash comparison, so the correct code cannot authenticate and
+    // no attempt increment or customer upsert happens for an already-locked row.
+    verify(otpVerificationRepository, never()).save(any());
+    verify(customerProfileRepository, never()).save(any());
+    verify(jwtService, never()).issueCustomerToken(any(), any(), any());
+  }
+
+  @Test
   void expiredCodeIsRejectedWithoutRecordingAttempt() {
     OtpVerification otp = unexpiredVerification();
     otp.setExpiresAt(OffsetDateTime.now().minusSeconds(1));

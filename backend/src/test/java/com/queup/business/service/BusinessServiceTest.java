@@ -138,6 +138,20 @@ class BusinessServiceTest {
   }
 
   @Test
+  void searchDirectoryRejectsRadiusWithoutCoordinates() {
+    assertThatThrownBy(() -> businessService.searchDirectory(null, null, true, 0, 20, null, null, 5.0))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("radiusKm");
+  }
+
+  @Test
+  void searchDirectoryRejectsNegativeRadius() {
+    assertThatThrownBy(() -> businessService.searchDirectory(null, null, true, 0, 20, 0.0, 0.0, -1.0))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessageContaining("radiusKm");
+  }
+
+  @Test
   void searchDirectorySummarizesLiveQueueStatistics() {
     Business busy = business("busy-shop", true);
     Business quiet = business("quiet-shop", true);
@@ -181,14 +195,18 @@ class BusinessServiceTest {
   }
 
   @Test
-  void getPublicBySlugRejectsUnlistedBusiness() {
+  void getPublicBySlugServesUnlistedBusinessViaDirectLink() {
     Business hidden = business("hidden-shop", false);
     when(businessRepository.findBySlug("hidden-shop")).thenReturn(Optional.of(hidden));
+    when(queueRepository.findByBusinessIdOrderByCreatedAtAsc(hidden.getId()))
+        .thenReturn(List.of());
 
-    assertThatThrownBy(() -> businessService.getPublicBySlug("hidden-shop"))
-        .isInstanceOf(NotFoundException.class);
+    BusinessPublic profile = businessService.getPublicBySlug("hidden-shop");
 
-    verifyNoInteractions(queueRepository, queueTokenRepository);
+    // Directory listing only controls search visibility; QR codes and shareable links must keep
+    // resolving for unlisted shops.
+    assertThat(profile.getBusinessId()).isEqualTo(hidden.getId());
+    assertThat(profile.getSlug()).isEqualTo("hidden-shop");
   }
 
   @Test

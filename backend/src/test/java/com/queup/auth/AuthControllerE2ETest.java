@@ -188,7 +188,7 @@ class AuthControllerE2ETest {
     mockMvc.perform(get(BASE_PATH + "/auth/me").contextPath(BASE_PATH))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.status").value(401))
-        .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
 
   private String dispatchedOtpCode(String phone) {
