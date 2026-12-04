@@ -11,6 +11,10 @@ WORKDIR /workspace
 
 COPY backend/pom.xml backend/pom.xml
 COPY openapi.yaml openapi.yaml
+
+# Pre-resolve Maven dependencies/plugins so source-only changes reuse this layer.
+RUN mvn -B -f backend/pom.xml dependency:go-offline
+
 COPY backend/src backend/src
 
 RUN mvn -B -f backend/pom.xml clean package -DskipTests
@@ -21,8 +25,13 @@ RUN mvn -B -f backend/pom.xml clean package -DskipTests
 FROM eclipse-temurin:25-jre
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /usr/sbin/nologin queup
 WORKDIR /app
 COPY --from=builder /workspace/backend/target/queup-api-*.jar /app/app.jar
+
+# Run unprivileged: the container only serves HTTP and opens the DB connection.
+USER queup
+
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

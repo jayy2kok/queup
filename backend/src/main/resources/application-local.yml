@@ -4,7 +4,9 @@
 # PostgreSQL instance installed on the developer machine.
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/queup
+    # Inherit the shared defaults from application.yml so local runs honor DB_HOST/
+    # DB_PORT/DB_NAME (e.g. the docker-compose db service) without re-declaring them.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:queup}
     username: ${DB_USER:queup}
     password: ${DB_PASSWORD:queup}
 
