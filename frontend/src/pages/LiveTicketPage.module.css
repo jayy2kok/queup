@@ -1,0 +1,36 @@
+.live {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent-ready-ink);
+  background-color: var(--accent-ready-soft);
+  border-radius: 999px;
+  padding: 0.25rem 0.625rem;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.queue {
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+.code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 3.25rem;
+  line-height: 1.1;
+  margin: 0.75rem 0;
+  color: var(--text-primary);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}

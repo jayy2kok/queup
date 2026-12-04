@@ -41,6 +41,11 @@ const eslintConfig = [
       // React 17+/19 automatic JSX runtime (jsx: react-jsx) does not require
       // React to be imported into scope in every file.
       'react/react-in-jsx-scope': 'off',
+      // `react/require-default-props` asks for `defaultProps`, a construct React
+      // 19 has deprecated. The TypeScript idiom — optional prop + destructured
+      // default — is equivalent and, unlike defaultProps, type-safe. Disabled so
+      // every component doesn't need boilerplate that React itself warns about.
+      'react/require-default-props': 'off',
     },
   },
   eslintPluginPrettierRecommended,

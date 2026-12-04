@@ -1,0 +1,56 @@
+.root {
+  position: relative;
+  display: inline-block;
+  cursor: text;
+}
+
+.slots {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3.5rem;
+  border-radius: 0.625rem;
+  border: 1.5px solid var(--border-outline);
+  background-color: var(--bg-surface);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.slot:first-child:empty ~ .slot:first-child,
+.root:focus-within .slot:empty {
+  border-color: var(--accent-signal);
+}
+
+.slot.filled {
+  border-color: var(--text-primary);
+}
+
+.root:focus-within {
+  outline: none;
+}
+
+.root:focus-within .slots {
+  outline: 2px solid var(--accent-signal);
+  outline-offset: 3px;
+  border-radius: 0.75rem;
+}
+
+/* The real input covers the whole widget invisibly so focus, typing, paste and
+   the mobile keyboard hit the same element. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: text;
+}

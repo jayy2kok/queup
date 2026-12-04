@@ -1,49 +1,32 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import ShopDirectoryPage from '@/pages/ShopDirectoryPage';
+import ShopPage from '@/pages/ShopPage';
+import AppointmentBookingPage from '@/pages/AppointmentBookingPage';
+import LoginPage from '@/pages/LoginPage';
+import LiveTicketPage from '@/pages/LiveTicketPage';
+import DashboardPage from '@/pages/DashboardPage';
+import TvBoardPage from '@/pages/TvBoardPage';
+import NotFoundPage from '@/pages/NotFoundPage';
 
-function ShopDirectoryPage() {
-  return (
-    <main className="page">
-      <h1>Find a shop</h1>
-      <p>Search the QueUp directory and join a queue in one tap.</p>
-    </main>
-  );
-}
-
-function ShopPage() {
-  return (
-    <main className="page">
-      <h1>Shop queues</h1>
-      <p>View live queues, join a queue, or book an appointment.</p>
-    </main>
-  );
-}
-
-function TvBoardPage() {
-  return (
-    <main className="page">
-      <h1>Now serving</h1>
-      <p>Fullscreen waiting-room board. Placeholder until Milestone 3.</p>
-    </main>
-  );
-}
-
-function DashboardPage() {
-  return (
-    <main className="page">
-      <h1>Operator dashboard</h1>
-      <p>Queue controls, appointments, analytics, and settings.</p>
-    </main>
-  );
-}
-
+/**
+ * QueUp route shell.
+ *
+ * Customer PWA   — `/` directory, `/s/:slug`, `/s/:slug/book`, `/login`, `/t/:tokenId`
+ * Business       — `/dashboard`
+ * TV Display     — `/tv/:slug`
+ */
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<ShopDirectoryPage />} />
         <Route path="/s/:slug" element={<ShopPage />} />
-        <Route path="/tv/:slug" element={<TvBoardPage />} />
+        <Route path="/s/:slug/book" element={<AppointmentBookingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/t/:tokenId" element={<LiveTicketPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/tv/:slug" element={<TvBoardPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
