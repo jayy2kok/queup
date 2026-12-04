@@ -98,6 +98,25 @@ class BusinessAuthServiceTest {
   }
 
   @Test
+  void registerRaceOnUniqueConstraintsSurfacesAsBadRequest() {
+    BusinessRegisterRequest request =
+        new BusinessRegisterRequest()
+            .ownerEmail(EMAIL)
+            .password(RAW_PASSWORD)
+            .name("Boba Tea KL")
+            .category("Cafe")
+            .slug("boba-tea-kl")
+            .address("1 Jalan Ampang");
+    when(businessRepository.existsBySlug("boba-tea-kl")).thenReturn(false);
+    when(businessRepository.existsByOwnerEmail(EMAIL)).thenReturn(false);
+    when(businessRepository.save(any()))
+        .thenThrow(new org.springframework.dao.DataIntegrityViolationException("dup"));
+
+    assertThatThrownBy(() -> businessAuthService.register(request))
+        .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
   void loginSuccessReturnsAccessTokenForTheAccount() {
     Business business = businessWithPassword(RAW_PASSWORD);
     when(businessRepository.findByOwnerEmail(EMAIL)).thenReturn(Optional.of(business));

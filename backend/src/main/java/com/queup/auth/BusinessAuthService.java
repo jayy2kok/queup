@@ -9,6 +9,7 @@ import com.queup.common.error.InvalidCredentialsException;
 import com.queup.common.util.Slugger;
 import com.queup.config.security.JwtService;
 import java.util.Locale;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +74,14 @@ public class BusinessAuthService {
     business.setGeofenceEnabled(Boolean.TRUE.equals(request.getGeofenceEnabled()));
     business.setGeofenceRadiusM(request.getGeofenceRadiusM());
     business.setDirectoryListed(request.getDirectoryListed() == null || request.getDirectoryListed());
-    Business saved = businessRepository.save(business);
+    Business saved;
+    try {
+      saved = businessRepository.save(business);
+    } catch (DataIntegrityViolationException duplicateSlugOrEmail) {
+      // The existsBy* pre-checks handle the common case; a concurrent request that slips through
+      // both hits the UNIQUE constraints here and must still surface as the contract's 400.
+      throw new BadRequestException("The business slug or owner email is already taken.");
+    }
     String accessToken = jwtService.issueBusinessToken(saved.getId(), saved.getOwnerEmail());
     return new BusinessAccountResult(accessToken, saved);
   }
