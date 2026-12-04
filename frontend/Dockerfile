@@ -16,10 +16,13 @@ RUN npm ci
 # contract must land at /openapi.yaml for "npm run generate:api" (../openapi.yaml)
 # to resolve exactly as it does in local development.
 COPY openapi.yaml /openapi.yaml
-COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json ./
+COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/tsconfig.e2e.json frontend/playwright.config.ts ./
 COPY frontend/nginx.conf ./nginx.conf
 COPY frontend/public ./public
 COPY frontend/src ./src
+# The e2e Playwright project is a solution reference of tsconfig.json, so `tsc -b`
+# type-checks it during the build; ship the specs into the image.
+COPY frontend/e2e ./e2e
 
 # Generate the typed API client from the repo-root contract, then build the PWA.
 RUN npm run generate:api && npm run build
