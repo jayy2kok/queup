@@ -63,11 +63,13 @@ class AppointmentIntegrationTest {
   }
 
   @Autowired private AppointmentService appointmentService;
+  @Autowired private com.queup.queue.service.TokenService tokenService;
   @Autowired private BusinessRepository businessRepository;
   @Autowired private QueueRepository queueRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
 
   private String slug;
+  private UUID businessId;
   private UUID queueId;
 
   @BeforeEach
@@ -83,7 +85,7 @@ class AppointmentIntegrationTest {
     slug = "test-clinic-" + UUID.randomUUID();
     business.setSlug(slug);
     business.setAddress("1 Test Street");
-    businessRepository.saveAndFlush(business);
+    businessId = businessRepository.saveAndFlush(business).getId();
 
     Queue queue = new Queue();
     queue.setBusiness(business);
@@ -177,6 +179,27 @@ class AppointmentIntegrationTest {
                 appointmentService.bookAppointment(
                     "+60166666666", bookingRequest(FIRST_SLOT)))
         .isInstanceOf(SlotTakenException.class);
+  }
+
+  @Test
+  void completingTheCheckedInTokenCompletesTheAppointmentAndFreesTheSlot() {
+    Appointment booked =
+        appointmentService.bookAppointment("+60188888888", bookingRequest(FIRST_SLOT));
+    AppointmentCheckInResponse checkedIn =
+        appointmentService.checkIn(booked.getId(), "+60188888888", null);
+    UUID tokenId = checkedIn.getToken().getId();
+
+    tokenService.callNext(queueId, businessId);
+    tokenService.serveToken(tokenId, businessId);
+    tokenService.completeToken(tokenId, businessId);
+
+    Appointment completed =
+        appointmentService.getAppointment(booked.getId(), "+60188888888", null);
+    assertThat(completed.getStatus().getValue()).isEqualTo("COMPLETED");
+
+    List<AppointmentSlot> slots =
+        appointmentService.getAvailableSlots(slug, queueId, SLOT_DATE);
+    assertThat(slots.get(0).getAvailable()).isEqualTo(1);
   }
 
   @Test

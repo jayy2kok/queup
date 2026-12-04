@@ -1,5 +1,6 @@
 package com.queup.queue.service;
 
+import com.queup.appointment.entity.AppointmentStatus;
 import com.queup.common.error.ActiveTokenExistsException;
 import com.queup.common.error.InvalidTransitionException;
 import com.queup.common.error.NotFoundException;
@@ -168,7 +169,21 @@ public class TokenService {
     requireStatus(token, TokenStatus.SERVING, "Only a SERVING token can be completed.");
     token.setStatus(TokenStatus.SERVED);
     token.setServedAt(OffsetDateTime.now());
+    completeOriginAppointment(token);
     return afterTransition(token, TokenLifecycleEvent.Type.SERVED);
+  }
+
+  /**
+   * Marks the originating appointment COMPLETED when its token finishes, so a checked-in
+   * appointment stops occupying its slot's capacity (availability counts BOOKED and CHECKED_IN).
+   * The appointment is loaded lazily by the same persistence context, so the mutation is flushed
+   * with this transaction.
+   */
+  private static void completeOriginAppointment(QueueToken token) {
+    com.queup.appointment.entity.Appointment appointment = token.getAppointment();
+    if (appointment != null && appointment.getStatus() != AppointmentStatus.COMPLETED) {
+      appointment.setStatus(AppointmentStatus.COMPLETED);
+    }
   }
 
   /** Marks a CALLED token as a no-show. */
