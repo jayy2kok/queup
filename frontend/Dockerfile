@@ -12,7 +12,10 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
 
-COPY openapi.yaml ./openapi.yaml
+# Mirrors the repo layout: WORKDIR /app represents frontend/, so the repo-root
+# contract must land at /openapi.yaml for "npm run generate:api" (../openapi.yaml)
+# to resolve exactly as it does in local development.
+COPY openapi.yaml /openapi.yaml
 COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json ./
 COPY frontend/nginx.conf ./nginx.conf
 COPY frontend/public ./public

@@ -45,6 +45,10 @@ public class SecurityConfig {
             .requestMatchers("/businesses/*/slots").permitAll()
             // Liveness and readiness probes used by Docker health checks.
             .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+            // Interactive API documentation served under the context path.
+            .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
+            // The repo-root OpenAPI contract bundled as a static resource (/openapi.yaml).
+            .requestMatchers("/openapi.yaml").permitAll()
             // Everything else (staff queue control, bookings, analytics) needs a session.
             .anyRequest().authenticated());
     return http.build();

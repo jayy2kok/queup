@@ -24,6 +24,17 @@ server:
     # Every endpoint is served under /api/v1, e.g. http://localhost:8080/api/v1/businesses.
     context-path: /api/v1
 
+# Runtime API documentation (Swagger UI). The UI renders the repo-root openapi.yaml
+# contract bundled into the jar as /static/openapi.yaml during the Maven build.
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    # Static resources are served beneath the context path (/api/v1/openapi.yaml),
+    # so reference the contract with that prefix explicitly.
+    url: ${server.servlet.context-path}/openapi.yaml
+
 management:
   endpoints:
     web:

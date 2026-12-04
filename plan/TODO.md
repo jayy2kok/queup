@@ -33,8 +33,8 @@
 > **Milestone 1 verification status:** openapi.yaml validated (YAML parse, `openapi-typescript`, OpenAPI Generator 7.28.0 `generate-sources` → BUILD SUCCESS). Frontend gate verified locally: `npm run lint`, `npx prettier --check .`, `npm run build`, `npm test` all pass. Docker Compose config is YAML-valid and every `${VAR}` resolves against `.env.example`.
 >
 > **Pending gates (blocked by local toolchain):**
-> 1. Backend `mvn clean compile checkstyle:check test` — blocked because the machine has **JDK 17** but the project releases to **Java 25**. Install JDK 25 and set `JAVA_HOME` (or build via Docker). Passing result: `BUILD SUCCESS` with generated sources under `backend/target/generated-sources/openapi`.
-> 2. Docker E2E (`docker compose up -d --build`) — blocked because this machine's Docker lacks the **Compose v2 plugin** (`docker compose` is an unknown command). Install the Compose plugin, then: `cp .env.example .env` → edit `change-me` secrets → `docker compose up -d --build` → expect `queup-db`, `queup-api`, `queup-web` all `healthy` and `http://localhost:5173`, `http://localhost:8080/api/v1/actuator/health` to respond.
+> 1. ✅ Backend `mvn clean compile checkstyle:check test` — **PASSED on JDK 25** (`BUILD SUCCESS`, 0 Checkstyle violations, generated sources compiled under `backend/target/generated-sources/openapi`). Required one fix: added `io.swagger.core.v3:swagger-annotations-jakarta` (2.2.55) to `backend/pom.xml` because generated `@Tag`/`@Schema`/`@Operation` imports were not on the classpath.
+> 2. Docker E2E (`docker compose up -d --build`) — standalone **`docker-compose` v5.7.0 is installed** and `docker-compose config --quiet` validates the stack; the `docker compose` subcommand plugin is not installed. Then: `cp .env.example .env` → edit `change-me` secrets → `docker-compose up -d --build` → expect `queup-db`, `queup-api`, `queup-web` all `healthy` and `http://localhost:5173`, `http://localhost:8080/api/v1/actuator/health` to respond.
 
 ---
 

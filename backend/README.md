@@ -41,6 +41,18 @@ The API listens on port `8080` with servlet context path `/api/v1`, so endpoints
 for example, `http://localhost:8080/api/v1/businesses` and the health probe at
 `http://localhost:8080/api/v1/actuator/health`.
 
+### Interactive API documentation (Swagger UI)
+
+Springdoc serves a Swagger UI wired to the repo-root `openapi.yaml` contract (bundled into the
+jar as `/static/openapi.yaml` by the Maven build), so the full 27-path contract is browsable even
+before Milestone 2 controllers exist:
+
+- `http://localhost:8080/api/v1/swagger-ui.html` — direct
+- `http://localhost:5173/api/v1/swagger-ui.html` — through the frontend nginx proxy
+- `http://localhost:8080/api/v1/openapi.yaml` — the contract file itself
+- `http://localhost:8080/api/v1/v3/api-docs` — springdoc's annotation-scanned doc (empty paths
+  until controllers are implemented; the UI prefers the bundled contract).
+
 Configuration is environment-driven: `DB_HOST` (default `localhost`), `DB_NAME` (default `queup`),
 `DB_USER`, and `DB_PASSWORD`. Flyway runs the migrations in `src/main/resources/db/migration`,
 which is intentionally empty until the `V1` schema migration lands in Milestone 2.
@@ -57,9 +69,11 @@ docker run --rm -p 8080:8080 -e DB_HOST=host.docker.internal queup-api
 
 ## Local toolchain note
 
-This machine currently has only **JDK 17** installed, so `mvn clean compile` cannot run locally
-until JDK 25 is available on `JAVA_HOME`. The `maven:3.9-eclipse-temurin-25` builder image in the
-Dockerfile supplies JDK 25, so container builds are unaffected.
+JDK 25 is installed at `C:\Program Files\Java\jdk-25` and is the project's compile target.
+A fresh terminal may still resolve `java` to the older JDK 17 if `jdk-17...\bin` sits earlier
+on `PATH`; ensure `C:\Program Files\Java\jdk-25\bin` is on `PATH` (and/or `JAVA_HOME` points
+at JDK 25) before running Maven locally. The `maven:3.9-eclipse-temurin-25` builder image in
+the Dockerfile supplies JDK 25 for container builds.
 
 ## Status
 

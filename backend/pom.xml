@@ -44,6 +44,21 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
+    <!-- OpenAPI-annotated controller interfaces and DTOs are generated from openapi.yaml.
+         They reference io.swagger.v3.oas.annotations.* (Operation, Tag, Schema, ApiResponse,
+         SecurityRequirement); Spring Boot's BOM does not manage this artifact, so pin it. -->
+    <dependency>
+      <groupId>io.swagger.core.v3</groupId>
+      <artifactId>swagger-annotations-jakarta</artifactId>
+      <version>2.2.55</version>
+    </dependency>
+    <!-- Runtime API documentation: Swagger UI + /v3/api-docs. The 3.2.x line targets
+         Spring Boot 4.2 (parent POM), matching this project's Boot version. -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>3.2.1</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
@@ -99,6 +114,34 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+
+      <!-- Contract-first: bundle the repo-root openapi.yaml as a static resource so
+           Swagger UI (springdoc) can render the actual contract, not just the
+           annotation-scanned surface (which needs Milestone 2 controllers). -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-openapi-contract</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/..</directory>
+                  <includes>
+                    <include>openapi.yaml</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
 
       <!-- Google Java Style, enforced during mvn verify. Generated OpenAPI sources are
