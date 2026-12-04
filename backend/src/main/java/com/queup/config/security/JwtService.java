@@ -1,0 +1,151 @@
+package com.queup.config.security;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.MACVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.queup.common.error.InvalidCredentialsException;
+import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
+import java.util.Map;
+import java.util.UUID;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+/**
+ * Issues and verifies the HS256-signed session JWTs used across every authenticated endpoint.
+ *
+ * <p>Two principal types share one keystore: customer tokens (issued after OTP verification,
+ * honored from the {@code queup_session} cookie or a bearer header) and business tokens (issued at
+ * business register/login, bearer only). Claims carry the minimal identity the filter needs
+ * ({@code type}, {@code phone}/{@code email}, {@code name}); the controllers re-read the profile
+ * from the database when they need fresh state.
+ */
+@Service
+public class JwtService {
+
+  public static final String CUSTOMER_TYPE = "CUSTOMER";
+  public static final String BUSINESS_TYPE = "BUSINESS";
+  private static final String HMAC_ALGORITHM = "HmacSHA256";
+
+  private final SecretKey key;
+  private final Duration customerTtl;
+  private final Duration businessTtl;
+
+  /**
+   * @param jwtSecret the shared HS256 signing secret (at least 32 bytes).
+   * @param customerExpiryDays customer session lifetime in days.
+   * @param businessExpiryHours business session lifetime in hours.
+   */
+  public JwtService(
+      @Value("${queup.security.jwt-secret}") String jwtSecret,
+      @Value("${queup.security.jwt-customer-expiry-days:30}") long customerExpiryDays,
+      @Value("${queup.security.jwt-business-expiry-hours:24}") long businessExpiryHours) {
+    this.key =
+        new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM);
+    this.customerTtl = Duration.ofDays(customerExpiryDays);
+    this.businessTtl = Duration.ofHours(businessExpiryHours);
+  }
+
+  /** Issues a customer JWT with {@code customerTtl} lifetime. */
+  public String issueCustomerToken(UUID customerId, String phone, String displayName) {
+    Map<String, String> claims = Map.of(
+        "phone", phone, "name", displayName == null ? "" : displayName);
+    return issue(customerId, CUSTOMER_TYPE, customerTtl, claims);
+  }
+
+  /** Issues a business-owner JWT with {@code businessTtl} lifetime. */
+  public String issueBusinessToken(UUID businessId, String ownerEmail) {
+    return issue(businessId, BUSINESS_TYPE, businessTtl, Map.of("email", ownerEmail));
+  }
+
+  private String issue(UUID subject, String type, Duration ttl, Map<String, String> claims) {
+    Instant now = Instant.now();
+    JWTClaimsSet.Builder builder =
+        new JWTClaimsSet.Builder()
+            .subject(subject.toString())
+            .claim("type", type)
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plus(ttl)));
+    claims.forEach(builder::claim);
+    try {
+      SignedJWT jwt =
+          new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), builder.build());
+      jwt.sign(new MACSigner(key));
+      return jwt.serialize();
+    } catch (JOSEException e) {
+      throw new IllegalStateException("Unable to sign token", e);
+    }
+  }
+
+  /**
+   * Parses and verifies a token.
+   *
+   * @param token the raw JWT.
+   * @return the decoded claims, or throws when the token is malformed, expired, or signed with a
+   *     different key.
+   * @throws InvalidCredentialsException always (callers never leak token details).
+   */
+  public DecodedToken parse(String token) {
+    try {
+      SignedJWT jwt = SignedJWT.parse(token);
+      JWSVerifier verifier = new MACVerifier(key);
+      if (!jwt.verify(verifier)) {
+        throw new InvalidCredentialsException("Invalid or malformed token.");
+      }
+      JWTClaimsSet claims = jwt.getJWTClaimsSet();
+      Date expiration = claims.getExpirationTime();
+      if (expiration == null || expiration.toInstant().isBefore(Instant.now())) {
+        throw new InvalidCredentialsException("Token has expired.");
+      }
+      String type = claims.getStringClaim("type");
+      UUID subject = UUID.fromString(claims.getSubject());
+      return new DecodedToken(
+          subject,
+          type,
+          claims.getStringClaim("phone"),
+          claims.getStringClaim("email"),
+          claims.getStringClaim("name"));
+    } catch (ParseException | JOSEException | IllegalArgumentException e) {
+      throw new InvalidCredentialsException("Invalid or malformed token.");
+    }
+  }
+
+  public Duration getCustomerTtl() {
+    return customerTtl;
+  }
+
+  public Duration getBusinessTtl() {
+    return businessTtl;
+  }
+
+  /**
+   * Decoded, verified JWT claims.
+   *
+   * @param subjectId the principal id ({@code customer_profile.id} or {@code business.id}).
+   * @param type one of {@link #CUSTOMER_TYPE} / {@link #BUSINESS_TYPE}.
+   * @param phone customer phone, present only for customer tokens.
+   * @param email owner email, present only for business tokens.
+   * @param displayName customer display name, present only for customer tokens.
+   */
+  public record DecodedToken(
+      UUID subjectId, String type, String phone, String email, String displayName) {
+
+    public boolean isCustomer() {
+      return CUSTOMER_TYPE.equals(type);
+    }
+
+    public boolean isBusiness() {
+      return BUSINESS_TYPE.equals(type);
+    }
+  }
+}

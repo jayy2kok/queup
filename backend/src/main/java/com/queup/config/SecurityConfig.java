@@ -1,37 +1,52 @@
 package com.queup.config;
 
+import com.queup.config.security.QueUpAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Scaffolding-only security configuration.
+ * Security configuration.
  *
  * <p>The servlet context path ({@code /api/v1}) is stripped before request matching, so the
- * patterns below are relative to the API root. JWT issuing, OTP authentication filters, and
- * role-based rules arrive with the auth module in Milestone 2.
+ * patterns below are relative to the API root. The permit list mirrors the operations the
+ * {@code openapi.yaml} contract declares unauthenticated; everything else requires a session
+ * cookie or bearer JWT installed by {@link QueUpAuthenticationFilter}.
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
+
+  private final QueUpAuthenticationFilter queUpAuthenticationFilter;
+
+  public SecurityConfig(QueUpAuthenticationFilter queUpAuthenticationFilter) {
+    this.queUpAuthenticationFilter = queUpAuthenticationFilter;
+  }
+
+  /** BCrypt hashes business owner passwords and the OTP codes stored by the auth module. */
+  @Bean
+  PasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder();
+  }
 
   /**
    * Permits the public API surface and authenticates everything else.
    *
-   * <p>The rules mirror {@code openapi.yaml}: only the operations the contract declares
-   * unauthenticated are permitted; every endpoint with a {@code security} requirement
-   * falls through to {@code anyRequest().authenticated()}. {@code /businesses/me} and its
-   * descendants are declared before the public directory matcher so an owner "me" route can
-   * never be captured by the {@code /businesses/*} wildcard.
+   * <p>{@code /businesses/me} and its descendants are declared before the public directory
+   * matcher so an owner "me" route can never be captured by the {@code /businesses/*} wildcard.
    *
-   * @param http the security builder supplied by Spring Security
-   * @return the configured stateless filter chain
-   * @throws Exception when the filter chain cannot be built
+   * @param http the security builder supplied by Spring Security.
+   * @return the configured stateless filter chain.
+   * @throws Exception when the filter chain cannot be built.
    */
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -51,7 +66,7 @@ public class SecurityConfig {
             .requestMatchers("/error").permitAll()
             // Public auth entry points: OTP login and business credentials. /auth/me and
             // /auth/logout are authenticated (they carry no matcher) and stay protected.
-            .requestMatchers(HttpMethod.POST,
+            .requestMatchers(org.springframework.http.HttpMethod.POST,
                 "/auth/otp/request", "/auth/otp/verify",
                 "/auth/business/register", "/auth/business/login").permitAll()
             // Owner-only business endpoints. Kept ahead of the public /businesses wildcard
@@ -59,14 +74,16 @@ public class SecurityConfig {
             .requestMatchers("/businesses/me", "/businesses/me/**").authenticated()
             // Public shop directory, public shop profile by slug, and appointment slot
             // availability (GET only, matching the contract's read-only intent).
-            .requestMatchers(HttpMethod.GET,
+            .requestMatchers(org.springframework.http.HttpMethod.GET,
                 "/businesses", "/businesses/*", "/businesses/*/slots").permitAll()
             // Public, PII-masked Now Serving TV board. The customer queue stream
             // (/queues/*/stream) requires a session per the contract and is not listed here.
-            .requestMatchers(HttpMethod.GET, "/tv/*/stream").permitAll()
+            .requestMatchers(org.springframework.http.HttpMethod.GET, "/tv/*/stream").permitAll()
             // Everything else (business self-service, queues, tokens, appointments,
             // analytics, customer SSE stream) needs a session or bearer token.
-            .anyRequest().authenticated());
+            .anyRequest().authenticated())
+        // Install the JWT/session reader ahead of the standard authentication entry point.
+        .addFilterBefore(queUpAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
     return http.build();
   }
 }

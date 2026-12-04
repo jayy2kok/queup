@@ -41,3 +41,20 @@ management:
       exposure:
         # Expose only the operational endpoints the platform needs.
         include: health,info
+
+# QueUp application secrets and tunables. Every value has a safe local default so the
+# Docker Compose and local-dev environments run without a .env; production overrides
+# the QUEUP_* variables.
+queup:
+  security:
+    # HS256 signing key for session JWTs (>= 32 bytes in production).
+    jwt-secret: ${QUEUP_JWT_SECRET:queup-dev-secret-0123456789abcdefghijklmnopqrstuv}
+    jwt-customer-expiry-days: ${QUEUP_CUSTOMER_EXPIRY_DAYS:30}
+    jwt-business-expiry-hours: ${QUEUP_BUSINESS_EXPIRY_HOURS:24}
+  session-cookie:
+    # HttpOnly session cookie the frontend exchanges with the API.
+    name: ${QUEUP_COOKIE_NAME:queup_session}
+    secure: ${QUEUP_COOKIE_SECURE:false}
+  notification:
+    # Provider channel dispatched for outbound alerts (dev|sms|whatsapp).
+    default-channel: ${QUEUP_NOTIFICATION_CHANNEL:dev}
