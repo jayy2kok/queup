@@ -129,19 +129,23 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
       let buffer = '';
       options.onStateChange?.('connected');
 
-      const step = async (): Promise<void> => {
+      // Drain the stream one chunk at a time. The loop exits on EOF or when
+      // `close()` flips `closed` (aborting the fetch); keeping it a loop instead
+      // of a self-recursive `step()` avoids an unbounded promise chain.
+      while (!closed) {
+        // Frame chunks are inherently sequential — a later read depends on the
+        // previous frame boundary, so they cannot be parallelized.
+        // eslint-disable-next-line no-await-in-loop
         const { done, value } = await reader.read();
         if (done) {
           scheduleReconnect();
-          return;
+          break;
         }
         buffer += decoder.decode(value, { stream: true });
         const frames = buffer.split('\n\n');
         buffer = frames.pop() ?? '';
         frames.forEach(handleFrame);
-        await step();
-      };
-      await step();
+      }
     } catch (err) {
       if (closed) {
         return;

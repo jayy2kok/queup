@@ -68,13 +68,9 @@ const SOURCE_TONE: Record<TokenSource, string> = {
   APPOINTMENT: styles.sourceAppointment,
 };
 
-/** Local calendar date as `YYYY-MM-DD`, matching the native date input value. */
+/** UTC calendar date as `YYYY-MM-DD` — analytics are bucketed by UTC day. */
 function todayIso(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return new Date().toISOString().slice(0, 10);
 }
 
 function errorMessage(error: unknown, fallback: string): string {

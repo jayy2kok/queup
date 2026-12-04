@@ -33,9 +33,19 @@ export function useCustomerAuth() {
     rememberedName: '',
   });
 
-  // One-time bootstrap: check whether a verified session already exists.
+  // One-time bootstrap: restore the locally remembered name and check whether a
+  // verified session already exists.
   useEffect(() => {
     let cancelled = false;
+    // Read the remembered display name synchronously so one-tap joins don't wait
+    // on the network; it is the only customer data kept outside the HttpOnly cookie.
+    let rememberedName = '';
+    try {
+      rememberedName = window.localStorage.getItem(REMEMBERED_NAME_KEY) ?? '';
+    } catch {
+      // Storage unavailable — start with an empty remembered name.
+    }
+    setState((prev) => ({ ...prev, rememberedName }));
 
     async function bootstrap() {
       try {
@@ -122,6 +132,13 @@ export function useCustomerAuth() {
       await logout();
     } catch {
       // Best-effort: clear local state even if the server call fails.
+    }
+    try {
+      // Forget the remembered name too — a shared device shouldn't offer the
+      // previous customer's name for one-tap joins after they sign out.
+      window.localStorage.removeItem(REMEMBERED_NAME_KEY);
+    } catch {
+      // Storage unavailable — the in-memory state is cleared regardless.
     }
     setState({ customer: null, loading: false, error: null, rememberedName: '' });
   }, []);

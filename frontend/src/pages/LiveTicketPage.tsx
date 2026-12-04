@@ -188,7 +188,7 @@ function LiveTicket({ token }: LiveTicketProps) {
             Re-join queue
           </Button>
         ) : null}
-        {isActive ? (
+        {status === 'WAITING' ? (
           <Button variant="danger" onClick={handleLeave} loading={actionBusy}>
             Leave queue
           </Button>

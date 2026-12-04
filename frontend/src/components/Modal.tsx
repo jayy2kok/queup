@@ -18,6 +18,14 @@ export interface ModalProps {
 export default function Modal({ open, onClose, title, children, size = 'sm' }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  // Keep the latest onClose in a ref so the open/close effect below depends only
+  // on `open` — callers that pass a fresh inline handler each render would
+  // otherwise re-run it, re-capture focus inside the panel, and break restoration.
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) {
@@ -27,7 +35,7 @@ export default function Modal({ open, onClose, title, children, size = 'sm' }: M
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
       if (event.key === 'Tab') {
         // Trap focus within the dialog panel.
@@ -63,7 +71,7 @@ export default function Modal({ open, onClose, title, children, size = 'sm' }: M
       document.removeEventListener('keydown', onKeyDown);
       previousFocus.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
@@ -76,7 +84,7 @@ export default function Modal({ open, onClose, title, children, size = 'sm' }: M
       onMouseDown={(event) => {
         // Close only when the backdrop itself (not the panel) is pressed.
         if (event.target === event.currentTarget) {
-          onClose();
+          onCloseRef.current();
         }
       }}
     >
