@@ -226,6 +226,16 @@ paths:
           schema:
             type: number
             format: double
+        - name: radiusKm
+          in: query
+          required: false
+          description: >-
+            Maximum distance in kilometres from lat/lng. Requires both lat and lng; businesses
+            without coordinates are excluded while this filter is active.
+          schema:
+            type: number
+            format: double
+            minimum: 0
       responses:
         '200':
           description: A page of public directory results.
@@ -1236,6 +1246,22 @@ components:
           type: integer
           format: int32
           description: People-ahead threshold that triggers the approaching-turn notification.
+        appointmentSlotMinutes:
+          type: integer
+          format: int32
+          description: Slot length in minutes. Appointments are enabled when above zero; null or zero disables booking.
+        appointmentOpenTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: First slot start as HH:mm (defaults to 09:00 when omitted).
+        appointmentCloseTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Last slot end as HH:mm (defaults to 18:00 when omitted).
+        appointmentCapacity:
+          type: integer
+          format: int32
+          description: Bookings allowed per slot. Defaults to 1.
         createdAt:
           type: string
           format: date-time
@@ -1279,9 +1305,28 @@ components:
         avgServiceSec:
           type: integer
           format: int32
+          minimum: 1
         notifyAheadCount:
           type: integer
           format: int32
+          minimum: 0
+        appointmentSlotMinutes:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Slot length in minutes; set above zero to enable appointment booking.
+        appointmentOpenTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: First slot start as HH:mm. Defaults to 09:00.
+        appointmentCloseTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Last slot end as HH:mm. Defaults to 18:00.
+        appointmentCapacity:
+          type: integer
+          format: int32
+          description: Bookings allowed per slot. Defaults to 1.
     QueueUpdateRequest:
       type: object
       properties:
@@ -1294,9 +1339,28 @@ components:
         avgServiceSec:
           type: integer
           format: int32
+          minimum: 1
         notifyAheadCount:
           type: integer
           format: int32
+          minimum: 0
+        appointmentSlotMinutes:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Slot length in minutes; zero disables appointment booking.
+        appointmentOpenTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: First slot start as HH:mm.
+        appointmentCloseTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Last slot end as HH:mm.
+        appointmentCapacity:
+          type: integer
+          format: int32
+          description: Bookings allowed per slot.
     QueueDetail:
       type: object
       description: Staff view of a queue with its live token lists. Includes customer phone numbers.

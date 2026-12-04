@@ -1,0 +1,196 @@
+package com.queup.auth;
+
+import com.queup.auth.entity.CustomerProfile;
+import com.queup.auth.entity.OtpVerification;
+import com.queup.auth.repository.CustomerProfileRepository;
+import com.queup.auth.repository.OtpVerificationRepository;
+import com.queup.common.error.InvalidOtpException;
+import com.queup.common.error.OtpLockedException;
+import com.queup.common.error.RateLimitException;
+import com.queup.config.security.JwtService;
+import com.queup.config.security.SessionCookieService;
+import com.queup.notification.NotificationDispatcher;
+import com.queup.notification.NotificationOutbound;
+import com.queup.notification.NotificationType;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.Map;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Customer OTP login flow: requests dispatch a 6-digit code, verification validates it and
+ * establishes the 30-day session cookie and bearer JWT.
+ *
+ * <p>Per-phone rate limits read the {@code otp_verification} table (recent rows inside the window);
+ * per-IP limits go through {@link OtpIpRateLimiter}. Each request inserts a fresh row, so the
+ * newest row is the only active code while older unexpired rows still count toward the phone
+ * budget.
+ */
+@Service
+public class OtpService {
+
+  /** Lifetime of a generated code. */
+  public static final Duration OTP_TTL = Duration.ofMinutes(5);
+
+  /** Maximum wrong codes before a verification locks. */
+  public static final int MAX_ATTEMPTS = 5;
+
+  /** Maximum OTP requests per phone inside {@link #RATE_LIMIT_WINDOW}. */
+  public static final int MAX_REQUESTS_PER_PHONE = 3;
+
+  /** Sliding window over which the phone request budget applies. */
+  public static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(10);
+
+  private static final SecureRandom RANDOM = new SecureRandom();
+
+  private final OtpVerificationRepository otpVerificationRepository;
+  private final CustomerProfileRepository customerProfileRepository;
+  private final PasswordEncoder passwordEncoder;
+  private final NotificationDispatcher notificationDispatcher;
+  private final JwtService jwtService;
+  private final SessionCookieService sessionCookieService;
+  private final OtpIpRateLimiter ipRateLimiter;
+
+  /**
+   * Creates the OTP service.
+   *
+   * @param otpVerificationRepository OTP row access.
+   * @param customerProfileRepository verified-customer access.
+   * @param passwordEncoder BCrypt encoder used to hash codes and codes only; never plaintext.
+   * @param notificationDispatcher outbound alert routing.
+   * @param jwtService customer token issuer.
+   * @param sessionCookieService login cookie builder.
+   * @param ipRateLimiter per-address OTP budget.
+   */
+  public OtpService(
+      OtpVerificationRepository otpVerificationRepository,
+      CustomerProfileRepository customerProfileRepository,
+      PasswordEncoder passwordEncoder,
+      NotificationDispatcher notificationDispatcher,
+      JwtService jwtService,
+      SessionCookieService sessionCookieService,
+      OtpIpRateLimiter ipRateLimiter) {
+    this.otpVerificationRepository = otpVerificationRepository;
+    this.customerProfileRepository = customerProfileRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.notificationDispatcher = notificationDispatcher;
+    this.jwtService = jwtService;
+    this.sessionCookieService = sessionCookieService;
+    this.ipRateLimiter = ipRateLimiter;
+  }
+
+  /**
+   * Generates, persists (hashed), and dispatches a fresh 6-digit OTP for {@code phone}.
+   *
+   * @param phone the E.164 phone number requesting a code.
+   * @param clientIp the remote address of the caller, used for the per-IP budget.
+   * @throws RateLimitException when the phone or the IP exhausted its budget.
+   */
+  @Transactional
+  public void requestOtp(String phone, String clientIp) {
+    enforcePhoneRateLimit(phone);
+    ipRateLimiter.check(clientIp);
+    String code = generateCode();
+    OtpVerification verification = new OtpVerification();
+    verification.setPhone(phone);
+    verification.setOtpHash(passwordEncoder.encode(code));
+    verification.setExpiresAt(OffsetDateTime.now().plus(OTP_TTL));
+    verification.setAttempts(0);
+    otpVerificationRepository.save(verification);
+    notificationDispatcher.send(
+        new NotificationOutbound(
+            phone, NotificationType.OTP, Map.of("code", code, "phone", phone)));
+  }
+
+  /**
+   * Validates the latest OTP for {@code phone} and, on success, upserts the customer profile and
+   * issues the session evidence.
+   *
+   * <p>The {@code noRollbackFor} choice is deliberate: a wrong code persists its attempt increment
+   * even though the method finishes by throwing, so the five-attempt lock stays effective across
+   * requests. The only write on the failure paths is that increment; success commits atomically.
+   *
+   * @param phone the verified E.164 phone number.
+   * @param code the 6-digit code submitted by the customer.
+   * @param displayName optional display name to save on login.
+   * @return the issued access token, session cookie, and the saved customer profile.
+   * @throws InvalidOtpException when no code exists, the code expired, or the code is wrong.
+   * @throws OtpLockedException when wrong attempts reached {@link #MAX_ATTEMPTS}.
+   */
+  @Transactional(noRollbackFor = {InvalidOtpException.class, OtpLockedException.class})
+  public OtpVerificationResult verifyOtp(String phone, String code, String displayName) {
+    OtpVerification otp =
+        otpVerificationRepository
+            .findTopByPhoneOrderByCreatedAtDesc(phone)
+            .orElseThrow(() -> new InvalidOtpException("No OTP was requested for this phone."));
+    if (otp.getVerifiedAt() != null) {
+      throw new InvalidOtpException("This OTP has already been used.");
+    }
+    if (otp.getExpiresAt().isBefore(OffsetDateTime.now())) {
+      throw new InvalidOtpException("The OTP has expired; request a new code.");
+    }
+    // The lock is checked before the hash comparison: once five attempts are spent, even the
+    // correct code must not authenticate. The row was loaded FOR UPDATE, so concurrent verifiers
+    // serialize and cannot both act on the same attempt count.
+    if (otp.getAttempts() >= MAX_ATTEMPTS) {
+      throw new OtpLockedException("Too many incorrect attempts; request a new OTP.");
+    }
+    if (!passwordEncoder.matches(code, otp.getOtpHash())) {
+      int attempts = otp.getAttempts() + 1;
+      otp.setAttempts(attempts);
+      otpVerificationRepository.save(otp);
+      if (attempts >= MAX_ATTEMPTS) {
+        throw new OtpLockedException("Too many incorrect attempts; request a new OTP.");
+      }
+      throw new InvalidOtpException("The OTP code is incorrect.");
+    }
+    otp.setVerifiedAt(OffsetDateTime.now());
+    otpVerificationRepository.save(otp);
+    CustomerProfile customer = upsertCustomer(phone, displayName);
+    String accessToken =
+        jwtService.issueCustomerToken(customer.getId(), customer.getPhone(), customer.getDisplayName());
+    ResponseCookie sessionCookie = sessionCookieService.create(accessToken);
+    return new OtpVerificationResult(accessToken, sessionCookie, customer);
+  }
+
+  private void enforcePhoneRateLimit(String phone) {
+    long recent =
+        otpVerificationRepository.countByPhoneAndCreatedAtAfter(
+            phone, OffsetDateTime.now().minus(RATE_LIMIT_WINDOW));
+    if (recent >= MAX_REQUESTS_PER_PHONE) {
+      throw new RateLimitException(
+          "Too many OTP requests for this phone; please try again later.");
+    }
+  }
+
+  private CustomerProfile upsertCustomer(String phone, String displayName) {
+    CustomerProfile customer =
+        customerProfileRepository
+            .findByPhone(phone)
+            .orElseGet(CustomerProfile::new);
+    customer.setPhone(phone);
+    if (displayName != null && !displayName.isBlank()) {
+      customer.setDisplayName(displayName);
+    }
+    customer.setLastLoginAt(OffsetDateTime.now());
+    return customerProfileRepository.save(customer);
+  }
+
+  private static String generateCode() {
+    return Integer.toString(100_000 + RANDOM.nextInt(900_000));
+  }
+
+  /**
+   * Successful OTP verification evidence.
+   *
+   * @param accessToken the customer bearer JWT.
+   * @param sessionCookie the HttpOnly login cookie carrying the token.
+   * @param customer the upserted customer profile.
+   */
+  public record OtpVerificationResult(
+      String accessToken, ResponseCookie sessionCookie, CustomerProfile customer) {}
+}

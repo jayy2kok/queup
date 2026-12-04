@@ -53,6 +53,10 @@ erDiagram
         int avg_service_sec
         int notify_ahead_count
         boolean is_open
+        int appointment_slot_minutes
+        time appointment_open_time
+        time appointment_close_time
+        int appointment_capacity
         timestamptz created_at
         timestamptz updated_at
     }
@@ -83,8 +87,10 @@ erDiagram
         varchar customer_name
         timestamptz slot_start
         timestamptz slot_end
+        varchar booking_code
         varchar status
         timestamptz created_at
+        timestamptz updated_at
     }
 
     OTP_VERIFICATION {
@@ -144,6 +150,7 @@ stateDiagram-v2
 - **Foreign Keys:** `business_id REFERENCES business(id) ON DELETE CASCADE`
 - **Unique Constraints:** `UNIQUE (business_id, prefix)` (e.g., `A`, `B` cannot collide inside the same shop).
 - **Atomic Counter Columns:** `current_service_date` and `last_seq_number` are locked via `SELECT ... FOR UPDATE` when issuing a new token. If `current_service_date < CURRENT_DATE` (in business timezone or UTC), `last_seq_number` resets to `0`.
+- **Appointment Window Config (added M2):** `appointment_slot_minutes` (nullable — when `NULL` the queue offers no appointment booking), `appointment_open_time`/`appointment_close_time` (daily window bounds), and `appointment_capacity` (bookings per slot, default 1). Slots are generated from these columns; occupancy is computed from active `APPOINTMENT` rows against each generated slot, serialized by the queue row lock.
 
 ### `queue_token`
 - **Enums (`VARCHAR` with `CHECK` constraints):**

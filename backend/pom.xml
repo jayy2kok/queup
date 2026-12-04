@@ -44,6 +44,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
     </dependency>
+    <!-- Nimbus JOSE + JWT: HS256 signing/verification for the session JWTs issued by
+         the auth module (JwtService). Version is managed by the Spring Boot BOM. -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-oauth2-jose</artifactId>
+    </dependency>
     <!-- OpenAPI-annotated controller interfaces and DTOs are generated from openapi.yaml.
          They reference io.swagger.v3.oas.annotations.* (Operation, Tag, Schema, ApiResponse,
          SecurityRequirement); Spring Boot's BOM does not manage this artifact, so pin it. -->
