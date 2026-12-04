@@ -38,10 +38,8 @@ public class NotificationDispatcher {
   public String send(NotificationOutbound outbound) {
     NotificationProvider provider = providersByChannel.get(defaultChannel);
     if (provider == null) {
-      provider =
-          providersByChannel.values().stream().findFirst().orElseThrow(
-              () -> new IllegalStateException(
-                  "No notification provider is registered for channel '" + defaultChannel + "'."));
+      throw new IllegalStateException(
+          "No notification provider is registered for channel '" + defaultChannel + "'.");
     }
     return provider.send(outbound);
   }
