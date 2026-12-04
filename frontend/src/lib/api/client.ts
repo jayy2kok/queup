@@ -97,7 +97,15 @@ export async function apiFetch<TResponse>(
     return undefined as unknown as TResponse;
   }
 
-  const data = (await response.json()) as TResponse;
+  // Some 2xx operations carry no entity (e.g. POST /auth/otp/request is "202, no
+  // body"); without this, response.json() throws on the empty body and the UI
+  // reports a JSON parse failure instead of succeeding.
+  const text = await response.text();
+  if (text === '') {
+    return undefined as unknown as TResponse;
+  }
+
+  const data = JSON.parse(text) as TResponse;
 
   return data;
 }
