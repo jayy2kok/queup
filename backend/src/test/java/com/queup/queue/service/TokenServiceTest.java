@@ -128,6 +128,17 @@ class TokenServiceTest {
   }
 
   @Test
+  void tokenResponsesCarryPublicBusinessContext() {
+    com.queup.queue.entity.QueueToken token = token(TokenStatus.WAITING, 4);
+
+    QueueToken result = tokenService.getToken(token.getId(), PHONE, null);
+
+    assertThat(result.getBusinessName()).isEqualTo("Test Shop");
+    assertThat(result.getBusinessSlug()).isEqualTo(SLUG);
+    assertThat(result.getBusinessAddress()).isEqualTo("1 Test Street");
+  }
+
+  @Test
   void rejoiningWhileAlreadyActiveIsRejectedAndCarriesTheExistingToken() {
     Queue queue = queue();
     com.queup.queue.entity.QueueToken skipped = token(TokenStatus.SKIPPED, 2);
@@ -270,6 +281,7 @@ class TokenServiceTest {
     business.setId(BUSINESS_ID);
     business.setSlug(SLUG);
     business.setName("Test Shop");
+    business.setAddress("1 Test Street");
     Queue queue = new Queue();
     queue.setId(UUID.randomUUID());
     queue.setBusiness(business);
