@@ -186,10 +186,6 @@
 }
 
 @media (max-width: 640px) {
-  .operatorHeader header > div {
-    padding: 0.875rem 1rem;
-  }
-
   .operatorBody {
     padding: 1rem;
   }
@@ -416,7 +412,7 @@
 
 .deckGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
@@ -609,7 +605,7 @@
 
 .heroGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: stretch;
 }
