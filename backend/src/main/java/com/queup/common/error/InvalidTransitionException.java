@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class InvalidTransitionException extends ApiException {
 
+  /** Creates the exception for an illegal token lifecycle transition. */
   public InvalidTransitionException(String message) {
     super(HttpStatus.CONFLICT, "INVALID_TRANSITION", message);
   }

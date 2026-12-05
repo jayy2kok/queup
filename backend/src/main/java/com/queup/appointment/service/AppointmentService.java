@@ -50,6 +50,7 @@ public class AppointmentService {
   private final BusinessRepository businessRepository;
   private final TokenService tokenService;
 
+  /** Creates the service with its appointment, queue, business, and token collaborators. */
   public AppointmentService(
       AppointmentRepository appointmentRepository,
       QueueRepository queueRepository,

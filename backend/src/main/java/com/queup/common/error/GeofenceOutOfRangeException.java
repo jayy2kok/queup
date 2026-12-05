@@ -12,6 +12,7 @@ public class GeofenceOutOfRangeException extends ApiException {
   private final int radiusM;
   private final double distanceM;
 
+  /** Creates the exception from the configured fence radius and the measured distance. */
   public GeofenceOutOfRangeException(int radiusM, double distanceM) {
     super(HttpStatus.FORBIDDEN, "GEOFENCE_OUT_OF_RANGE",
         "You are outside the business's serve area (" + Math.round(distanceM) + "m away, "

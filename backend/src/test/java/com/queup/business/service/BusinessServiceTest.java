@@ -139,14 +139,16 @@ class BusinessServiceTest {
 
   @Test
   void searchDirectoryRejectsRadiusWithoutCoordinates() {
-    assertThatThrownBy(() -> businessService.searchDirectory(null, null, true, 0, 20, null, null, 5.0))
+    assertThatThrownBy(
+            () -> businessService.searchDirectory(null, null, true, 0, 20, null, null, 5.0))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("radiusKm");
   }
 
   @Test
   void searchDirectoryRejectsNegativeRadius() {
-    assertThatThrownBy(() -> businessService.searchDirectory(null, null, true, 0, 20, 0.0, 0.0, -1.0))
+    assertThatThrownBy(
+            () -> businessService.searchDirectory(null, null, true, 0, 20, 0.0, 0.0, -1.0))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("radiusKm");
   }

@@ -58,7 +58,7 @@ class AppointmentServiceTest {
   @InjectMocks private AppointmentService appointmentService;
 
   @Test
-  void aQueueWithoutAppointmentConfigExposesNoSlots() {
+  void queueWithoutAppointmentConfigExposesNoSlots() {
     Queue queue = queue(null);
     when(businessRepository.findBySlug(SLUG)).thenReturn(Optional.of(business()));
     when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue));
@@ -86,7 +86,7 @@ class AppointmentServiceTest {
   }
 
   @Test
-  void bookingAQueueWithoutAppointmentConfigIsRejected() {
+  void bookingQueueWithoutAppointmentConfigIsRejected() {
     when(queueRepository.findWithLockById(QUEUE_ID)).thenReturn(Optional.of(queue(null)));
 
     assertThatThrownBy(
@@ -95,7 +95,7 @@ class AppointmentServiceTest {
   }
 
   @Test
-  void bookingAFullSlotIsRejected() {
+  void bookingFullSlotIsRejected() {
     when(queueRepository.findWithLockById(QUEUE_ID))
         .thenReturn(Optional.of(queue(30)));
     when(appointmentRepository
@@ -108,7 +108,7 @@ class AppointmentServiceTest {
   }
 
   @Test
-  void bookingASlotNotOnTheGridIsRejected() {
+  void bookingSlotNotOnGridIsRejected() {
     when(queueRepository.findWithLockById(QUEUE_ID))
         .thenReturn(Optional.of(queue(30)));
 
@@ -161,7 +161,7 @@ class AppointmentServiceTest {
   }
 
   @Test
-  void checkingInABookedAppointmentMintsAnAppointmentToken() {
+  void checkingInBookedAppointmentMintsAppointmentToken() {
     Appointment appointment = appointment(AppointmentStatus.BOOKED);
     when(appointmentRepository.findWithLockById(appointment.getId()))
         .thenReturn(Optional.of(appointment));
@@ -181,7 +181,7 @@ class AppointmentServiceTest {
   }
 
   @Test
-  void checkingInANonBookedAppointmentIsRejected() {
+  void checkingInNonBookedAppointmentIsRejected() {
     Appointment appointment = appointment(AppointmentStatus.CHECKED_IN);
     when(appointmentRepository.findWithLockById(appointment.getId()))
         .thenReturn(Optional.of(appointment));

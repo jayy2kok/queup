@@ -46,6 +46,7 @@ public class QueueService {
   private final BusinessRepository businessRepository;
   private final TokenService tokenService;
 
+  /** Creates the service with its queue, token, business, and token-service collaborators. */
   public QueueService(
       QueueRepository queueRepository,
       QueueTokenRepository tokenRepository,
@@ -123,7 +124,7 @@ public class QueueService {
         case CALLED -> called.add(QueueDtoMapper.toDto(token, null, null));
         case SERVING -> serving.add(QueueDtoMapper.toDto(token, null, null));
         case SKIPPED -> skipped.add(QueueDtoMapper.toDto(token, null, null));
-        default -> { }
+        default -> {}
       }
     }
 

@@ -1,5 +1,6 @@
 package com.queup.business.entity;
 
+import com.queup.queue.entity.Queue;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +11,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import com.queup.queue.entity.Queue;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,8 +20,8 @@ import java.util.UUID;
  * A shop / business owner account ({@code business} table).
  *
  * <p>Owner-only identity fields live here (email + BCrypt password hash); every field that is
- * safe for the public directory is exposed through {@code BusinessPublic}/{@code BusinessDirectoryItem}
- * DTOs built by the business module.
+ * safe for the public directory is exposed through {@code BusinessPublic} /
+ * {@code BusinessDirectoryItem} DTOs built by the business module.
  */
 @Entity
 @Table(name = "business")
@@ -86,6 +86,7 @@ public class Business {
     updatedAt = OffsetDateTime.now();
   }
 
+  /** Adds a queue to this business and back-fills the owning side of the association. */
   public void addQueue(Queue queue) {
     queues.add(queue);
     queue.setBusiness(this);

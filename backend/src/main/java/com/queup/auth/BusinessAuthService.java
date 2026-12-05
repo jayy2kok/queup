@@ -82,7 +82,8 @@ public class BusinessAuthService {
     business.setLongitude(request.getLongitude());
     business.setGeofenceEnabled(geofenceEnabled);
     business.setGeofenceRadiusM(request.getGeofenceRadiusM());
-    business.setDirectoryListed(request.getDirectoryListed() == null || request.getDirectoryListed());
+    business.setDirectoryListed(
+        request.getDirectoryListed() == null || request.getDirectoryListed());
     Business saved;
     try {
       saved = businessRepository.save(business);

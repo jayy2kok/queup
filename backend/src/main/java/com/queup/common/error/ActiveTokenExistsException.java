@@ -12,12 +12,17 @@ public class ActiveTokenExistsException extends ApiException {
 
   private final QueueToken token;
 
+  /** Creates the exception with the conflicting token included in the error payload. */
   public ActiveTokenExistsException(String message, QueueToken token) {
     super(HttpStatus.CONFLICT, "ACTIVE_TOKEN_EXISTS", message);
     this.token = token;
   }
 
-  /** @return the customer's existing active token, formatted for the error payload. */
+  /**
+   * Returns the customer's existing active token.
+   *
+   * @return the token formatted for the error payload.
+   */
   public QueueToken getToken() {
     return token;
   }

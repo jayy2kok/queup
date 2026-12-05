@@ -18,6 +18,7 @@ public final class QueueDtoMapper {
 
   private QueueDtoMapper() {}
 
+  /** Maps a queue entity to its public response DTO. */
   public static Queue toDto(com.queup.queue.entity.Queue entity) {
     return new Queue()
         .id(entity.getId())
@@ -35,6 +36,7 @@ public final class QueueDtoMapper {
         .updatedAt(entity.getUpdatedAt());
   }
 
+  /** Maps a token entity to its response DTO, including the caller's live position fields. */
   public static QueueToken toDto(
       com.queup.queue.entity.QueueToken entity,
       Integer peopleAhead,

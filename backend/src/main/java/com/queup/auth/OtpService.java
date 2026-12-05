@@ -170,7 +170,8 @@ public class OtpService {
     otpVerificationRepository.save(otp);
     CustomerProfile customer = upsertCustomer(phone, displayName);
     String accessToken =
-        jwtService.issueCustomerToken(customer.getId(), customer.getPhone(), customer.getDisplayName());
+        jwtService.issueCustomerToken(
+            customer.getId(), customer.getPhone(), customer.getDisplayName());
     ResponseCookie sessionCookie = sessionCookieService.create(accessToken);
     return new OtpVerificationResult(accessToken, sessionCookie, customer);
   }

@@ -8,5 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** Data access for {@link CustomerProfile}. */
 public interface CustomerProfileRepository extends JpaRepository<CustomerProfile, UUID> {
 
+  /** Finds the customer profile registered for a phone number. */
   Optional<CustomerProfile> findByPhone(String phone);
 }

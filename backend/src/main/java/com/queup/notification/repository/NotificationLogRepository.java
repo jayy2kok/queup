@@ -8,7 +8,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** Data access for {@link NotificationLog}. */
 public interface NotificationLogRepository extends JpaRepository<NotificationLog, UUID> {
 
-  /** Dedup pre-check; the {@code UNIQUE(token_id, channel, event_type)} constraint is the backstop. */
+  /**
+   * Dedup pre-check; the {@code UNIQUE(token_id, channel, event_type)} constraint is the
+   * backstop.
+   */
   boolean existsByTokenIdAndChannelAndEventType(UUID tokenId, String channel, String eventType);
 
   /** Every alert recorded for one token. */

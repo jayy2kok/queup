@@ -14,12 +14,15 @@ import org.springframework.data.repository.query.Param;
 /** Data access for {@link QueueToken}. */
 public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
 
+  /** Lists a queue's tokens for one service day in sequence order. */
   List<QueueToken> findByQueueIdAndServiceDateOrderBySeqNumberAsc(
       UUID queueId, LocalDate serviceDate);
 
+  /** Lists a queue's tokens in one status for a service day in sequence order. */
   List<QueueToken> findByQueueIdAndServiceDateAndStatusOrderBySeqNumberAsc(
       UUID queueId, LocalDate serviceDate, TokenStatus status);
 
+  /** Lists a queue's tokens in any of the given statuses for a service day in sequence order. */
   List<QueueToken> findByQueueIdAndServiceDateAndStatusInOrderBySeqNumberAsc(
       UUID queueId, LocalDate serviceDate, Collection<TokenStatus> statuses);
 
@@ -39,9 +42,11 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
   long countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
       UUID queueId, LocalDate serviceDate, TokenStatus status, int seqNumber);
 
+  /** Counts a queue's tokens in one status for a service day. */
   long countByQueueIdAndServiceDateAndStatus(
       UUID queueId, LocalDate serviceDate, TokenStatus status);
 
+  /** Counts a queue's tokens in one status across all service days. */
   long countByQueueIdAndStatus(UUID queueId, TokenStatus status);
 
   /** All tokens minted by a business on a service day (for analytics); one query, no N+1. */

@@ -1,5 +1,6 @@
 package com.queup.queue.entity;
 
+import com.queup.appointment.entity.Appointment;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,7 +12,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import com.queup.appointment.entity.Appointment;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -201,7 +201,11 @@ public class QueueToken {
     this.createdAt = createdAt;
   }
 
-  /** @return {@code true} while the token still participates in the live queue. */
+  /**
+   * Reports whether the token still participates in the live queue.
+   *
+   * @return {@code true} while the status is {@code WAITING}, {@code CALLED}, or {@code SERVING}.
+   */
   public boolean isActive() {
     return status == TokenStatus.WAITING
         || status == TokenStatus.CALLED

@@ -12,6 +12,7 @@ public class TokenEventPublisher {
 
   private final ApplicationEventPublisher publisher;
 
+  /** Creates the publisher backed by the Spring application event bus. */
   public TokenEventPublisher(ApplicationEventPublisher publisher) {
     this.publisher = publisher;
   }

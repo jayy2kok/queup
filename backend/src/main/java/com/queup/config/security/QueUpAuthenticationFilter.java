@@ -32,6 +32,7 @@ public class QueUpAuthenticationFilter extends OncePerRequestFilter {
   private final JwtService jwtService;
   private final String cookieName;
 
+  /** Creates the filter from the JWT service and the configured session cookie name. */
   public QueUpAuthenticationFilter(
       JwtService jwtService,
       @Value("${queup.session-cookie.name:queup_session}") String cookieName) {

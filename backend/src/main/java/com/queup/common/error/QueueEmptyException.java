@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class QueueEmptyException extends ApiException {
 
+  /** Creates the exception for a call-next request with no waiting tokens. */
   public QueueEmptyException(String message) {
     super(HttpStatus.CONFLICT, "QUEUE_EMPTY", message);
   }

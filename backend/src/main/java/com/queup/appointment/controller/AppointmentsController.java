@@ -31,6 +31,7 @@ public class AppointmentsController implements AppointmentsApi {
 
   private final AppointmentService appointmentService;
 
+  /** Creates the controller with its appointment service. */
   public AppointmentsController(AppointmentService appointmentService) {
     this.appointmentService = appointmentService;
   }

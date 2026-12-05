@@ -3,9 +3,9 @@ package com.queup.queue.service;
 import com.queup.api.model.PublicQueueToken;
 import com.queup.api.model.QueueSnapshot;
 import com.queup.api.model.TvSnapshot;
-import com.queup.common.error.NotFoundException;
 import com.queup.business.entity.Business;
 import com.queup.business.repository.BusinessRepository;
+import com.queup.common.error.NotFoundException;
 import com.queup.queue.entity.Queue;
 import com.queup.queue.entity.QueueToken;
 import com.queup.queue.entity.TokenStatus;
@@ -34,6 +34,7 @@ public class SnapshotService {
   private final QueueTokenRepository tokenRepository;
   private final BusinessRepository businessRepository;
 
+  /** Creates the service with its queue, token, and business repositories. */
   public SnapshotService(
       QueueRepository queueRepository,
       QueueTokenRepository tokenRepository,

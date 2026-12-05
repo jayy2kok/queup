@@ -40,7 +40,11 @@ public class DevMockNotificationProvider implements NotificationProvider {
     return "dev-" + UUID.randomUUID();
   }
 
-  /** @return an immutable snapshot of the most recent alerts delivered through this provider. */
+  /**
+   * Returns the most recent alerts delivered through this provider.
+   *
+   * @return an immutable snapshot of the delivered alerts.
+   */
   public List<NotificationOutbound> sentMessages() {
     return List.copyOf(sent);
   }

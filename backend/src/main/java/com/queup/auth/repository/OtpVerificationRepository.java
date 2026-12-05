@@ -18,5 +18,6 @@ public interface OtpVerificationRepository extends JpaRepository<OtpVerification
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<OtpVerification> findTopByPhoneOrderByCreatedAtDesc(String phone);
 
+  /** Counts OTP requests for a phone created after the given instant. */
   long countByPhoneAndCreatedAtAfter(String phone, OffsetDateTime after);
 }

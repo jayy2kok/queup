@@ -155,7 +155,7 @@ class AppointmentIntegrationTest {
   }
 
   @Test
-  void checkingInABookedAppointmentMintsAnAppointmentSourcedWaitingToken() {
+  void checkingInBookedAppointmentMintsAppointmentSourcedWaitingToken() {
     Appointment booked =
         appointmentService.bookAppointment("+60144444444", bookingRequest(FIRST_SLOT));
     assertThat(booked.getStatus().getValue()).isEqualTo("BOOKED");
@@ -173,7 +173,7 @@ class AppointmentIntegrationTest {
   }
 
   @Test
-  void aFullSlotRejectsASequentialSecondBooking() {
+  void fullSlotRejectsSequentialSecondBooking() {
     appointmentService.bookAppointment("+60155555555", bookingRequest(FIRST_SLOT));
 
     assertThatThrownBy(
@@ -231,7 +231,7 @@ class AppointmentIntegrationTest {
   }
 
   @Test
-  void aSlotOutsideTheGeneratedGridIsRejected() {
+  void slotOutsideGeneratedGridIsRejected() {
     assertThatThrownBy(
             () ->
                 appointmentService.bookAppointment(
