@@ -28,6 +28,7 @@ export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const { login, sendOtp, setRememberedName } = useCustomerAuth();
   const otpInputRef = useRef<HTMLInputElement>(null);
+  const sendOtpPromiseRef = useRef<Promise<{ ok: boolean; error?: string }> | null>(null);
   const [phone, setPhone] = useState('');
   const [countryCode, setCountryCode] = useState('+1');
   const [code, setCode] = useState('');
@@ -62,14 +63,23 @@ export default function LoginPage() {
       return;
     }
     setError(null);
+    setCode('');
     setSendingOtp(true);
-    const result = await sendOtp(requestPhone);
+    const pending = sendOtp(requestPhone);
+    sendOtpPromiseRef.current = pending;
+    const result = await pending;
+    if (sendOtpPromiseRef.current === pending) {
+      sendOtpPromiseRef.current = null;
+    }
     setSendingOtp(false);
     if (result.ok) {
       setSent(true);
-      setCode('');
       setSecondsLeft(RESEND_SECONDS);
-      window.setTimeout(() => otpInputRef.current?.focus(), 0);
+      window.setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) {
+          otpInputRef.current?.focus();
+        }
+      }, 0);
     } else {
       setError(result.error);
     }
@@ -77,11 +87,16 @@ export default function LoginPage() {
 
   const handleResend = async () => {
     setError(null);
+    setCode('');
     setResending(true);
-    const result = await sendOtp(requestPhone);
+    const pending = sendOtp(requestPhone);
+    sendOtpPromiseRef.current = pending;
+    const result = await pending;
+    if (sendOtpPromiseRef.current === pending) {
+      sendOtpPromiseRef.current = null;
+    }
     setResending(false);
     if (result.ok) {
-      setCode('');
       setSecondsLeft(RESEND_SECONDS);
       window.setTimeout(() => otpInputRef.current?.focus(), 0);
     } else {
@@ -99,6 +114,14 @@ export default function LoginPage() {
     }
     setError(null);
     setSubmitting(true);
+    if (sendOtpPromiseRef.current) {
+      const otpResult = await sendOtpPromiseRef.current;
+      if (!otpResult.ok) {
+        setSubmitting(false);
+        setError(otpResult.error ?? 'Failed to send verification code');
+        return;
+      }
+    }
     const trimmedName = name.trim();
     const result = await login(requestPhone, code, trimmedName || undefined);
     setSubmitting(false);
