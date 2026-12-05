@@ -15,6 +15,7 @@
   --tv-signal: #ff5c38;
   --tv-signal-soft: #3b1209;
   --tv-signal-ink: #ffb4a3;
+  --tv-wait-highlight: #ff8b70;
   --tv-ready: #22c55e;
   --tv-ready-soft: #052e16;
   --tv-ready-ink: #86efac;
@@ -61,6 +62,7 @@
   --tv-signal: #e84a27;
   --tv-signal-soft: #ffede9;
   --tv-signal-ink: #8b1900;
+  --tv-wait-highlight: #8b1900;
   --tv-ready: #15803d;
   --tv-ready-soft: #dcfce7;
   --tv-ready-ink: #005323;
@@ -330,29 +332,17 @@
   text-transform: uppercase;
 }
 
-.servingTitleRow {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.servingInitials {
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6875rem, 0.9vw, 0.8125rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
-.avatar {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.5rem;
-  height: 2.5rem;
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  background-color: var(--tv-subtle);
-  color: var(--tv-text);
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: clamp(0.7rem, 1vw, 0.95rem);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+.servingInitials::before {
+  content: '· ';
 }
 
 .servingTitle {
@@ -450,7 +440,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
+  justify-content: flex-start;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -458,11 +448,10 @@
 }
 
 .nextRow {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: clamp(0.5rem, 1vw, 0.9rem);
-  padding: clamp(0.3rem, 0.9vh, 0.6rem) 0;
+  gap: clamp(0.5rem, 1vw, 0.85rem);
+  padding: clamp(0.35rem, 0.8vh, 0.55rem) 0;
   border-bottom: 1px solid var(--tv-hairline);
 }
 
@@ -470,25 +459,9 @@
   border-bottom: none;
 }
 
-.nextAvatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.9rem;
-  height: 1.9rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background-color: var(--tv-subtle);
-  color: var(--tv-text);
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .nextToken {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: clamp(1.1rem, 1.8vw, 1.5rem);
+  font-size: clamp(1.05rem, 1.6vw, 1.5rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -496,8 +469,7 @@
 }
 
 .nextQueue {
-  max-width: 100%;
-  justify-self: start;
+  min-width: 0;
   overflow: hidden;
   padding: 0.2rem 0.55rem;
   border-radius: 0.375rem;
@@ -509,7 +481,16 @@
   white-space: nowrap;
 }
 
+.nextInitials {
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6875rem, 0.9vw, 0.8125rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .nextWait {
+  margin-left: auto;
   color: var(--tv-muted);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: clamp(0.9rem, 1.4vw, 1.125rem);
@@ -519,7 +500,7 @@
 }
 
 .nextRow:first-child .nextWait {
-  color: var(--tv-signal-ink);
+  color: var(--tv-wait-highlight);
 }
 
 .qrCard {
@@ -528,12 +509,14 @@
   justify-content: space-between;
   gap: clamp(1rem, 2vw, 2rem);
   overflow: hidden;
-  padding: clamp(1rem, 1.6vw, 1.5rem);
+  padding: clamp(1rem, 2vw, 2rem);
 }
 
 .qrTile {
   flex: 0 0 auto;
+  padding: 1rem;
   border: 2px solid var(--tv-signal);
+  border-radius: 0.75rem;
 }
 
 .qrTile svg {
@@ -617,6 +600,40 @@
   }
 }
 
+@media (max-width: 1023px) {
+  .board {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .topBar {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .topControls {
+    flex-wrap: wrap;
+  }
+
+  .layout {
+    flex: initial;
+    grid-template-columns: 1fr;
+  }
+
+  .servingCard {
+    flex: 0 0 auto;
+    padding: 1.25rem;
+  }
+
+  .rail {
+    grid-template-rows: auto auto;
+  }
+}
+
 @media (max-width: 860px) {
   .livePill {
     display: none;
@@ -627,13 +644,21 @@
     display: none;
   }
 
-  .servingToken {
-    font-size: clamp(3.5rem, 8.5vw, 5.5rem);
-  }
-
   .qrCard {
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .servingToken {
+    font-size: 2rem;
+    line-height: 2.25rem;
+    letter-spacing: -1px;
+  }
+
+  .qrTile svg {
+    width: 10rem;
   }
 }
