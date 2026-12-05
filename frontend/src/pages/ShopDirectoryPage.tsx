@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { searchBusinesses } from '@/lib/api/endpoints';
 import { formatWait } from '@/lib/format';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import AppHeader from '@/components/layout/AppHeader';
+import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
+import Modal from '@/components/Modal';
 import Spinner from '@/components/Spinner';
 import styles from './ShopDirectoryPage.module.css';
 
@@ -42,20 +44,24 @@ function waitLabel(seconds: number): string {
   return seconds <= 0 ? 'No wait' : `${formatWait(seconds)} wait`;
 }
 
+/** Wait threshold (seconds) above which the wait pill switches to vermilion. */
+const LONG_WAIT_THRESHOLD_SEC = 15 * 60;
+
 /**
  * Customer PWA — Shop Discovery Directory.
  *
  * Searchable, category-filtered list of nearby shops with live queue counts and
- * wait estimates. The lobby-QR scanner control is present for parity with the
- * mockup but is a known gap: scanning is not implemented yet.
+ * wait estimates.
  */
 export default function ShopDirectoryPage() {
   const { customer, rememberedName } = useCustomerAuth();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [items, setItems] = useState<BusinessDirectoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   const customerName = customer?.displayName || rememberedName;
 
@@ -110,6 +116,7 @@ export default function ShopDirectoryPage() {
             <div className={styles.searchField}>
               <Icon name="search" size="1.125rem" className={styles.searchIcon} />
               <input
+                ref={searchInputRef}
                 type="search"
                 className={styles.searchInput}
                 placeholder="Search clinics, banks, restaurants, offices..."
@@ -121,10 +128,11 @@ export default function ShopDirectoryPage() {
             <button
               type="button"
               className={styles.scanButton}
-              aria-label="Scan QR code"
-              title="Scan a QueUp QR poster"
+              aria-label="Scan QR Code"
+              title="Scan QR Code"
+              onClick={() => setQrModalOpen(true)}
             >
-              <Icon name="qr_code_scanner" size="1.25rem" />
+              <Icon name="qr_code_scanner" size="1.125rem" />
             </button>
           </div>
 
@@ -189,14 +197,21 @@ export default function ShopDirectoryPage() {
 
                   {item.geoFenced ? (
                     <span className={styles.geofencePill}>
-                      <Icon name="location_on" size="0.875rem" />
+                      <Icon name="location_on" size="0.8125rem" className={styles.geofenceIcon} />
                       On-Site Geo-fenced
                     </span>
                   ) : null}
 
                   <div className={styles.footer}>
                     <span className={styles.queuesOpen}>{queuesOpenLabel(item.queuesOpen)}</span>
-                    <span className={styles.waitPill}>
+                    <span
+                      className={[
+                        styles.waitPill,
+                        item.estimatedWaitSec >= LONG_WAIT_THRESHOLD_SEC ? styles.waitPillLong : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
                       <span className={styles.waitDot} aria-hidden="true" />
                       {waitLabel(item.estimatedWaitSec)}
                     </span>
@@ -207,6 +222,24 @@ export default function ShopDirectoryPage() {
           })}
         </ul>
       </main>
+
+      <Modal open={qrModalOpen} onClose={() => setQrModalOpen(false)} title="Scan Lobby QR Code">
+        <p className={styles.qrModalCopy}>
+          Point your phone&apos;s camera at a QueUp poster in the shop lobby to jump straight to
+          their live queue, or search by shop name here.
+        </p>
+        <div className={styles.qrModalActions}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setQrModalOpen(false);
+              window.setTimeout(() => searchInputRef.current?.focus(), 0);
+            }}
+          >
+            Search by shop name
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

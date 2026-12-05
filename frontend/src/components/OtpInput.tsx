@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import styles from './OtpInput.module.css';
 
 export interface OtpInputProps {
@@ -13,6 +13,8 @@ export interface OtpInputProps {
   id?: string;
   /** id of a text element to announce as this field's accessible name. */
   labelledBy?: string;
+  /** Optional ref forwarded to the underlying input for programmatic focus. */
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
 /**
@@ -29,10 +31,14 @@ export default function OtpInput({
   length = 6,
   id,
   labelledBy,
+  inputRef: externalRef,
 }: OtpInputProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const internalRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? internalRef;
+  const [focused, setFocused] = useState(false);
 
   const digits = Array.from({ length }, (_, index) => value[index] ?? '');
+  const activeIndex = focused && !disabled ? Math.min(value.length, length - 1) : -1;
 
   const handleChange = (next: string) => {
     const cleaned = next.replace(/\D/g, '').slice(0, length);
@@ -76,15 +82,11 @@ export default function OtpInput({
         {digits.map((digit, index) => (
           <span
             key={index}
-            className={[
-              styles.slot,
-              digit ? styles.filled : '',
-              index === digits.length - 1 ? '' : '',
-            ]
+            className={[styles.slot, index === activeIndex ? styles.active : '']
               .filter(Boolean)
               .join(' ')}
           >
-            {digit}
+            {digit || <span className={styles.placeholder}>•</span>}
           </span>
         ))}
         {/* eslint-enable react/no-array-index-key */}
@@ -105,6 +107,8 @@ export default function OtpInput({
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={autoFocus}
         id={id}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChange={(event) => handleChange(event.target.value)}
         onKeyDown={handleKeyDown}
       />

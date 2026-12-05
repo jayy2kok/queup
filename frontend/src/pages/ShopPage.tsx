@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { ApiError } from '@/lib/api/client';
 import { fetchBusinessBySlug, joinQueue } from '@/lib/api/endpoints';
@@ -26,6 +26,8 @@ const SERVICE_TABS: SegmentOption<ServiceTab>[] = [
   { value: 'live', label: 'Live Queues' },
   { value: 'book', label: 'Book Appointment' },
 ];
+
+const PREVIEW_TIME_SLOTS = ['14:30', '15:15', '16:00', '16:45'] as const;
 
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -211,8 +213,8 @@ function GeofenceStrip({ shop }: { shop: BusinessPublic }) {
           <span className={styles.gpsOk}>GPS OK</span>
         </div>
         <div className={styles.geoHint}>
-          <Icon name="location_on" size="0.875rem" />
-          On-site check required for walk-in queues
+          <Icon name="location_on" size="0.8125rem" className={styles.geoHintIcon} />
+          <span>On-site check required for walk-in queues</span>
         </div>
       </section>
     );
@@ -251,8 +253,8 @@ function GeofenceStrip({ shop }: { shop: BusinessPublic }) {
         </p>
       ) : null}
       <div className={styles.geoHint}>
-        <Icon name="location_on" size="0.875rem" />
-        On-site check required for walk-in queues
+        <Icon name="location_on" size="0.8125rem" className={styles.geoHintIcon} />
+        <span>On-site check required for walk-in queues</span>
       </div>
     </section>
   );
@@ -316,10 +318,7 @@ export default function ShopPage() {
 
   return (
     <div className={styles.screen}>
-      <AppHeader
-        backTo="/"
-        identity={customerName ? `Logged in as ${customerName} — No OTP needed` : null}
-      />
+      <AppHeader backTo="/" />
 
       <main className={styles.page}>
         {loading ? (
@@ -345,10 +344,20 @@ export default function ShopPage() {
         {shop && !notFound ? (
           <>
             <header className={styles.shopHeader}>
-              <h1 className={styles.shopName}>{shop.name}</h1>
-              <p className={styles.location}>
-                {shop.address} • {anyQueueOpen ? 'Open now' : 'Closed'}
-              </p>
+              <div className={styles.shopIdentityText}>
+                <h1 className={styles.shopName}>{shop.name}</h1>
+                <p className={styles.location}>
+                  {shop.address} • {anyQueueOpen ? 'Open now' : 'Closed'}
+                </p>
+              </div>
+              {customerName ? (
+                <div className={styles.identityRow}>
+                  <span className={styles.identityPill}>
+                    <span className={styles.identityDot} aria-hidden="true" />
+                    <span>Logged in as {customerName} — No OTP needed</span>
+                  </span>
+                </div>
+              ) : null}
             </header>
 
             <div className={styles.tabsRow}>
@@ -436,6 +445,17 @@ export default function ShopPage() {
                       Reserve a fixed arrival window with automatic check-in for{' '}
                       {customerName || 'you'}.
                     </p>
+                  </div>
+                  <div className={styles.slotGrid}>
+                    {PREVIEW_TIME_SLOTS.map((slot) => (
+                      <Link
+                        key={slot}
+                        to={`/s/${shop.slug}/book?time=${encodeURIComponent(slot)}`}
+                        className={styles.slotPreview}
+                      >
+                        {slot}
+                      </Link>
+                    ))}
                   </div>
                   <Button
                     variant="primary"
