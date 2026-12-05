@@ -1,28 +1,63 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { searchBusinesses } from '@/lib/api/endpoints';
-import { BUSINESS_CATEGORIES } from '@/lib/format';
+import { formatWait } from '@/lib/format';
+import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import AppHeader from '@/components/layout/AppHeader';
-import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
+import Icon from '@/components/Icon';
 import Spinner from '@/components/Spinner';
 import styles from './ShopDirectoryPage.module.css';
 
 type BusinessDirectoryItem = components['schemas']['BusinessDirectoryItem'];
 
+interface CategoryChip {
+  label: string;
+  /** API category enum, or null for "all categories". */
+  value: string | null;
+}
+
+/** Mockup chips mapped onto the API category enum. */
+const CATEGORY_CHIPS: CategoryChip[] = [
+  { label: 'All', value: null },
+  { label: 'Clinics', value: 'Clinic' },
+  { label: 'Banks', value: 'Bank' },
+  { label: 'Restaurants', value: 'Restaurant' },
+  { label: 'Gov Offices', value: 'Gov Offices' },
+];
+
+function formatDistance(distanceKm: number | null | undefined): string | null {
+  return typeof distanceKm === 'number' ? `${distanceKm.toFixed(1)} km` : null;
+}
+
+function queuesOpenLabel(count: number): string {
+  if (count === 0) {
+    return 'No queues open';
+  }
+  return `${count} queue${count === 1 ? '' : 's'} open`;
+}
+
+function waitLabel(seconds: number): string {
+  return seconds <= 0 ? 'No wait' : `${formatWait(seconds)} wait`;
+}
+
 /**
- * Customer PWA — Shop Directory.
+ * Customer PWA — Shop Discovery Directory.
  *
- * Owner: Wave-1 worker A (Customer PWA). This stub provides the routing shell,
- * the search-by-name/category filters, geo-proximity control and the card list
- * of open queues; the worker replaces/extends it with the final design.
+ * Searchable, category-filtered list of nearby shops with live queue counts and
+ * wait estimates. The lobby-QR scanner control is present for parity with the
+ * mockup but is a known gap: scanning is not implemented yet.
  */
 export default function ShopDirectoryPage() {
+  const { customer, rememberedName } = useCustomerAuth();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string>('ALL');
+  const [category, setCategory] = useState<string | null>(null);
   const [items, setItems] = useState<BusinessDirectoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const customerName = customer?.displayName || rememberedName;
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +68,7 @@ export default function ShopDirectoryPage() {
       setError(null);
       searchBusinesses({
         q: query || undefined,
-        category: category === 'ALL' ? undefined : category,
+        category: category ?? undefined,
       })
         .then((page) => {
           if (!cancelled) {
@@ -51,6 +86,7 @@ export default function ShopDirectoryPage() {
           }
         });
     }, 250);
+
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -58,67 +94,117 @@ export default function ShopDirectoryPage() {
   }, [query, category]);
 
   return (
-    <div>
-      <AppHeader />
-      <main className="page">
-        <h1>Find a shop</h1>
-        <p className={styles.subtitle}>
-          Join a queue or book an appointment — no app install required.
-        </p>
+    <div className={styles.screen}>
+      <AppHeader identity={customerName ? `Hi, ${customerName} • Verified` : null} />
 
-        <div className={styles.filters}>
-          <input
-            type="search"
-            className={styles.search}
-            placeholder="Search by name…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search businesses"
-          />
-          <select
-            className={styles.select}
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            aria-label="Filter by category"
-          >
-            <option value="ALL">All categories</option>
-            {BUSINESS_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
+      <main className={styles.page}>
+        <section className={styles.intro} aria-label="Find a queue">
+          <div className={styles.introCopy}>
+            <h1 className={styles.title}>Nearby Queues</h1>
+            <p className={styles.subtitle}>
+              Join a live line before you arrive or scan a lobby QR code.
+            </p>
+          </div>
 
-        {loading ? <Spinner label="Loading directory" /> : null}
-        {error && !loading ? <p role="alert">{error}</p> : null}
+          <div className={styles.searchRow}>
+            <div className={styles.searchField}>
+              <Icon name="search" size="1.125rem" className={styles.searchIcon} />
+              <input
+                type="search"
+                className={styles.searchInput}
+                placeholder="Search clinics, banks, restaurants, offices..."
+                aria-label="Search shops and queues"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className={styles.scanButton}
+              aria-label="Scan QR code"
+              title="Scan a QueUp QR poster"
+            >
+              <Icon name="qr_code_scanner" size="1.25rem" />
+            </button>
+          </div>
 
-        {!loading && !error && items.length === 0 ? (
-          <EmptyState title="No shops match" description="Try a different search or category." />
+          <div className={styles.chips} role="tablist" aria-label="Shop categories">
+            {CATEGORY_CHIPS.map((chip) => {
+              const active = category === chip.value;
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={[styles.chip, active ? styles.chipActive : '']
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => setCategory(chip.value)}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {loading ? (
+          <div className={styles.state}>
+            <Spinner label="Loading directory" />
+          </div>
         ) : null}
 
-        <ul className={styles.grid}>
-          {items.map((item) => (
-            <li key={item.businessId}>
-              <div className={styles.card}>
-                <div>
-                  <h2 className={styles.name}>{item.name}</h2>
-                  <p className={styles.meta}>
-                    {item.category} · {item.address}
-                    {typeof item.distanceKm === 'number'
-                      ? ` · ${item.distanceKm.toFixed(1)} km`
-                      : ''}
-                  </p>
-                </div>
-                <div className={styles.row}>
-                  <span className={styles.wait}>
-                    {item.queuesOpen > 0 ? `${item.liveWaiting} waiting` : 'Queue closed'}
-                  </span>
-                  <Button to={`/s/${item.slug}`}>View shop</Button>
-                </div>
-              </div>
-            </li>
-          ))}
+        {error && !loading ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        {!loading && !error && items.length === 0 ? (
+          <EmptyState
+            title="No queues in sight"
+            description="Try a different search or category — or scan a QR code at the door."
+          />
+        ) : null}
+
+        <ul className={styles.list}>
+          {items.map((item) => {
+            const distance = formatDistance(item.distanceKm);
+            return (
+              <li key={item.businessId}>
+                <Link to={`/s/${item.slug}`} className={styles.card}>
+                  <div className={styles.cardHead}>
+                    <div className={styles.cardTitleWrap}>
+                      <div className={styles.metaRow}>
+                        <span className={styles.category}>{item.category}</span>
+                        {distance ? <span className={styles.distance}>• {distance}</span> : null}
+                      </div>
+                      <h2 className={styles.cardName}>{item.name}</h2>
+                    </div>
+                    <span className={styles.chevron}>
+                      <Icon name="arrow_forward" size="1.125rem" />
+                    </span>
+                  </div>
+
+                  {item.geoFenced ? (
+                    <span className={styles.geofencePill}>
+                      <Icon name="location_on" size="0.875rem" />
+                      On-Site Geo-fenced
+                    </span>
+                  ) : null}
+
+                  <div className={styles.footer}>
+                    <span className={styles.queuesOpen}>{queuesOpenLabel(item.queuesOpen)}</span>
+                    <span className={styles.waitPill}>
+                      <span className={styles.waitDot} aria-hidden="true" />
+                      {waitLabel(item.estimatedWaitSec)}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </main>
     </div>

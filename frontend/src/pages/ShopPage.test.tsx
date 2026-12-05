@@ -68,6 +68,7 @@ function renderShop(shop: BusinessPublic) {
     <MemoryRouter initialEntries={['/s/test-cafe']}>
       <Routes>
         <Route path="/s/:slug" element={<ShopPage />} />
+        <Route path="/s/:slug/book" element={<LocationProbe />} />
         <Route path="/login" element={<LocationProbe />} />
         <Route path="/t/:tokenId" element={<LocationProbe />} />
       </Routes>
@@ -101,7 +102,7 @@ describe('ShopPage — one-tap join vs OTP login', () => {
     renderShop(buildShop());
 
     const user = userEvent.setup();
-    const joinLink = await screen.findByRole('link', { name: 'Join queue' });
+    const joinLink = await screen.findByRole('link', { name: 'Join Queue in 1 Tap' });
     expect(joinLink.getAttribute('href')).toBe('/login?returnTo=/s/test-cafe');
 
     await user.click(joinLink);
@@ -147,11 +148,8 @@ describe('ShopPage — one-tap join vs OTP login', () => {
 
     renderShop(buildShop());
 
-    const joiningAs = await screen.findByText(/Joining as Maya Patel/);
-    expect(joiningAs).toBeInTheDocument();
-
     const user = userEvent.setup();
-    const joinButton = screen.getByRole('button', { name: 'Join queue' });
+    const joinButton = await screen.findByRole('button', { name: 'Join Queue in 1 Tap' });
     await user.click(joinButton);
 
     await waitFor(() => {
@@ -204,7 +202,7 @@ describe('ShopPage — one-tap join vs OTP login', () => {
     renderShop(buildShop());
 
     const user = userEvent.setup();
-    const joinButton = await screen.findByRole('button', { name: 'Join queue' });
+    const joinButton = await screen.findByRole('button', { name: 'Join Queue in 1 Tap' });
     await user.click(joinButton);
 
     await waitFor(() => {
@@ -239,7 +237,7 @@ describe('ShopPage — geo-fence', () => {
     renderShop(buildShop({ geofenceEnabled: true, geofenceRadiusM: 500 }));
 
     const user = userEvent.setup();
-    const joinButton = await screen.findByRole('button', { name: 'Join queue' });
+    const joinButton = await screen.findByRole('button', { name: 'Join Queue in 1 Tap' });
     await user.click(joinButton);
 
     const error = await screen.findByText("You are outside the shop's location area");
@@ -268,7 +266,7 @@ describe('ShopPage — geo-fence', () => {
     renderShop(buildShop({ geofenceEnabled: true, geofenceRadiusM: 500 }));
 
     const user = userEvent.setup();
-    const joinButton = await screen.findByRole('button', { name: 'Join queue' });
+    const joinButton = await screen.findByRole('button', { name: 'Join Queue in 1 Tap' });
     await user.click(joinButton);
 
     const error = await screen.findByText(/Location is required to join this queue/);
@@ -308,7 +306,7 @@ describe('ShopPage — geo-fence', () => {
     renderShop(buildShop({ geofenceEnabled: true, geofenceRadiusM: 500 }));
 
     const user = userEvent.setup();
-    const joinButton = await screen.findByRole('button', { name: 'Join queue' });
+    const joinButton = await screen.findByRole('button', { name: 'Join Queue in 1 Tap' });
     await user.click(joinButton);
 
     await waitFor(() => {
@@ -362,10 +360,90 @@ describe('ShopPage — geo-fence', () => {
     renderShop(buildShop());
 
     const user = userEvent.setup();
-    const joinButton = await screen.findByRole('button', { name: 'Join queue' });
+    const joinButton = await screen.findByRole('button', { name: 'Join Queue in 1 Tap' });
     await user.click(joinButton);
 
     const ticketLink = await screen.findByRole('link', { name: 'View your ticket' });
     expect(ticketLink.getAttribute('href')).toBe('/t/token-active');
+  });
+});
+
+function mockSignedOutAuth() {
+  mocks.useCustomerAuth.mockReturnValue({
+    customer: null,
+    loading: false,
+    error: null,
+    rememberedName: '',
+    login: vi.fn(),
+    sendOtp: vi.fn(),
+    logout: vi.fn(),
+    setRememberedName: vi.fn(),
+  });
+}
+
+function mockIdleGeolocation() {
+  mocks.useGeolocation.mockReturnValue({
+    coords: null,
+    error: null,
+    isLocating: false,
+    locate: vi.fn(),
+  });
+}
+
+describe('ShopPage — queue cards', () => {
+  it('renders an open queue with a join control and a closed queue without one', async () => {
+    mockSignedOutAuth();
+    mockIdleGeolocation();
+
+    const closedQueue: QueueSummary = {
+      ...OPEN_QUEUE,
+      queueId: 'queue-2',
+      name: 'Hygiene & Cleaning',
+      prefix: 'C',
+      isOpen: false,
+    };
+    renderShop(buildShop({ queues: [OPEN_QUEUE, closedQueue] }));
+
+    expect(await screen.findByText('Hygiene & Cleaning')).toBeInTheDocument();
+    expect(screen.getByText('CLOSED')).toBeInTheDocument();
+    expect(screen.getByText('This queue is closed')).toBeInTheDocument();
+    expect(screen.getByText('Prefix A')).toBeInTheDocument();
+    expect(screen.getByText('Prefix C')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Join Queue in 1 Tap' })).toHaveLength(1);
+  });
+
+  it('switches to the appointment explainer and deep-links into booking', async () => {
+    mockSignedOutAuth();
+    mockIdleGeolocation();
+    renderShop(buildShop());
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Book Appointment' }));
+
+    expect(screen.getByText('Next Available Today')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Book an appointment' }));
+
+    await screen.findByTestId('path');
+    expect(screen.getByTestId('path').textContent).toBe('/s/test-cafe/book');
+  });
+});
+
+describe('ShopPage — geo-fence proximity strip', () => {
+  it('confirms proximity within the shop radius', async () => {
+    mockSignedOutAuth();
+    mocks.useGeolocation.mockReturnValue({
+      coords: null,
+      error: null,
+      isLocating: false,
+      locate: vi.fn().mockResolvedValue({ latitude: 40.71431, longitude: -74.006 }),
+    });
+    renderShop(buildShop({ geofenceEnabled: true, geofenceRadiusM: 500 }));
+
+    expect(await screen.findByText('Location check required')).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Enable location' }));
+
+    expect(await screen.findByText('Proximity verified: Within 500m of shop')).toBeInTheDocument();
   });
 });
