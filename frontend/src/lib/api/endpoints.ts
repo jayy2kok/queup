@@ -96,6 +96,12 @@ export function fetchDailyAnalytics(date?: string): Promise<Schemas['AnalyticsDa
   return apiFetchAuthenticated<Schemas['AnalyticsDaily']>(`/businesses/me/analytics/daily${qs}`);
 }
 
+/** List the signed-in business's appointments for a date, ordered by slot start; `date` is yyyy-MM-dd (defaults to today). */
+export function listMyAppointments(date?: string): Promise<Schemas['Appointment'][]> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  return apiFetchAuthenticated<Schemas['Appointment'][]>(`/businesses/me/appointments${qs}`);
+}
+
 /** Create a queue. */
 export function createQueue(body: Schemas['QueueCreateRequest']): Promise<Schemas['Queue']> {
   return apiFetchAuthenticated<Schemas['Queue']>('/queues', {

@@ -29,25 +29,25 @@ export async function signInBusiness(
   await page.locator('#login-email').fill(ownerEmail);
   await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Queues' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Live Deck' })).toBeVisible();
 }
 
 /** Customer OTP login: phone -> fixed code -> optional remembered name. */
 export async function customerOtpLogin(page: Page, phone: string, name?: string): Promise<void> {
   await page.locator('#phone').fill(phone);
-  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByRole('button', { name: 'Send OTP' }).click();
   await expect(page.locator('#otp-code')).toBeVisible();
   await page.locator('#otp-code').fill(OTP_CODE);
   if (name) {
     await page.locator('#display-name').fill(name);
   }
-  await page.getByRole('button', { name: 'Verify & continue' }).click();
+  await page.getByRole('button', { name: 'Verify & Save Profile' }).click();
 }
 
 /** Opens a shop page and one-tap joins its walk-in queue; lands on the live ticket. */
 export async function oneTapJoin(page: Page, slug: string): Promise<void> {
   await page.goto(`/s/${slug}`);
-  await page.getByRole('button', { name: 'Join queue' }).click();
+  await page.getByRole('button', { name: 'Join Queue in 1 Tap' }).click();
   await expect(page).toHaveURL(/\/t\/[0-9a-f-]+/);
 }
 
@@ -59,13 +59,12 @@ export async function guestJoinsViaOtp(
   name: string,
 ): Promise<void> {
   await page.goto(`/s/${slug}`);
-  await page.getByRole('link', { name: 'Join queue' }).click();
+  await page.getByRole('link', { name: 'Join Queue in 1 Tap' }).click();
   await expect(page).toHaveURL(/\/login\?returnTo=\/s\//);
   await customerOtpLogin(page, phone, name);
 }
 
-/** The `Served` stat card's numeric value (its value span precedes the label span). */
+/** The numeric value rendered inside an analytics metric card (value paragraph inside the card article). */
 export function statCardValue(page: Page, label: string) {
-  const statLabel = page.getByText(label, { exact: true });
-  return statLabel.locator('xpath=preceding-sibling::span');
+  return page.locator('article').filter({ hasText: label }).locator('p');
 }

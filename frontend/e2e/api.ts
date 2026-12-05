@@ -29,6 +29,8 @@ export interface E2EAppointment {
   id: string;
   status: string;
   bookingCode: string;
+  slotStart: string;
+  queueName: string;
 }
 
 const API = 'http://localhost:5173/api/v1';
@@ -204,11 +206,14 @@ export async function staffAction(
   return call(`/tokens/${tokenId}/${action}`, { method: 'POST', token: ownerToken });
 }
 
-/** Tomorrow's ISO date (yyyy-mm-dd), when appointment slots exist. */
+/** Tomorrow's local calendar date (yyyy-mm-dd), when appointment slots exist. */
 export function tomorrowIso(): string {
   const date = new Date();
   date.setDate(date.getDate() + 1);
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /** Books the first available appointment slot for a queue. */
@@ -218,8 +223,10 @@ export async function bookFirstAppointment(
   queueId: string,
   customerName: string,
 ): Promise<E2EAppointment> {
+  // Local calendar day (matches the slots endpoint + booking page date strip).
+  const bookingDate = tomorrowIso();
   const slots: { slotStart: string }[] = await call(
-    `/businesses/${slug}/slots?queueId=${queueId}&date=${tomorrowIso()}`,
+    `/businesses/${slug}/slots?queueId=${queueId}&date=${bookingDate}`,
   );
   const slotStart = slots[0]?.slotStart;
   if (!slotStart) {
