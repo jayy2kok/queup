@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { searchBusinesses } from '@/lib/api/endpoints';
 import { formatWait } from '@/lib/format';
@@ -47,6 +47,49 @@ function waitLabel(seconds: number): string {
 /** Wait threshold (seconds) above which the wait pill switches to vermilion. */
 const LONG_WAIT_THRESHOLD_SEC = 15 * 60;
 
+interface DetectedBarcode {
+  rawValue?: string;
+}
+
+interface BarcodeDetectorInstance {
+  detect(source: ImageBitmapSource): Promise<DetectedBarcode[]>;
+}
+
+interface BarcodeDetectorConstructor {
+  new (options?: { formats: string[] }): BarcodeDetectorInstance;
+  getSupportedFormats?: () => Promise<string[]>;
+}
+
+function getBarcodeDetectorCtor(): BarcodeDetectorConstructor | null {
+  const candidate = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor })
+    .BarcodeDetector;
+  return typeof candidate === 'function' ? candidate : null;
+}
+
+/** Extracts an in-app QueUp route (`/s/:slug`, `/s/:slug/book`, `/t/:id`) from a QR payload. */
+export function parseQueUpQrRoute(rawValue: string): string | null {
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const routePattern = /^\/(?:s\/[^/?#]+(?:\/book)?|t\/[^/?#]+)$/;
+  if (routePattern.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      routePattern.test(parsed.pathname)
+    ) {
+      return `${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /**
  * Customer PWA — Shop Discovery Directory.
  *
@@ -54,16 +97,141 @@ const LONG_WAIT_THRESHOLD_SEC = 15 * 60;
  * wait estimates.
  */
 export default function ShopDirectoryPage() {
+  const navigate = useNavigate();
   const { customer, rememberedName } = useCustomerAuth();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [items, setItems] = useState<BusinessDirectoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrModalMode, setQrModalMode] = useState<'closed' | 'camera' | 'fallback'>('closed');
+  const [requestingCamera, setRequestingCamera] = useState(false);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
 
   const customerName = customer?.displayName || rememberedName;
+
+  const stopCameraStream = useCallback(() => {
+    const activeStream = streamRef.current;
+    if (activeStream) {
+      activeStream.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const closeQrModal = useCallback(() => {
+    stopCameraStream();
+    setScanNotice(null);
+    setQrModalMode('closed');
+  }, [stopCameraStream]);
+
+  useEffect(() => stopCameraStream, [stopCameraStream]);
+
+  const handleOpenQrScanner = async () => {
+    if (requestingCamera) {
+      return;
+    }
+    setScanNotice(null);
+    const DetectorCtor = getBarcodeDetectorCtor();
+    const canRequestMedia =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.mediaDevices?.getUserMedia === 'function';
+
+    if (!DetectorCtor || !canRequestMedia) {
+      setQrModalMode('fallback');
+      return;
+    }
+
+    setRequestingCamera(true);
+    try {
+      if (typeof DetectorCtor.getSupportedFormats === 'function') {
+        const formats = await DetectorCtor.getSupportedFormats();
+        if (!formats.includes('qr_code')) {
+          setQrModalMode('fallback');
+          return;
+        }
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setQrModalMode('camera');
+    } catch {
+      stopCameraStream();
+      setQrModalMode('fallback');
+    } finally {
+      setRequestingCamera(false);
+    }
+  };
+
+  useEffect(() => {
+    if (qrModalMode !== 'camera') {
+      return undefined;
+    }
+    const DetectorCtor = getBarcodeDetectorCtor();
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!DetectorCtor || !video || !stream) {
+      return undefined;
+    }
+
+    let detector: BarcodeDetectorInstance;
+    try {
+      detector = new DetectorCtor({ formats: ['qr_code'] });
+    } catch {
+      stopCameraStream();
+      setQrModalMode('fallback');
+      return undefined;
+    }
+
+    video.srcObject = stream;
+    video.play().catch(() => undefined);
+
+    let cancelled = false;
+    let scanning = false;
+    const timer = window.setInterval(() => {
+      if (cancelled || scanning || video.readyState < 2) {
+        return;
+      }
+      scanning = true;
+      detector
+        .detect(video)
+        .then((barcodes) => {
+          if (cancelled) {
+            return;
+          }
+          const values = barcodes
+            .map((code) => code.rawValue)
+            .filter((value): value is string => Boolean(value));
+          const matchedRoute = values.map(parseQueUpQrRoute).find((route) => route !== null);
+          if (matchedRoute) {
+            closeQrModal();
+            navigate(matchedRoute);
+            return;
+          }
+          if (values.length > 0) {
+            setScanNotice('Not a QueUp QR code — point at a shop lobby poster.');
+          }
+        })
+        .catch(() => {
+          // Transient frame read failure while camera warms up; continue scanning.
+        })
+        .finally(() => {
+          scanning = false;
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [qrModalMode, closeQrModal, navigate, stopCameraStream]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +298,8 @@ export default function ShopDirectoryPage() {
               className={styles.scanButton}
               aria-label="Scan QR Code"
               title="Scan QR Code"
-              onClick={() => setQrModalOpen(true)}
+              disabled={requestingCamera}
+              onClick={handleOpenQrScanner}
             >
               <Icon name="qr_code_scanner" size="1.125rem" />
             </button>
@@ -223,22 +392,48 @@ export default function ShopDirectoryPage() {
         </ul>
       </main>
 
-      <Modal open={qrModalOpen} onClose={() => setQrModalOpen(false)} title="Scan Lobby QR Code">
-        <p className={styles.qrModalCopy}>
-          Point your phone&apos;s camera at a QueUp poster in the shop lobby to jump straight to
-          their live queue, or search by shop name here.
-        </p>
-        <div className={styles.qrModalActions}>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setQrModalOpen(false);
-              window.setTimeout(() => searchInputRef.current?.focus(), 0);
-            }}
-          >
-            Search by shop name
-          </Button>
-        </div>
+      <Modal open={qrModalMode !== 'closed'} onClose={closeQrModal} title="Scan Lobby QR Code">
+        {qrModalMode === 'camera' ? (
+          <div className={styles.scannerBody}>
+            <div className={styles.scannerViewport}>
+              <video
+                ref={videoRef}
+                className={styles.scannerVideo}
+                autoPlay
+                playsInline
+                muted
+                aria-label="Live QR camera preview"
+              />
+              <div className={styles.scannerReticle} aria-hidden="true" />
+            </div>
+            <p className={styles.qrModalCopy}>
+              {scanNotice ?? 'Point your camera at a QueUp poster in the shop lobby.'}
+            </p>
+            <div className={styles.qrModalActions}>
+              <Button variant="secondary" onClick={closeQrModal}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className={styles.qrModalCopy}>
+              Point your phone&apos;s camera at a QueUp poster in the shop lobby to jump straight to
+              their live queue, or search by shop name here.
+            </p>
+            <div className={styles.qrModalActions}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  closeQrModal();
+                  window.setTimeout(() => searchInputRef.current?.focus(), 0);
+                }}
+              >
+                Search by shop name
+              </Button>
+            </div>
+          </>
+        )}
       </Modal>
     </div>
   );
