@@ -10,6 +10,8 @@ FROM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /workspace
 
 COPY backend/pom.xml backend/pom.xml
+# The mandatory Google Java Style gate lives here and runs during `package`.
+COPY backend/config backend/config
 COPY openapi.yaml openapi.yaml
 
 # Pre-resolve Maven dependencies/plugins so source-only changes reuse this layer.

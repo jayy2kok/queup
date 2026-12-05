@@ -25,6 +25,8 @@
     <spring-boot.version>4.2.0</spring-boot.version>
     <openapi-generator.version>7.28.0</openapi-generator.version>
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+    <!-- Checkstyle 14.x is the first line that parses Java 25 language features. -->
+    <checkstyle.version>14.5.0</checkstyle.version>
   </properties>
 
   <dependencies>
@@ -150,25 +152,40 @@
         </executions>
       </plugin>
 
-      <!-- Google Java Style, enforced during mvn verify. Generated OpenAPI sources are
-           excluded because they are produced, not authored, code. -->
+      <!-- Google Java Style is mandatory: the gate runs on every Maven lifecycle
+           (validate) and fails the build on any violation. The config is vendored from
+           the official checkstyle google_checks.xml so it is reproducible and can be
+           extended with project suppressions. Generated OpenAPI sources are excluded
+           because they are produced, not authored, code. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-checkstyle-plugin</artifactId>
         <version>${maven-checkstyle-plugin.version}</version>
+        <dependencies>
+          <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>${checkstyle.version}</version>
+          </dependency>
+        </dependencies>
         <configuration>
-          <configLocation>google_checks.xml</configLocation>
+          <configLocation>${project.basedir}/config/checkstyle/google_checks.xml</configLocation>
+          <suppressionsLocation>${project.basedir}/config/checkstyle/checkstyle-suppressions.xml</suppressionsLocation>
           <consoleOutput>true</consoleOutput>
           <failOnViolation>true</failOnViolation>
-          <includeTestSourceDirectory>false</includeTestSourceDirectory>
+          <violationSeverity>error</violationSeverity>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
           <sourceDirectories>
             <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
           </sourceDirectories>
+          <testSourceDirectories>
+            <testSourceDirectory>${project.basedir}/src/test/java</testSourceDirectory>
+          </testSourceDirectories>
         </configuration>
         <executions>
           <execution>
             <id>checkstyle-check</id>
-            <phase>verify</phase>
+            <phase>validate</phase>
             <goals>
               <goal>check</goal>
             </goals>

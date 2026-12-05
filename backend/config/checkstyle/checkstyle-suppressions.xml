@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<!--
+  Suppressions for the QueUp backend Google Java Style gate.
+  Keep this file empty unless a violation is genuinely impossible to fix.
+  Never add broad file- or package-level suppressions to silence authored code.
+-->
+<suppressions>
+  <!-- Generated OpenAPI interfaces/DTOs are build output, never hand-edited. -->
+  <suppress checks=".*" files="[\\/]target[\\/]generated-sources[\\/].*"/>
+</suppressions>
