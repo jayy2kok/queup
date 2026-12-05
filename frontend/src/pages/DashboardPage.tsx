@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import Icon from '@/components/Icon';
 import AppHeader from '@/components/layout/AppHeader';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Modal from '@/components/Modal';
+import QrCode from '@/components/QrCode';
 import SegmentedTabs, { type SegmentOption } from '@/components/SegmentedTabs';
 import Spinner from '@/components/Spinner';
 import StatusPill from '@/components/StatusPill';
+import Switch from '@/components/Switch';
 import { apiFetchAuthenticated, getBusinessToken } from '@/lib/api/client';
 import {
   addWalkIn,
@@ -15,6 +18,7 @@ import {
   fetchDailyAnalytics,
   fetchMyBusiness,
   fetchQueue,
+  listMyAppointments,
   recallToken,
   serveToken,
   skipToken,
@@ -22,7 +26,7 @@ import {
   updateQueue,
 } from '@/lib/api/endpoints';
 import type { components } from '@/lib/api/schema';
-import { BUSINESS_CATEGORIES, formatClockTime, formatWait } from '@/lib/format';
+import { BUSINESS_CATEGORIES, formatClockTime, formatWait, maskPhone } from '@/lib/format';
 import { useBusinessAuth } from '@/hooks/useBusinessAuth';
 import { useQueueStream } from '@/hooks/useQueueStream';
 import styles from './DashboardPage.module.css';
@@ -32,22 +36,25 @@ type Business = components['schemas']['Business'];
 type BusinessRegisterRequest = components['schemas']['BusinessRegisterRequest'];
 type BusinessUpdateRequest = components['schemas']['BusinessUpdateRequest'];
 type Queue = components['schemas']['Queue'];
-type QueueCreateRequest = components['schemas']['QueueCreateRequest'];
 type QueueDetail = components['schemas']['QueueDetail'];
 type QueueToken = components['schemas']['QueueToken'];
 type WalkInRequest = components['schemas']['WalkInRequest'];
 type Appointment = components['schemas']['Appointment'];
+type AppointmentStatus = components['schemas']['AppointmentStatus'];
 type AppointmentCheckInResponse = components['schemas']['AppointmentCheckInResponse'];
 type AnalyticsDaily = components['schemas']['AnalyticsDaily'];
 type TokenSource = components['schemas']['TokenSource'];
 
+type HourlyPoint = { hour: number; served: number; skipped: number };
+
 type AuthMode = 'login' | 'register';
-type ViewKey = 'queues' | 'appointments' | 'analytics' | 'settings';
+type ViewKey = 'deck' | 'appointments' | 'settings';
+type ListKey = 'waiting' | 'called' | 'skipped';
+type AppointmentFilter = 'ALL' | 'BOOKED' | 'CHECKED_IN';
 
 const viewOptions: SegmentOption<ViewKey>[] = [
-  { value: 'queues', label: 'Queues' },
-  { value: 'appointments', label: 'Appointments' },
-  { value: 'analytics', label: 'Analytics' },
+  { value: 'deck', label: 'Live Deck' },
+  { value: 'appointments', label: 'Appointments & Analytics' },
   { value: 'settings', label: 'Settings' },
 ];
 
@@ -56,8 +63,14 @@ const authModeOptions: SegmentOption<AuthMode>[] = [
   { value: 'register', label: 'Create account' },
 ];
 
+const appointmentFilterOptions: SegmentOption<AppointmentFilter>[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'BOOKED', label: 'Booked' },
+  { value: 'CHECKED_IN', label: 'Checked In' },
+];
+
 const SOURCE_LABELS: Record<TokenSource, string> = {
-  ONLINE: 'Online',
+  ONLINE: 'Web QR',
   WALK_IN: 'Walk-in',
   APPOINTMENT: 'Appointment',
 };
@@ -68,6 +81,27 @@ const SOURCE_TONE: Record<TokenSource, string> = {
   APPOINTMENT: styles.sourceAppointment,
 };
 
+const APPOINTMENT_STATUS_LABEL: Record<AppointmentStatus, string> = {
+  BOOKED: 'Booked',
+  CHECKED_IN: 'Checked in',
+  CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+};
+
+const APPOINTMENT_STATUS_TONE: Record<AppointmentStatus, string> = {
+  BOOKED: styles.apptBooked,
+  CHECKED_IN: styles.apptCheckedIn,
+  CANCELLED: styles.apptCancelled,
+  COMPLETED: styles.apptCompleted,
+};
+
+const RADIUS_OPTIONS: { label: string; value: number }[] = [
+  { label: '100m', value: 100 },
+  { label: '250m', value: 250 },
+  { label: '500m', value: 500 },
+  { label: '1 km', value: 1000 },
+];
+
 /** UTC calendar date as `YYYY-MM-DD` — analytics are bucketed by UTC day. */
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -75,6 +109,83 @@ function todayIso(): string {
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+/** Re-render on an interval so live timers tick. */
+function useNow(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
+/** Seconds elapsed between an ISO timestamp and "now", or null when absent. */
+function secondsSince(iso: string | null | undefined, nowMs: number): number | null {
+  if (!iso) {
+    return null;
+  }
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) {
+    return null;
+  }
+  return Math.max(0, Math.floor((nowMs - parsed) / 1000));
+}
+
+/** Short wait duration, e.g. `18m 12s` or `42s`. */
+function formatDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) {
+    return '—';
+  }
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const secs = total % 60;
+  if (minutes === 0) {
+    return `${secs}s`;
+  }
+  return `${minutes}m ${String(secs).padStart(2, '0')}s`;
+}
+
+/** Session stopwatch, `MM:SS`. */
+function formatSession(seconds: number | null | undefined): string {
+  const total = Math.max(0, Math.floor(seconds ?? 0));
+  const minutes = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/** Short stated wait in minutes, e.g. `12m`. */
+function formatMinutesShort(seconds: number): string {
+  return `${Math.max(0, Math.round(seconds / 60))}m`;
+}
+
+/** Staff-facing short customer name, e.g. "J. Patel". */
+function shortCustomerName(name: string | null | undefined): string {
+  if (!name || name.trim() === '') {
+    return 'Guest';
+  }
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  return `${parts[0].charAt(0).toUpperCase()}. ${parts.slice(1).join(' ')}`;
+}
+
+/** 12-hour clock for appointments, e.g. "11:15 AM". */
+function formatAppointmentTime(iso: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+/** Read the hourly breakdown defensively — the field lands via a parallel backend change. */
+function readHourly(data: AnalyticsDaily | null): HourlyPoint[] {
+  if (!data) {
+    return [];
+  }
+  return (data as AnalyticsDaily & { hourly?: HourlyPoint[] }).hourly ?? [];
 }
 
 interface TextFieldProps {
@@ -130,136 +241,6 @@ function SourceBadge({ source }: { source: TokenSource }) {
     <span className={[styles.sourceBadge, SOURCE_TONE[source]].join(' ')}>
       {SOURCE_LABELS[source]}
     </span>
-  );
-}
-
-function TokenIdentity({ token, position }: { token: QueueToken; position?: number }) {
-  return (
-    <div className={styles.tokenIdentity}>
-      {position === undefined ? null : <span className={styles.position}>{position}</span>}
-      <div className={styles.tokenText}>
-        <span className={styles.tokenCode}>{token.tokenCode}</span>
-        <span className={styles.tokenName}>{token.customerName ?? 'Guest'}</span>
-      </div>
-      <SourceBadge source={token.source} />
-    </div>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={styles.statCard}>
-      <span className={styles.statValue}>{value}</span>
-      <span className={styles.statLabel}>{label}</span>
-    </div>
-  );
-}
-
-interface QueueSettingsFormProps {
-  queue: Queue;
-  onSaved: () => Promise<unknown>;
-}
-
-function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
-  const [name, setName] = useState(queue.name);
-  const [prefix, setPrefix] = useState(queue.prefix);
-  const [isOpen, setIsOpen] = useState(queue.isOpen);
-  const [avgServiceSec, setAvgServiceSec] = useState(String(queue.avgServiceSec));
-  const [notifyAheadCount, setNotifyAheadCount] = useState(String(queue.notifyAheadCount));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    const avg = Number(avgServiceSec);
-    const notify = Number(notifyAheadCount);
-    if (
-      name.trim() === '' ||
-      prefix.trim() === '' ||
-      !Number.isFinite(avg) ||
-      !Number.isFinite(notify)
-    ) {
-      setError('Enter a name, a prefix and valid timing values.');
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    setSaved(false);
-    try {
-      await updateQueue(queue.id, {
-        name: name.trim(),
-        prefix: prefix.trim(),
-        isOpen,
-        avgServiceSec: Math.round(avg),
-        notifyAheadCount: Math.round(notify),
-      });
-      await onSaved();
-      setSaved(true);
-    } catch (err) {
-      setError(errorMessage(err, 'Could not save this queue.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form className={styles.subForm} onSubmit={handleSubmit}>
-      <div className={styles.formGrid}>
-        <TextField
-          id={`queue-name-${queue.id}`}
-          label="Queue name"
-          value={name}
-          onChange={setName}
-          required
-        />
-        <TextField
-          id={`queue-prefix-${queue.id}`}
-          label="Prefix"
-          value={prefix}
-          onChange={setPrefix}
-          required
-        />
-        <TextField
-          id={`queue-avg-${queue.id}`}
-          label="Avg service (sec)"
-          type="number"
-          min={0}
-          value={avgServiceSec}
-          onChange={setAvgServiceSec}
-        />
-        <TextField
-          id={`queue-notify-${queue.id}`}
-          label="Notify ahead count"
-          type="number"
-          min={0}
-          value={notifyAheadCount}
-          onChange={setNotifyAheadCount}
-        />
-      </div>
-      <label className={styles.checkboxRow} htmlFor={`queue-open-${queue.id}`}>
-        <input
-          id={`queue-open-${queue.id}`}
-          type="checkbox"
-          checked={isOpen}
-          onChange={(event) => setIsOpen(event.target.checked)}
-        />
-        <span>Queue is open</span>
-      </label>
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-      {saved ? (
-        <p className={styles.success} role="status">
-          Queue settings saved.
-        </p>
-      ) : null}
-      <Button type="submit" variant="secondary" loading={saving}>
-        Save queue
-      </Button>
-    </form>
   );
 }
 
@@ -482,85 +463,654 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
   );
 }
 
-interface QueueDeckProps {
-  business: Business;
-  activeQueueId: string | null;
-  onSelectQueue: (queueId: string) => void;
-  onBusinessRefresh: () => Promise<Business>;
+interface QueueSettingsFormProps {
+  queue: Queue;
+  onSaved: () => Promise<unknown>;
 }
 
-function QueueDeck({ business, activeQueueId, onSelectQueue, onBusinessRefresh }: QueueDeckProps) {
-  const queues = business.queues ?? [];
-  const activeQueue = queues.find((queue) => queue.id === activeQueueId) ?? queues[0] ?? null;
-  const queueId = activeQueue === null ? null : activeQueue.id;
+function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
+  const [name, setName] = useState(queue.name);
+  const [prefix, setPrefix] = useState(queue.prefix);
+  const [isOpen, setIsOpen] = useState(queue.isOpen);
+  const [avgServiceSec, setAvgServiceSec] = useState(String(queue.avgServiceSec));
+  const [notifyAheadCount, setNotifyAheadCount] = useState(String(queue.notifyAheadCount));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
-  const [detail, setDetail] = useState<QueueDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    // The edit modal is nested in the Settings profile form; keep this save local.
+    event.stopPropagation();
+    const avg = Number(avgServiceSec);
+    const notify = Number(notifyAheadCount);
+    if (
+      name.trim() === '' ||
+      prefix.trim() === '' ||
+      !Number.isFinite(avg) ||
+      !Number.isFinite(notify)
+    ) {
+      setError('Enter a name, a prefix and valid timing values.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await updateQueue(queue.id, {
+        name: name.trim(),
+        prefix: prefix.trim().toUpperCase(),
+        isOpen,
+        avgServiceSec: Math.round(avg),
+        notifyAheadCount: Math.round(notify),
+      });
+      await onSaved();
+      setSaved(true);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save this queue.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className={styles.subForm} onSubmit={handleSubmit}>
+      <div className={styles.formGrid}>
+        <TextField
+          id={`queue-name-${queue.id}`}
+          label="Queue name"
+          value={name}
+          onChange={setName}
+          required
+        />
+        <TextField
+          id={`queue-prefix-${queue.id}`}
+          label="Prefix"
+          value={prefix}
+          onChange={setPrefix}
+          required
+        />
+        <TextField
+          id={`queue-avg-${queue.id}`}
+          label="Avg service (sec)"
+          type="number"
+          min={0}
+          value={avgServiceSec}
+          onChange={setAvgServiceSec}
+        />
+        <TextField
+          id={`queue-notify-${queue.id}`}
+          label="Notify ahead count"
+          type="number"
+          min={0}
+          value={notifyAheadCount}
+          onChange={setNotifyAheadCount}
+        />
+      </div>
+      <label className={styles.checkboxRow} htmlFor={`queue-open-${queue.id}`}>
+        <input
+          id={`queue-open-${queue.id}`}
+          type="checkbox"
+          checked={isOpen}
+          onChange={(event) => setIsOpen(event.target.checked)}
+        />
+        <span>Queue is open</span>
+      </label>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      {saved ? (
+        <p className={styles.success} role="status">
+          Queue settings saved.
+        </p>
+      ) : null}
+      <Button type="submit" variant="secondary" loading={saving}>
+        Save queue
+      </Button>
+    </form>
+  );
+}
+
+function QueueCreateForm({ onCreated }: { onCreated: (queue: Queue) => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [prefix, setPrefix] = useState('');
+  const [avg, setAvg] = useState('');
+  const [notify, setNotify] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    // The create modal is nested in the Settings profile form; keep this save local.
+    event.stopPropagation();
+    if (name.trim() === '' || prefix.trim() === '') {
+      return;
+    }
+    setCreating(true);
+    setError(null);
+    try {
+      const created = await createQueue({
+        name: name.trim(),
+        prefix: prefix.trim().toUpperCase(),
+        ...(avg.trim() !== '' ? { avgServiceSec: Math.round(Number(avg)) } : {}),
+        ...(notify.trim() !== '' ? { notifyAheadCount: Math.round(Number(notify)) } : {}),
+      });
+      await onCreated(created);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not create this queue.'));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <form className={styles.form} onSubmit={handleSubmit}>
+      <div className={styles.formGrid}>
+        <TextField
+          id="new-queue-name"
+          label="Queue name"
+          value={name}
+          onChange={setName}
+          required
+        />
+        <TextField
+          id="new-queue-prefix"
+          label="Prefix"
+          value={prefix}
+          onChange={setPrefix}
+          placeholder="A"
+          required
+        />
+        <TextField
+          id="new-queue-avg"
+          label="Avg service (sec)"
+          type="number"
+          min={0}
+          value={avg}
+          onChange={setAvg}
+        />
+        <TextField
+          id="new-queue-notify"
+          label="Notify ahead count"
+          type="number"
+          min={0}
+          value={notify}
+          onChange={setNotify}
+        />
+      </div>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      <Button
+        type="submit"
+        block
+        loading={creating}
+        disabled={name.trim() === '' || prefix.trim() === ''}
+      >
+        Create queue
+      </Button>
+    </form>
+  );
+}
+
+interface QueueRailProps {
+  queues: Queue[];
+  details: Record<string, QueueDetail>;
+  activeQueueId: string | null;
+  connected: boolean;
+  busyAction: string | null;
+  onSelect: (queueId: string) => void;
+  onToggleOpen: (queue: Queue) => void;
+}
+
+function QueueRail({
+  queues,
+  details,
+  activeQueueId,
+  connected,
+  busyAction,
+  onSelect,
+  onToggleOpen,
+}: QueueRailProps) {
+  const openCount = queues.filter((queue) => queue.isOpen).length;
+
+  return (
+    <aside className={styles.rail} aria-label="Active queues">
+      <div className={styles.railHeader}>
+        <h2 className={styles.railTitle}>Active Queues</h2>
+        <span className={styles.railCount}>{openCount} OPEN</span>
+      </div>
+      {queues.length === 0 ? (
+        <p className={styles.railEmpty}>No queues yet. Create one in Settings.</p>
+      ) : (
+        <ul className={styles.railList}>
+          {queues.map((queue) => {
+            const selected = queue.id === activeQueueId;
+            const waiting = details[queue.id]?.waiting.length;
+            return (
+              <li
+                key={queue.id}
+                className={[styles.railItem, selected ? styles.railItemSelected : '']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <button
+                  type="button"
+                  className={styles.railSelect}
+                  aria-pressed={selected}
+                  onClick={() => onSelect(queue.id)}
+                >
+                  <span className={styles.railPrefix}>{queue.prefix}</span>
+                  <span className={styles.railName}>{queue.name}</span>
+                  <span className={styles.railWaiting}>
+                    {waiting === undefined ? '— waiting' : `${waiting} waiting`}
+                  </span>
+                </button>
+                <div className={styles.railActions}>
+                  <Switch
+                    checked={queue.isOpen}
+                    onChange={() => onToggleOpen(queue)}
+                    label={`Toggle ${queue.name} queue open or closed`}
+                    disabled={busyAction === `toggle-${queue.id}`}
+                  />
+                  <Icon
+                    name={selected ? 'expand_more' : 'chevron_right'}
+                    size="1.125rem"
+                    className={styles.railChevron}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <span
+        className={[styles.connectionPill, connected ? styles.live : ''].filter(Boolean).join(' ')}
+      >
+        {connected ? 'LIVE' : 'Reconnecting…'}
+      </span>
+    </aside>
+  );
+}
+
+interface CallNextCardProps {
+  queue: Queue | null;
+  nextToken: QueueToken | null;
+  busy: boolean;
+  onCallNext: () => void;
+}
+
+function CallNextCard({ queue, nextToken, busy, onCallNext }: CallNextCardProps) {
+  const nextCode = nextToken?.tokenCode ?? '—';
+  const hint = nextToken
+    ? `Alerts ${shortCustomerName(nextToken.customerName)} on TV board & SMS`
+    : 'No one is waiting right now';
+
+  return (
+    <button
+      type="button"
+      className={[styles.callNext, !nextToken ? styles.callNextEmpty : '']
+        .filter(Boolean)
+        .join(' ')}
+      onClick={onCallNext}
+      disabled={!nextToken || busy}
+    >
+      <span className={styles.callNextTop}>
+        <span className={styles.callNextKicker}>NEXT UP: {nextCode}</span>
+        <Icon name="campaign" size="1.5rem" />
+      </span>
+      <span className={styles.callNextBody}>
+        <span className={styles.callNextTitle}>{busy ? 'Calling…' : 'Call Next Customer'}</span>
+        <span className={styles.callNextHint}>{hint}</span>
+      </span>
+      <span className={styles.callNextQueue}>{queue ? `${queue.name} · ${queue.prefix}` : ''}</span>
+    </button>
+  );
+}
+
+interface ServingCardProps {
+  token: QueueToken | null;
+  now: number;
+  busyAction: string | null;
+  onMarkServed: () => void;
+  onSkip: () => void;
+}
+
+function ServingCard({ token, now, busyAction, onMarkServed, onSkip }: ServingCardProps) {
+  if (!token) {
+    return (
+      <article className={styles.servingCard}>
+        <div className={styles.servingEmpty}>
+          <span className={styles.servingLabel}>CURRENTLY SERVING</span>
+          <p className={styles.servingEmptyText}>
+            No one is being served. Call the next customer to begin.
+          </p>
+        </div>
+      </article>
+    );
+  }
+
+  const isCalled = token.status === 'CALLED';
+  const sessionSeconds = secondsSince(token.servingAt ?? token.calledAt, now);
+  const waitedBeforeCallSeconds = token.calledAt
+    ? Math.max(0, Math.floor((Date.parse(token.calledAt) - Date.parse(token.createdAt)) / 1000))
+    : null;
+  const busy = busyAction === `serve-${token.id}` || busyAction === `complete-${token.id}`;
+  const skipBusy = busyAction === `skip-${token.id}`;
+
+  return (
+    <article className={styles.servingCard}>
+      <div className={styles.servingTop}>
+        <div className={styles.servingIdentity}>
+          <span className={styles.servingLabelRow}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            <span className={styles.servingLabel}>
+              {isCalled ? 'AWAITING CUSTOMER' : 'CURRENTLY SERVING'}
+            </span>
+          </span>
+          <p className={styles.servingToken}>{token.tokenCode}</p>
+          <p className={styles.servingCustomer}>
+            {shortCustomerName(token.customerName)}
+            {token.customerPhone ? ` · ${maskPhone(token.customerPhone)}` : ''}
+          </p>
+        </div>
+        <div className={styles.servingMetrics}>
+          <span className={styles.sessionPill}>Session: {formatSession(sessionSeconds)}</span>
+          <span className={styles.waitedLine}>
+            {waitedBeforeCallSeconds === null
+              ? 'Just called'
+              : `Waited ${formatMinutesShort(waitedBeforeCallSeconds)} before call`}
+          </span>
+        </div>
+      </div>
+      <div className={styles.servingActions}>
+        <Button
+          variant="primary"
+          className={styles.markServed}
+          onClick={onMarkServed}
+          loading={busy}
+        >
+          <Icon name="check_circle" size="1.125rem" />
+          Mark Served
+        </Button>
+        <Button
+          variant="secondary"
+          className={styles.skipNoShow}
+          onClick={onSkip}
+          loading={skipBusy}
+          disabled={!isCalled}
+          aria-label={isCalled ? 'Skip / No-Show' : 'Only a called customer can be skipped'}
+        >
+          <Icon name="person_off" size="1.125rem" />
+          Skip / No-Show
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+interface TokenListsProps {
+  detail: QueueDetail;
+  now: number;
+  busyAction: string | null;
+  listTab: ListKey;
+  onListTabChange: (tab: ListKey) => void;
+  onRecall: (token: QueueToken) => void;
+}
+
+function TokenLists({
+  detail,
+  now,
+  busyAction,
+  listTab,
+  onListTabChange,
+  onRecall,
+}: TokenListsProps) {
+  const renderListPanel = () => {
+    if (listTab === 'waiting') {
+      return (
+        <div role="tabpanel" aria-label="Waiting list">
+          <div className={styles.tableHead}>
+            <span>Token</span>
+            <span>Customer</span>
+            <span>Wait Timer</span>
+            <span className={styles.alignRight}>Status</span>
+          </div>
+          {detail.waiting.length === 0 ? (
+            <p className={styles.boardEmpty}>No one waiting.</p>
+          ) : (
+            <ul className={styles.entryList}>
+              {detail.waiting.map((token) => (
+                <li key={token.id} className={styles.entryRow}>
+                  <span className={styles.entryToken}>{token.tokenCode}</span>
+                  <span className={styles.entryCustomer}>
+                    <span className={styles.entryName}>
+                      {shortCustomerName(token.customerName)}
+                    </span>
+                    <SourceBadge source={token.source} />
+                  </span>
+                  <span className={styles.entryTimer}>
+                    {formatDuration(secondsSince(token.createdAt, now))}
+                  </span>
+                  <span className={styles.alignRight}>
+                    <StatusPill status={token.status} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      );
+    }
+    if (listTab === 'called') {
+      return (
+        <div role="tabpanel" aria-label="Called list">
+          <div className={styles.tableHead}>
+            <span>Token</span>
+            <span>Customer</span>
+            <span>Called At</span>
+            <span className={styles.alignRight}>Status</span>
+          </div>
+          {detail.called.length === 0 ? (
+            <p className={styles.boardEmpty}>No one called.</p>
+          ) : (
+            <ul className={styles.entryList}>
+              {detail.called.map((token) => (
+                <li key={token.id} className={styles.entryRow}>
+                  <span className={styles.entryToken}>{token.tokenCode}</span>
+                  <span className={styles.entryName}>{shortCustomerName(token.customerName)}</span>
+                  <span className={styles.entryTimer}>
+                    {token.calledAt ? formatClockTime(new Date(token.calledAt)) : '—'}
+                  </span>
+                  <span className={styles.alignRight}>
+                    <StatusPill status={token.status} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div role="tabpanel" aria-label="Skipped list">
+        <div className={styles.tableHead}>
+          <span>Token</span>
+          <span>Customer</span>
+          <span>Skipped At</span>
+          <span className={styles.alignRight}>Action</span>
+        </div>
+        {detail.skipped.length === 0 ? (
+          <p className={styles.boardEmpty}>No skipped tokens.</p>
+        ) : (
+          <ul className={styles.entryList}>
+            {detail.skipped.map((token) => (
+              <li key={token.id} className={styles.entryRow}>
+                <span className={[styles.entryToken, styles.entryTokenSkipped].join(' ')}>
+                  {token.tokenCode}
+                </span>
+                <span className={styles.entryName}>{shortCustomerName(token.customerName)}</span>
+                <span className={styles.entryTimer}>
+                  {token.skippedAt ? formatClockTime(new Date(token.skippedAt)) : '—'}
+                </span>
+                <span className={styles.alignRight}>
+                  <Button
+                    variant="secondary"
+                    className={styles.recallButton}
+                    onClick={() => onRecall(token)}
+                    loading={busyAction === `recall-${token.id}`}
+                  >
+                    Recall
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className={styles.lists} aria-label="Queue entries">
+      <div className={styles.listsHeader}>
+        <div className={styles.listsTabs} role="tablist" aria-label="Queue status lists">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={listTab === 'waiting'}
+            className={[styles.listTab, listTab === 'waiting' ? styles.listTabActive : '']
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => onListTabChange('waiting')}
+          >
+            Waiting List ({detail.waiting.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={listTab === 'called'}
+            className={[styles.listTab, listTab === 'called' ? styles.listTabActive : '']
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => onListTabChange('called')}
+          >
+            Called List ({detail.called.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={listTab === 'skipped'}
+            className={[styles.listTab, listTab === 'skipped' ? styles.listTabActive : '']
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => onListTabChange('skipped')}
+          >
+            Skipped List ({detail.skipped.length})
+          </button>
+        </div>
+        <span className={styles.autoSynced}>AUTO-SYNCED</span>
+      </div>
+
+      {renderListPanel()}
+    </section>
+  );
+}
+
+interface LiveDeckProps {
+  business: Business;
+  onBusinessRefresh: () => Promise<Business>;
+  onOpenSettings: () => void;
+}
+
+function LiveDeck({ business, onBusinessRefresh, onOpenSettings }: LiveDeckProps) {
+  const queues = business.queues ?? [];
+  const [activeQueueId, setActiveQueueId] = useState<string | null>(queues[0]?.id ?? null);
+  const [details, setDetails] = useState<Record<string, QueueDetail>>({});
   const [detailError, setDetailError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [listTab, setListTab] = useState<ListKey>('waiting');
 
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [walkInName, setWalkInName] = useState('');
   const [walkInPhone, setWalkInPhone] = useState('');
 
-  const [newName, setNewName] = useState('');
-  const [newPrefix, setNewPrefix] = useState('');
-  const [newAvg, setNewAvg] = useState('');
-  const [newNotify, setNewNotify] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsDaily | null>(null);
+  const [analyticsError, setAnalyticsError] = useState(false);
 
-  const lastUpdatedAtRef = useRef<string | null>(null);
-  const { snapshot, connected } = useQueueStream(queueId, getBusinessToken());
+  const now = useNow(1000);
+  const lastSnapshotRef = useRef<string | null>(null);
 
-  const visibleDetail = detail !== null && detail.queue.id === queueId ? detail : null;
+  const activeQueue = queues.find((queue) => queue.id === activeQueueId) ?? queues[0] ?? null;
+  const detail = activeQueue ? (details[activeQueue.id] ?? null) : null;
+  const { snapshot, connected } = useQueueStream(activeQueue?.id ?? null, getBusinessToken());
 
-  const loadDetail = useCallback(async () => {
-    if (queueId === null) {
-      setDetail(null);
-      return;
-    }
-    setDetailLoading(true);
-    setDetailError(null);
+  const queueIdsKey = queues.map((queue) => queue.id).join(',');
+
+  const loadDetail = useCallback(async (queueId: string) => {
     try {
       const next = await fetchQueue(queueId);
-      setDetail(next);
+      setDetails((prev) => ({ ...prev, [queueId]: next }));
+      setDetailError(null);
     } catch (err) {
       setDetailError(errorMessage(err, 'Could not load this queue.'));
-    } finally {
-      setDetailLoading(false);
     }
-  }, [queueId]);
+  }, []);
+
+  const refreshAnalytics = useCallback(async () => {
+    try {
+      const daily = await fetchDailyAnalytics(todayIso());
+      setAnalytics(daily);
+      setAnalyticsError(false);
+    } catch {
+      setAnalyticsError(true);
+    }
+  }, []);
 
   useEffect(() => {
-    loadDetail();
-  }, [loadDetail]);
+    const ids = queueIdsKey === '' ? [] : queueIdsKey.split(',');
+    ids.forEach((id) => {
+      loadDetail(id);
+    });
+  }, [queueIdsKey, loadDetail]);
 
   useEffect(() => {
-    if (queueId !== null && queueId !== activeQueueId) {
-      onSelectQueue(queueId);
-    }
-  }, [queueId, activeQueueId, onSelectQueue]);
+    refreshAnalytics();
+  }, [refreshAnalytics]);
 
   useEffect(() => {
-    if (snapshot === null || snapshot.queueId !== queueId) {
-      return undefined;
+    if (snapshot === null || snapshot.queueId !== activeQueue?.id) {
+      return;
     }
-    if (snapshot.updatedAt === lastUpdatedAtRef.current) {
-      return undefined;
+    if (snapshot.updatedAt === lastSnapshotRef.current) {
+      return;
     }
-    lastUpdatedAtRef.current = snapshot.updatedAt;
-    loadDetail();
-    return undefined;
-  }, [snapshot, queueId, loadDetail]);
+    lastSnapshotRef.current = snapshot.updatedAt;
+    loadDetail(snapshot.queueId);
+    refreshAnalytics();
+  }, [snapshot, activeQueue, loadDetail, refreshAnalytics]);
 
-  const runAction = async (key: string, action: () => Promise<unknown>): Promise<boolean> => {
+  const runAction = async (
+    key: string,
+    action: () => Promise<unknown>,
+    refreshBusiness = false,
+  ): Promise<boolean> => {
     setBusyAction(key);
     setActionError(null);
     try {
       await action();
-      await loadDetail();
+      if (activeQueue) {
+        await loadDetail(activeQueue.id);
+      }
+      if (refreshBusiness) {
+        await onBusinessRefresh();
+      }
+      await refreshAnalytics();
       return true;
     } catch (err) {
       setActionError(errorMessage(err, 'That action failed.'));
@@ -571,31 +1121,30 @@ function QueueDeck({ business, activeQueueId, onSelectQueue, onBusinessRefresh }
   };
 
   const handleCallNext = async () => {
-    if (queueId === null) {
+    if (!activeQueue) {
       return;
     }
-    await runAction('call-next', () => callNext(queueId));
+    await runAction('call-next', () => callNext(activeQueue.id));
   };
 
-  const handleToggleOpen = async () => {
-    if (queueId === null || visibleDetail === null) {
-      return;
-    }
-    await runAction('toggle-open', () =>
-      updateQueue(queueId, { isOpen: !visibleDetail.queue.isOpen }),
+  const handleToggleOpen = async (queue: Queue) => {
+    await runAction(
+      `toggle-${queue.id}`,
+      () => updateQueue(queue.id, { isOpen: !queue.isOpen }),
+      true,
     );
   };
 
   const handleAddWalkIn = async (event: FormEvent) => {
     event.preventDefault();
-    if (queueId === null || walkInName.trim() === '') {
+    if (!activeQueue || walkInName.trim() === '') {
       return;
     }
     const body: WalkInRequest = { displayName: walkInName.trim() };
     if (walkInPhone.trim() !== '') {
       body.phone = walkInPhone.trim();
     }
-    const ok = await runAction('walk-in', () => addWalkIn(queueId, body));
+    const ok = await runAction(`walk-in`, () => addWalkIn(activeQueue.id, body));
     if (ok) {
       setWalkInOpen(false);
       setWalkInName('');
@@ -603,270 +1152,128 @@ function QueueDeck({ business, activeQueueId, onSelectQueue, onBusinessRefresh }
     }
   };
 
-  const handleCreateQueue = async (event: FormEvent) => {
-    event.preventDefault();
-    if (newName.trim() === '' || newPrefix.trim() === '') {
+  const currentToken = detail ? (detail.serving[0] ?? detail.called[0] ?? null) : null;
+
+  const handleMarkServed = async () => {
+    if (!currentToken) {
       return;
     }
-    const body: QueueCreateRequest = {
-      name: newName.trim(),
-      prefix: newPrefix.trim().toUpperCase(),
-    };
-    if (newAvg.trim() !== '') {
-      body.avgServiceSec = Math.round(Number(newAvg));
-    }
-    if (newNotify.trim() !== '') {
-      body.notifyAheadCount = Math.round(Number(newNotify));
-    }
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const created = await createQueue(body);
-      await onBusinessRefresh();
-      onSelectQueue(created.id);
-      setNewName('');
-      setNewPrefix('');
-      setNewAvg('');
-      setNewNotify('');
-    } catch (err) {
-      setCreateError(errorMessage(err, 'Could not create this queue.'));
-    } finally {
-      setCreating(false);
+    if (currentToken.status === 'SERVING') {
+      await runAction(`complete-${currentToken.id}`, () => completeToken(currentToken.id));
+    } else {
+      await runAction(`serve-${currentToken.id}`, () => serveToken(currentToken.id));
     }
   };
 
-  if (queues.length === 0) {
-    return (
-      <div className={styles.stack}>
-        <EmptyState
-          title="No queues yet"
-          description="Create your first queue to start issuing tokens."
-        />
-        <form className={styles.card} onSubmit={handleCreateQueue}>
-          <h2 className={styles.sectionTitle}>Create a queue</h2>
-          <div className={styles.formGrid}>
-            <TextField
-              id="new-queue-name"
-              label="Queue name"
-              value={newName}
-              onChange={setNewName}
-              required
-            />
-            <TextField
-              id="new-queue-prefix"
-              label="Prefix"
-              value={newPrefix}
-              onChange={setNewPrefix}
-              placeholder="A"
-              required
-            />
-            <TextField
-              id="new-queue-avg"
-              label="Avg service (sec)"
-              type="number"
-              min={0}
-              value={newAvg}
-              onChange={setNewAvg}
-            />
-            <TextField
-              id="new-queue-notify"
-              label="Notify ahead count"
-              type="number"
-              min={0}
-              value={newNotify}
-              onChange={setNewNotify}
-            />
-          </div>
-          {createError ? (
-            <p className={styles.error} role="alert">
-              {createError}
-            </p>
-          ) : null}
-          <Button type="submit" loading={creating}>
-            Create queue
-          </Button>
-        </form>
-      </div>
-    );
-  }
+  const handleSkipCurrent = async () => {
+    if (!currentToken || currentToken.status !== 'CALLED') {
+      return;
+    }
+    await runAction(`skip-${currentToken.id}`, () => skipToken(currentToken.id));
+  };
+
+  const handleRecall = async (token: QueueToken) => {
+    await runAction(`recall-${token.id}`, () => recallToken(token.id));
+  };
+
+  const kpi = analyticsError ? null : analytics?.shop;
 
   return (
-    <div className={styles.stack}>
-      <div className={styles.queueSelector} role="tablist" aria-label="Queues">
-        {queues.map((queue) => {
-          const selected = queue.id === queueId;
-          return (
-            <button
-              key={queue.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              className={[styles.queueTab, selected ? styles.queueTabActive : '']
-                .filter(Boolean)
-                .join(' ')}
-              onClick={() => onSelectQueue(queue.id)}
-            >
-              <span>{queue.name}</span>
-              <span className={styles.queueState}>{queue.isOpen ? 'Open' : 'Closed'}</span>
-            </button>
-          );
-        })}
+    <div className={styles.deckRoot}>
+      <div className={styles.summaryRow} aria-label="Daily summary metrics">
+        <span className={[styles.summaryPill, styles.summaryServed].join(' ')}>
+          <span className={styles.summaryLabel}>SERVED TODAY</span>
+          <span className={styles.summaryValue}>{kpi ? kpi.served : '—'}</span>
+        </span>
+        <span className={[styles.summaryPill, styles.summarySkipped].join(' ')}>
+          <span className={styles.summaryLabel}>SKIPPED TODAY</span>
+          <span className={styles.summaryValue}>{kpi ? kpi.skipped : '—'}</span>
+        </span>
+        <span className={[styles.summaryPill, styles.summaryWait].join(' ')}>
+          <span className={styles.summaryLabel}>AVG. WAIT</span>
+          <span className={styles.summaryValue}>{kpi ? formatWait(kpi.avgWaitSec) : '—'}</span>
+        </span>
       </div>
 
-      {detailError ? (
-        <p className={styles.error} role="alert">
-          {detailError}
-        </p>
-      ) : null}
       {actionError ? (
         <p className={styles.error} role="alert">
           {actionError}
         </p>
       ) : null}
-
-      {visibleDetail === null && detailLoading ? <Spinner label="Loading queue" /> : null}
-
-      {visibleDetail !== null ? (
-        <section className={styles.stack}>
-          <div className={styles.deckHeader}>
-            <div>
-              <h2 className={styles.sectionTitle}>{visibleDetail.queue.name}</h2>
-              <div className={styles.deckMeta}>
-                <span>Prefix {visibleDetail.queue.prefix}</span>
-                <span>{visibleDetail.waiting.length} waiting</span>
-                <span>avg {formatWait(visibleDetail.queue.avgServiceSec)}</span>
-                <span
-                  className={[styles.connectionPill, connected ? styles.live : '']
-                    .filter(Boolean)
-                    .join(' ')}
-                >
-                  {connected ? 'LIVE' : 'Reconnecting…'}
-                </span>
-              </div>
-            </div>
-            <div className={styles.actions}>
-              <Button
-                onClick={handleCallNext}
-                disabled={visibleDetail.waiting.length === 0}
-                loading={busyAction === 'call-next'}
-              >
-                Call next
-              </Button>
-              <Button variant="secondary" onClick={() => setWalkInOpen(true)}>
-                + Walk-in
-              </Button>
-              <Button
-                variant={visibleDetail.queue.isOpen ? 'secondary' : 'primary'}
-                onClick={handleToggleOpen}
-                loading={busyAction === 'toggle-open'}
-              >
-                {visibleDetail.queue.isOpen ? 'Close queue' : 'Open queue'}
-              </Button>
-            </div>
-          </div>
-
-          <div className={styles.boards}>
-            <section className={styles.board}>
-              <h3 className={styles.boardTitle}>
-                Waiting <span className={styles.count}>{visibleDetail.waiting.length}</span>
-              </h3>
-              {visibleDetail.waiting.length === 0 ? (
-                <p className={styles.boardEmpty}>No one waiting.</p>
-              ) : (
-                <ul className={styles.tokenList}>
-                  {visibleDetail.waiting.map((token, index) => (
-                    <li key={token.id} className={styles.tokenRow}>
-                      <TokenIdentity token={token} position={index + 1} />
-                      <StatusPill status={token.status} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className={styles.board}>
-              <h3 className={styles.boardTitle}>
-                Called <span className={styles.count}>{visibleDetail.called.length}</span>
-              </h3>
-              {visibleDetail.called.length === 0 ? (
-                <p className={styles.boardEmpty}>No one called yet.</p>
-              ) : (
-                <ul className={styles.tokenList}>
-                  {visibleDetail.called.map((token) => (
-                    <li key={token.id} className={styles.tokenRow}>
-                      <TokenIdentity token={token} />
-                      <div className={styles.rowActions}>
-                        <Button
-                          onClick={() => runAction(`serve-${token.id}`, () => serveToken(token.id))}
-                          loading={busyAction === `serve-${token.id}`}
-                        >
-                          Serve
-                        </Button>
-                        <Button
-                          variant="danger"
-                          onClick={() => runAction(`skip-${token.id}`, () => skipToken(token.id))}
-                          loading={busyAction === `skip-${token.id}`}
-                        >
-                          Skip
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className={styles.board}>
-              <h3 className={styles.boardTitle}>
-                Serving <span className={styles.count}>{visibleDetail.serving.length}</span>
-              </h3>
-              {visibleDetail.serving.length === 0 ? (
-                <p className={styles.boardEmpty}>No one being served.</p>
-              ) : (
-                <ul className={styles.tokenList}>
-                  {visibleDetail.serving.map((token) => (
-                    <li key={token.id} className={styles.tokenRow}>
-                      <TokenIdentity token={token} />
-                      <Button
-                        onClick={() =>
-                          runAction(`complete-${token.id}`, () => completeToken(token.id))
-                        }
-                        loading={busyAction === `complete-${token.id}`}
-                      >
-                        Complete
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className={styles.board}>
-              <h3 className={styles.boardTitle}>
-                Skipped <span className={styles.count}>{visibleDetail.skipped.length}</span>
-              </h3>
-              {visibleDetail.skipped.length === 0 ? (
-                <p className={styles.boardEmpty}>No skipped tokens.</p>
-              ) : (
-                <ul className={styles.tokenList}>
-                  {visibleDetail.skipped.map((token) => (
-                    <li key={token.id} className={styles.tokenRow}>
-                      <TokenIdentity token={token} />
-                      <Button
-                        variant="secondary"
-                        onClick={() => runAction(`recall-${token.id}`, () => recallToken(token.id))}
-                        loading={busyAction === `recall-${token.id}`}
-                      >
-                        Recall
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        </section>
+      {detailError ? (
+        <p className={styles.error} role="alert">
+          {detailError}
+        </p>
       ) : null}
+
+      <div className={styles.deckGrid}>
+        <QueueRail
+          queues={queues}
+          details={details}
+          activeQueueId={activeQueue?.id ?? null}
+          connected={connected}
+          busyAction={busyAction}
+          onSelect={setActiveQueueId}
+          onToggleOpen={handleToggleOpen}
+        />
+
+        <div className={styles.deckMain}>
+          {queues.length === 0 ? (
+            <EmptyState
+              title="No queues yet"
+              description="Create your first queue to start issuing tokens."
+              action={<Button onClick={onOpenSettings}>Open Settings</Button>}
+            />
+          ) : (
+            <>
+              <div className={styles.deckHeader}>
+                <div className={styles.deckHeading}>
+                  <h2 className={styles.deckTitle}>{activeQueue?.name ?? 'Queue'}</h2>
+                  {activeQueue ? (
+                    <span className={styles.deskBadge}>DESK {activeQueue.prefix}</span>
+                  ) : null}
+                </div>
+                <Button variant="secondary" onClick={() => setWalkInOpen(true)}>
+                  + Add Walk-in
+                </Button>
+              </div>
+
+              {detail === null ? (
+                <Spinner label="Loading queue" />
+              ) : (
+                <>
+                  <div className={styles.heroGrid}>
+                    <CallNextCard
+                      queue={activeQueue}
+                      nextToken={
+                        detail.waiting.find((token) => token.id !== currentToken?.id) ?? null
+                      }
+                      busy={busyAction === 'call-next'}
+                      onCallNext={handleCallNext}
+                    />
+                    <ServingCard
+                      token={currentToken}
+                      now={now}
+                      busyAction={busyAction}
+                      onMarkServed={handleMarkServed}
+                      onSkip={handleSkipCurrent}
+                    />
+                  </div>
+
+                  <TokenLists
+                    detail={detail}
+                    now={now}
+                    busyAction={busyAction}
+                    listTab={listTab}
+                    onListTabChange={setListTab}
+                    onRecall={handleRecall}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
 
       <Modal open={walkInOpen} onClose={() => setWalkInOpen(false)} title="Add walk-in">
         <form className={styles.form} onSubmit={handleAddWalkIn}>
@@ -899,176 +1306,315 @@ function QueueDeck({ business, activeQueueId, onSelectQueue, onBusinessRefresh }
   );
 }
 
-function AppointmentCheckIn({ onCheckedIn }: { onCheckedIn: (queueId: string) => void }) {
-  const [appointmentId, setAppointmentId] = useState('');
-  const [appointment, setAppointment] = useState<Appointment | null>(null);
-  const [result, setResult] = useState<AppointmentCheckInResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+interface MetricCardProps {
+  label: string;
+  value: string;
+  tone: string;
+  dot?: string;
+}
 
-  const handleLoad = async (event: FormEvent) => {
-    event.preventDefault();
-    const id = appointmentId.trim();
-    if (id === '') {
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setAppointment(null);
-    setResult(null);
-    try {
-      const found = await apiFetchAuthenticated<Appointment>(`/appointments/${id}`);
-      setAppointment(found);
-    } catch (err) {
-      setError(errorMessage(err, 'Could not find that appointment.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCheckIn = async () => {
-    if (appointment === null) {
-      return;
-    }
-    setCheckingIn(true);
-    setError(null);
-    try {
-      const checkedIn = await apiFetchAuthenticated<AppointmentCheckInResponse>(
-        `/appointments/${appointment.id}/check-in`,
-        { method: 'POST' },
-      );
-      setResult(checkedIn);
-      setAppointment(checkedIn.appointment);
-      onCheckedIn(checkedIn.token.queueId);
-    } catch (err) {
-      setError(errorMessage(err, 'Could not check in this appointment.'));
-    } finally {
-      setCheckingIn(false);
-    }
-  };
-
+function MetricCard({ label, value, tone, dot }: MetricCardProps) {
   return (
-    <div className={styles.stack}>
-      <div className={styles.card}>
-        <h2 className={styles.sectionTitle}>Appointment check-in</h2>
-        <p className={styles.meta}>
-          Check in a booked appointment. Ask the customer for their appointment id (or booking code)
-          and load it below.
-        </p>
-        <form className={styles.inlineForm} onSubmit={handleLoad}>
-          <TextField
-            id="appointment-id"
-            label="Appointment id"
-            value={appointmentId}
-            onChange={setAppointmentId}
-            placeholder="00000000-0000-0000-0000-000000000000"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            loading={loading}
-            disabled={appointmentId.trim() === ''}
-          >
-            Load
-          </Button>
-        </form>
+    <article className={styles.metricCard}>
+      <div className={styles.metricTop}>
+        <span className={styles.metricLabel}>{label}</span>
+        {dot ? <span className={[styles.metricDot, dot].join(' ')} aria-hidden="true" /> : null}
       </div>
-
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {appointment ? (
-        <article className={styles.card}>
-          <div className={styles.cardHeader}>
-            <div>
-              <h3 className={styles.cardTitle}>
-                {`${formatClockTime(new Date(appointment.slotStart))} · ${
-                  appointment.queueName ?? 'Queue'
-                }`}
-              </h3>
-              <p className={styles.meta}>
-                Booking {appointment.bookingCode} · {appointment.customerName ?? 'Guest'}
-              </p>
-            </div>
-            <span className={styles.statusPill}>{appointment.status}</span>
-          </div>
-          {result ? (
-            <p className={styles.success} role="status">
-              Checked in as {result.token.tokenCode}. The customer is now in the waiting list.
-            </p>
-          ) : (
-            <Button
-              onClick={handleCheckIn}
-              disabled={appointment.status !== 'BOOKED'}
-              loading={checkingIn}
-            >
-              Check in
-            </Button>
-          )}
-        </article>
-      ) : null}
-    </div>
+      <p className={[styles.metricValue, tone].join(' ')}>{value}</p>
+    </article>
   );
 }
 
-function AnalyticsPanel() {
-  const [date, setDate] = useState(todayIso());
-  const [data, setData] = useState<AnalyticsDaily | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+interface AppointmentsAnalyticsPanelProps {
+  business: Business;
+}
 
-  const loadAnalytics = useCallback(async () => {
+function AppointmentsAnalyticsPanel({ business }: AppointmentsAnalyticsPanelProps) {
+  const [date, setDate] = useState(todayIso());
+  const [appointments, setAppointments] = useState<Appointment[] | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsDaily | null>(null);
+  const [filter, setFilter] = useState<AppointmentFilter>('ALL');
+  const [loading, setLoading] = useState(false);
+  const [apptError, setApptError] = useState<string | null>(null);
+  const [analyticsError, setAnalyticsError] = useState(false);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
     setLoading(true);
-    setError(null);
-    try {
-      const daily = await fetchDailyAnalytics(date);
-      setData(daily);
-    } catch (err) {
-      setError(errorMessage(err, 'Could not load analytics.'));
-    } finally {
-      setLoading(false);
+    setApptError(null);
+    setAnalyticsError(false);
+    const [apptsResult, analyticsResult] = await Promise.allSettled([
+      listMyAppointments(date),
+      fetchDailyAnalytics(date),
+    ]);
+    if (apptsResult.status === 'fulfilled') {
+      setAppointments(apptsResult.value);
+    } else {
+      setApptError(errorMessage(apptsResult.reason, 'Could not load appointments.'));
     }
+    if (analyticsResult.status === 'fulfilled') {
+      setAnalytics(analyticsResult.value);
+    } else {
+      setAnalyticsError(true);
+    }
+    setLoading(false);
   }, [date]);
 
   useEffect(() => {
-    loadAnalytics();
-  }, [loadAnalytics]);
+    loadAll();
+  }, [loadAll]);
+
+  const handleCheckIn = async (appointment: Appointment) => {
+    setCheckingId(appointment.id);
+    setApptError(null);
+    setNotice(null);
+    try {
+      const result = await apiFetchAuthenticated<AppointmentCheckInResponse>(
+        `/appointments/${appointment.id}/check-in`,
+        { method: 'POST' },
+      );
+      setNotice(
+        `Checked in ${shortCustomerName(appointment.customerName)} as ${result.token.tokenCode}.`,
+      );
+      await loadAll();
+    } catch (err) {
+      setApptError(errorMessage(err, 'Could not check in this appointment.'));
+    } finally {
+      setCheckingId(null);
+    }
+  };
+
+  const visibleAppointments = (appointments ?? []).filter(
+    (appointment) => filter === 'ALL' || appointment.status === filter,
+  );
+
+  const hourly = readHourly(analytics);
+  const chartHours = Array.from({ length: 13 }, (_, index) => index + 8);
+  const hourlyByHour = new Map(hourly.map((point) => [point.hour, point]));
+  const maxServed = Math.max(1, ...chartHours.map((hour) => hourlyByHour.get(hour)?.served ?? 0));
+  const peakHour = chartHours.reduce(
+    (best, hour) =>
+      (hourlyByHour.get(hour)?.served ?? 0) > (hourlyByHour.get(best)?.served ?? 0) ? hour : best,
+    chartHours[0],
+  );
+  const hasActivity = hourly.some((point) => point.served > 0 || point.skipped > 0);
 
   return (
     <div className={styles.stack}>
-      <div className={styles.card}>
-        <div className={styles.inlineForm}>
-          <TextField id="analytics-date" label="Date" type="date" value={date} onChange={setDate} />
-          <Button variant="secondary" onClick={loadAnalytics} loading={loading}>
-            Refresh
-          </Button>
-        </div>
-      </div>
-
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {data ? (
-        <>
-          <div className={styles.statGrid}>
-            <StatCard label="Served" value={String(data.shop.served)} />
-            <StatCard label="Skipped" value={String(data.shop.skipped)} />
-            <StatCard label="Avg wait" value={formatWait(data.shop.avgWaitSec)} />
-            <StatCard label="Total tokens" value={String(data.shop.totalTokens)} />
-            <StatCard label="Online" value={String(data.shop.online)} />
-            <StatCard label="Walk-ins" value={String(data.shop.walkIns)} />
+      <section className={styles.card} aria-labelledby="heading-appointments">
+        <div className={styles.apptHeader}>
+          <div className={styles.apptHeading}>
+            <h2 id="heading-appointments" className={styles.cardTitle}>
+              Today&#39;s Appointments
+            </h2>
+            <label className={styles.dateField} htmlFor="appointments-date">
+              <span className={styles.srOnly}>Appointment date</span>
+              <input
+                id="appointments-date"
+                className={styles.dateInput}
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </label>
           </div>
+          <SegmentedTabs
+            value={filter}
+            onChange={setFilter}
+            options={appointmentFilterOptions}
+            aria-label="Filter appointments"
+          />
+        </div>
 
-          <div className={styles.card}>
-            <h2 className={styles.sectionTitle}>Per queue</h2>
-            {data.queues.length === 0 ? (
+        {apptError ? (
+          <p className={styles.error} role="alert">
+            {apptError}
+          </p>
+        ) : null}
+        {notice ? (
+          <p className={styles.success} role="status">
+            {notice}
+          </p>
+        ) : null}
+
+        {loading && appointments === null ? <Spinner label="Loading appointments" /> : null}
+
+        {appointments !== null && visibleAppointments.length === 0 ? (
+          <p className={styles.boardEmpty}>
+            {filter === 'ALL'
+              ? 'No appointments scheduled for this day.'
+              : `No ${APPOINTMENT_STATUS_LABEL[filter].toLowerCase()} appointments for this day.`}
+          </p>
+        ) : null}
+
+        {visibleAppointments.length > 0 ? (
+          <div className={styles.apptTableWrap}>
+            <table className={styles.apptTable}>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Customer</th>
+                  <th>Queue</th>
+                  <th>Status</th>
+                  <th className={styles.alignRight}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleAppointments.map((appointment) => {
+                  const isBooked = appointment.status === 'BOOKED';
+                  return (
+                    <tr key={appointment.id}>
+                      <td className={styles.apptTime}>
+                        {formatAppointmentTime(appointment.slotStart)}
+                      </td>
+                      <td>
+                        <span className={styles.apptName}>
+                          {shortCustomerName(appointment.customerName)}
+                        </span>
+                        {appointment.customerPhone ? (
+                          <span className={styles.apptPhone}>
+                            {maskPhone(appointment.customerPhone)}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className={styles.apptQueue}>{appointment.queueName ?? '—'}</td>
+                      <td>
+                        <span
+                          className={[
+                            styles.apptStatus,
+                            APPOINTMENT_STATUS_TONE[appointment.status],
+                          ].join(' ')}
+                        >
+                          {APPOINTMENT_STATUS_LABEL[appointment.status]}
+                        </span>
+                      </td>
+                      <td className={styles.alignRight}>
+                        {isBooked ? (
+                          <Button
+                            className={styles.checkInButton}
+                            onClick={() => handleCheckIn(appointment)}
+                            loading={checkingId === appointment.id}
+                          >
+                            Check In → Issue Token
+                          </Button>
+                        ) : (
+                          <span className={styles.apptMuted}>—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <section className={styles.analyticsSection} aria-labelledby="heading-analytics">
+        <h2 id="heading-analytics" className={styles.sectionTitle}>
+          Daily Analytics
+        </h2>
+
+        {analyticsError ? (
+          <p className={styles.error} role="alert">
+            Could not load analytics for this day.
+          </p>
+        ) : null}
+
+        <div className={styles.metricGrid}>
+          <MetricCard
+            label="SERVED TODAY"
+            value={analytics ? String(analytics.shop.served) : '—'}
+            tone={styles.metricServed}
+            dot={styles.dotEmerald}
+          />
+          <MetricCard
+            label="SKIPPED TODAY"
+            value={analytics ? String(analytics.shop.skipped) : '—'}
+            tone={styles.metricSkipped}
+            dot={styles.dotVermilion}
+          />
+          <MetricCard
+            label="AVG. WAIT TIME"
+            value={analytics ? formatWait(analytics.shop.avgWaitSec) : '—'}
+            tone={styles.metricNeutral}
+          />
+          <MetricCard
+            label="WALK-INS VS ONLINE"
+            value={analytics ? `${analytics.shop.walkIns} / ${analytics.shop.online}` : '—'}
+            tone={styles.metricNeutral}
+          />
+        </div>
+
+        <div className={styles.analyticsGrid}>
+          <article className={styles.card} aria-labelledby="heading-hourly">
+            <div className={styles.chartHeader}>
+              <h3 id="heading-hourly" className={styles.cardTitle}>
+                Hourly Flow
+              </h3>
+              <span className={styles.peakLabel}>
+                {hasActivity ? `PEAK ${String(peakHour).padStart(2, '0')}:00` : 'NO ACTIVITY'}
+              </span>
+            </div>
+            {analytics === null ? (
+              <p className={styles.boardEmpty}>No hourly data for this day.</p>
+            ) : (
+              <div
+                className={styles.chart}
+                role="img"
+                aria-label="Hourly served tokens bar chart from 08:00 to 20:00"
+              >
+                {chartHours.map((hour) => {
+                  const point = hourlyByHour.get(hour);
+                  const served = point?.served ?? 0;
+                  const skipped = point?.skipped ?? 0;
+                  const isPeak = served > 0 && hour === peakHour;
+                  return (
+                    <div key={hour} className={styles.chartCol}>
+                      <span
+                        className={[styles.chartValue, isPeak ? styles.chartValuePeak : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                      >
+                        {served}
+                      </span>
+                      <div className={styles.chartTrack}>
+                        <div
+                          className={[styles.chartBar, isPeak ? styles.chartBarPeak : '']
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ height: `${Math.round((served / maxServed) * 100)}%` }}
+                        >
+                          {skipped > 0 ? (
+                            <span
+                              className={styles.chartSkipped}
+                              style={{
+                                height: `${Math.round((skipped / Math.max(served, 1)) * 100)}%`,
+                              }}
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                      <span
+                        className={[styles.chartLabel, hour % 3 === 0 ? '' : styles.chartLabelMuted]
+                          .filter(Boolean)
+                          .join(' ')}
+                      >
+                        {hour % 3 === 0 ? `${String(hour).padStart(2, '0')}h` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </article>
+
+          <article className={styles.card} aria-labelledby="heading-breakdown">
+            <h3 id="heading-breakdown" className={styles.cardTitle}>
+              Queue Breakdown
+            </h3>
+            {analytics === null || analytics.queues.length === 0 ? (
               <p className={styles.boardEmpty}>No queue activity for this day.</p>
             ) : (
               <table className={styles.table}>
@@ -1077,29 +1623,82 @@ function AnalyticsPanel() {
                     <th>Queue</th>
                     <th>Served</th>
                     <th>Skipped</th>
-                    <th>Walk-ins</th>
-                    <th>Online</th>
-                    <th>Avg wait</th>
+                    <th>Avg. Wait</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.queues.map((entry) => (
+                  {analytics.queues.map((entry) => (
                     <tr key={entry.queueId}>
                       <td>{entry.queueName}</td>
                       <td>{entry.served}</td>
                       <td>{entry.skipped}</td>
-                      <td>{entry.walkIns}</td>
-                      <td>{entry.online}</td>
                       <td>{formatWait(entry.avgWaitSec)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-          </div>
-        </>
-      ) : null}
+          </article>
+        </div>
+      </section>
+
+      <p className={styles.meta}>
+        {business.category} · {business.address}
+      </p>
     </div>
+  );
+}
+
+interface PosterContentProps {
+  business: Business;
+}
+
+/** QR poster body shared by the Settings card and the header modal. */
+function PosterContent({ business }: PosterContentProps) {
+  const [copied, setCopied] = useState(false);
+  const joinUrl = `${window.location.origin}/s/${business.slug}`;
+
+  useEffect(() => {
+    if (!copied) {
+      return undefined;
+    }
+    const id = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(joinUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <article className={styles.poster}>
+      <div className={styles.posterQr}>
+        <QrCode value={joinUrl} size={148} title={`QR code for ${joinUrl}`} />
+      </div>
+      <div className={styles.posterBody}>
+        <p className={styles.posterKicker}>SCAN TO JOIN</p>
+        <h3 className={styles.posterName}>{business.name} • Join Queue</h3>
+        <p className={styles.posterHint}>
+          Print and place at your reception desk so walk-in customers can scan to join.
+        </p>
+        <p className={styles.posterUrl}>{joinUrl}</p>
+        <div className={styles.posterActions}>
+          <Button variant="secondary" onClick={() => window.print()}>
+            <Icon name="picture_as_pdf" size="1.125rem" />
+            Download Poster
+          </Button>
+          <Button variant="secondary" onClick={handleCopy}>
+            <Icon name="content_copy" size="1.125rem" />
+            {copied ? 'Copied' : 'Copy Link'}
+          </Button>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -1111,36 +1710,91 @@ interface SettingsPanelProps {
 
 function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsPanelProps) {
   const [name, setName] = useState(business.name);
+  const [category, setCategory] = useState(business.category);
   const [address, setAddress] = useState(business.address);
+  const [directoryListed, setDirectoryListed] = useState(business.directoryListed);
   const [geofenceEnabled, setGeofenceEnabled] = useState(business.geofenceEnabled);
   const [geofenceRadiusM, setGeofenceRadiusM] = useState(
-    business.geofenceRadiusM === null || business.geofenceRadiusM === undefined
-      ? ''
-      : String(business.geofenceRadiusM),
+    business.geofenceRadiusM && business.geofenceRadiusM > 0 ? business.geofenceRadiusM : 250,
   );
-  const [directoryListed, setDirectoryListed] = useState(business.directoryListed);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const publicUrl = `${window.location.origin}/s/${business.slug}`;
+  const [editQueue, setEditQueue] = useState<Queue | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
   const queues = business.queues ?? [];
+  const categories: string[] = BUSINESS_CATEGORIES.includes(
+    business.category as (typeof BUSINESS_CATEGORIES)[number],
+  )
+    ? [...BUSINESS_CATEGORIES]
+    : [business.category, ...BUSINESS_CATEGORIES];
+
+  const coordinates =
+    business.latitude !== null &&
+    business.latitude !== undefined &&
+    business.longitude !== null &&
+    business.longitude !== undefined
+      ? `${business.latitude.toFixed(4)}, ${business.longitude.toFixed(4)}`
+      : 'Not set';
+
+  const handleDirectoryToggle = async (next: boolean) => {
+    const previous = directoryListed;
+    setDirectoryListed(next);
+    setError(null);
+    try {
+      const updated = await updateMyBusiness({ directoryListed: next });
+      onBusinessSaved(updated);
+    } catch (err) {
+      setDirectoryListed(previous);
+      setError(errorMessage(err, 'Could not update directory visibility.'));
+    }
+  };
+
+  const handleGeofenceToggle = async (next: boolean) => {
+    const previous = geofenceEnabled;
+    setGeofenceEnabled(next);
+    setError(null);
+    try {
+      const updated = await updateMyBusiness(
+        next ? { geofenceEnabled: true, geofenceRadiusM } : { geofenceEnabled: false },
+      );
+      onBusinessSaved(updated);
+    } catch (err) {
+      setGeofenceEnabled(previous);
+      setError(errorMessage(err, 'Could not update geo-fencing.'));
+    }
+  };
+
+  const handleRadiusSelect = async (value: number) => {
+    const previous = geofenceRadiusM;
+    setGeofenceRadiusM(value);
+    setError(null);
+    try {
+      const updated = await updateMyBusiness({ geofenceRadiusM: value });
+      onBusinessSaved(updated);
+    } catch (err) {
+      setGeofenceRadiusM(previous);
+      setError(errorMessage(err, 'Could not update the allowed radius.'));
+    }
+  };
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
+    if (name.trim() === '' || address.trim() === '') {
+      setError('Enter a shop name and address.');
+      return;
+    }
     const body: BusinessUpdateRequest = {
       name: name.trim(),
+      category,
       address: address.trim(),
-      geofenceEnabled,
       directoryListed,
+      geofenceEnabled,
     };
     if (geofenceEnabled) {
-      const radius = Number(geofenceRadiusM);
-      if (!Number.isFinite(radius) || radius <= 0) {
-        setError('Enter a geo-fence radius in meters.');
-        return;
-      }
-      body.geofenceRadiusM = Math.round(radius);
+      body.geofenceRadiusM = geofenceRadiusM;
     }
     setSaving(true);
     setError(null);
@@ -1157,97 +1811,233 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
   };
 
   return (
-    <div className={styles.stack}>
-      <form className={styles.card} onSubmit={handleSave}>
-        <h2 className={styles.sectionTitle}>Business settings</h2>
-        <div className={styles.formGrid}>
-          <TextField
-            id="settings-name"
-            label="Business name"
-            value={name}
-            onChange={setName}
-            required
-          />
-          <TextField
-            id="settings-address"
-            label="Address"
-            value={address}
-            onChange={setAddress}
-            required
-          />
-        </div>
-        <label className={styles.checkboxRow} htmlFor="settings-geofence">
-          <input
-            id="settings-geofence"
-            type="checkbox"
-            checked={geofenceEnabled}
-            onChange={(event) => setGeofenceEnabled(event.target.checked)}
-          />
-          <span>Enforce a geo-fence</span>
-        </label>
-        {geofenceEnabled ? (
-          <TextField
-            id="settings-radius"
-            label="Geo-fence radius (m)"
-            type="number"
-            min={1}
-            value={geofenceRadiusM}
-            onChange={setGeofenceRadiusM}
-            required
-          />
-        ) : null}
-        <label className={styles.checkboxRow} htmlFor="settings-directory">
-          <input
-            id="settings-directory"
-            type="checkbox"
-            checked={directoryListed}
-            onChange={(event) => setDirectoryListed(event.target.checked)}
-          />
-          <span>List this shop in the public directory</span>
-        </label>
-        {error ? (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        ) : null}
-        {saved ? (
-          <p className={styles.success} role="status">
-            Business settings saved.
-          </p>
-        ) : null}
-        <Button type="submit" loading={saving}>
-          Save business
-        </Button>
-      </form>
+    <form className={styles.stack} onSubmit={handleSave}>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      {saved ? (
+        <p className={styles.success} role="status">
+          Settings saved.
+        </p>
+      ) : null}
 
-      <section className={styles.card}>
-        <h2 className={styles.sectionTitle}>Queue settings</h2>
-        {queues.length === 0 ? (
-          <p className={styles.boardEmpty}>Create a queue from the Queues tab first.</p>
-        ) : (
-          <div className={styles.stack}>
-            {queues.map((queue) => (
-              <div key={queue.id} className={styles.subCard}>
-                <h3 className={styles.cardTitle}>{queue.name}</h3>
-                <QueueSettingsForm queue={queue} onSaved={onQueuesChanged} />
+      <div className={styles.settingsGrid}>
+        <div className={styles.settingsColumn}>
+          <section className={styles.card} aria-labelledby="heading-shop-profile">
+            <div className={styles.cardHeadRow}>
+              <h2 id="heading-shop-profile" className={styles.cardTitle}>
+                Shop Profile &amp; Discovery
+              </h2>
+              <span className={styles.verifiedBadge}>VERIFIED</span>
+            </div>
+            <div className={styles.formGrid}>
+              <TextField
+                id="settings-name"
+                label="Shop name"
+                value={name}
+                onChange={setName}
+                required
+              />
+              <label className={styles.field} htmlFor="settings-category">
+                <span className={styles.label}>Category</span>
+                <select
+                  id="settings-category"
+                  className={styles.input}
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                >
+                  {categories.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <TextField
+              id="settings-address"
+              label="Address"
+              value={address}
+              onChange={setAddress}
+              required
+            />
+            <div className={styles.switchRow}>
+              <div className={styles.switchCopy}>
+                <span className={styles.switchTitle}>List in Public QueUp Directory</span>
+                <span className={styles.switchHint}>
+                  Allow nearby customers to discover and join queues online.
+                </span>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              <Switch
+                checked={directoryListed}
+                onChange={handleDirectoryToggle}
+                label="List in Public QueUp Directory"
+              />
+            </div>
+          </section>
 
-      <article className={`${styles.card} ${styles.poster}`}>
-        <p className={styles.posterKicker}>Scan to join</p>
-        <h2 className={styles.posterName}>{business.name}</h2>
-        <p className={styles.posterUrl}>{publicUrl}</p>
-        <p className={styles.posterHint}>Open this link on a phone to join the queue.</p>
-        <div className={styles.posterActions}>
-          <Button variant="secondary" onClick={() => window.print()}>
-            Print poster
-          </Button>
+          <section className={styles.card} aria-labelledby="heading-multi-queue">
+            <div className={styles.cardHeadRow}>
+              <h2 id="heading-multi-queue" className={styles.cardTitle}>
+                Multi-Queue Configuration
+              </h2>
+              <Button variant="secondary" size="md" onClick={() => setCreateOpen(true)}>
+                + Create Queue
+              </Button>
+            </div>
+            {queues.length === 0 ? (
+              <p className={styles.boardEmpty}>No queues yet.</p>
+            ) : (
+              <ul className={styles.queueConfigList}>
+                {queues.map((queue) => (
+                  <li key={queue.id} className={styles.queueConfigRow}>
+                    <div className={styles.queueConfigCopy}>
+                      <span className={styles.queueConfigName}>{queue.name}</span>
+                      <span className={styles.queueConfigMeta}>
+                        Prefix {queue.prefix} • Notify {queue.notifyAheadCount} ahead •{' '}
+                        {formatWait(queue.avgServiceSec)} avg
+                      </span>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setEditQueue(queue)}
+                      aria-label={`Edit ${queue.name}`}
+                    >
+                      <Icon name="edit" size="1rem" />
+                      Edit
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
-      </article>
-    </div>
+
+        <div className={styles.settingsColumn}>
+          <section className={styles.card} aria-labelledby="heading-geofence">
+            <div className={styles.cardHeadRow}>
+              <h2 id="heading-geofence" className={styles.cardTitle}>
+                Proximity Geo-Fencing
+              </h2>
+              <span className={styles.onSiteBadge}>ON-SITE CHECK</span>
+            </div>
+            <div className={styles.switchRow}>
+              <span className={styles.switchTitle}>
+                Require customers to be near shop to join online
+              </span>
+              <Switch
+                checked={geofenceEnabled}
+                onChange={handleGeofenceToggle}
+                label="Require customers to be near shop to join online"
+              />
+            </div>
+
+            <div className={styles.coordsCard}>
+              <div className={styles.coordsLeft}>
+                <Icon name="my_location" size="1.5rem" />
+                <div className={styles.coordsCopy}>
+                  <span className={styles.coordsLabel}>Shop Coordinates</span>
+                  <span className={styles.coordsValue}>{coordinates}</span>
+                </div>
+              </div>
+              <span className={styles.lockedBadge}>
+                <Icon name="lock" size="0.875rem" />
+                {geofenceEnabled ? 'LOCKED' : 'UNLOCKED'}
+              </span>
+            </div>
+
+            <div className={styles.radiusBlock}>
+              <span className={styles.label}>Allowed Radius</span>
+              <div
+                className={styles.radiusGroup}
+                role="radiogroup"
+                aria-label="Allowed geo-fence radius"
+              >
+                {RADIUS_OPTIONS.map((option) => {
+                  const active = geofenceRadiusM === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={[styles.radiusPill, active ? styles.radiusPillActive : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      onClick={() => handleRadiusSelect(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <p className={styles.switchHint}>Walk-ins added by staff bypass geo-fencing.</p>
+          </section>
+
+          <section className={styles.card} aria-labelledby="heading-qr-poster">
+            <div className={styles.cardHeadRow}>
+              <h2 id="heading-qr-poster" className={styles.cardTitle}>
+                Shop QR Code &amp; Poster
+              </h2>
+              <span className={styles.qrPath}>/s/{business.slug}</span>
+            </div>
+            <PosterContent business={business} />
+          </section>
+        </div>
+      </div>
+
+      <div className={styles.saveBar}>
+        <Button type="submit" variant="primary" size="lg" loading={saving}>
+          Save Settings
+        </Button>
+      </div>
+
+      <Modal
+        open={editQueue !== null}
+        onClose={() => setEditQueue(null)}
+        title={editQueue ? `Edit ${editQueue.name}` : 'Edit queue'}
+        size="lg"
+      >
+        {editQueue ? (
+          <QueueSettingsForm
+            queue={editQueue}
+            onSaved={async () => {
+              await onQueuesChanged();
+              setEditQueue(null);
+            }}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create queue" size="lg">
+        <QueueCreateForm
+          onCreated={async () => {
+            await onQueuesChanged();
+            setCreateOpen(false);
+          }}
+        />
+      </Modal>
+    </form>
+  );
+}
+
+function QrPosterModal({
+  open,
+  onClose,
+  business,
+}: {
+  open: boolean;
+  onClose: () => void;
+  business: Business;
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title="Shop QR Code & Poster" size="lg">
+      <PosterContent business={business} />
+    </Modal>
   );
 }
 
@@ -1258,10 +2048,8 @@ interface OperatorConsoleProps {
 
 function OperatorConsole({ initialBusiness, onLogout }: OperatorConsoleProps) {
   const [business, setBusiness] = useState<Business>(initialBusiness);
-  const [tab, setTab] = useState<ViewKey>('queues');
-  const [activeQueueId, setActiveQueueId] = useState<string | null>(
-    initialBusiness.queues?.[0]?.id ?? null,
-  );
+  const [tab, setTab] = useState<ViewKey>('deck');
+  const [qrOpen, setQrOpen] = useState(false);
 
   const refreshBusiness = useCallback(async () => {
     const updated = await fetchMyBusiness();
@@ -1269,48 +2057,63 @@ function OperatorConsole({ initialBusiness, onLogout }: OperatorConsoleProps) {
     return updated;
   }, []);
 
+  const controlDeck = (
+    <div className={styles.controlDeck}>
+      <a
+        className={styles.headerAction}
+        href={`/tv/${business.slug}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <Icon name="open_in_new" size="1.125rem" />
+        <span>Open TV Board</span>
+      </a>
+      <button
+        type="button"
+        className={styles.headerAction}
+        onClick={() => setQrOpen(true)}
+        aria-label="Download QR Poster"
+      >
+        <Icon name="qr_code_2" size="1.125rem" />
+        <span>Download QR Poster</span>
+      </button>
+      <button type="button" className={styles.signOut} onClick={onLogout}>
+        Sign out
+      </button>
+    </div>
+  );
+
   return (
-    <div>
-      <header className={styles.header}>
-        <div>
-          <h1>{business.name}</h1>
-          <p className={styles.meta}>
-            {business.category} · {business.address}
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <Button variant="ghost" onClick={onLogout}>
-            Sign out
-          </Button>
-        </div>
-      </header>
-
-      <SegmentedTabs
-        value={tab}
-        onChange={setTab}
-        options={viewOptions}
-        aria-label="Dashboard views"
-      />
-
-      <div className={styles.body}>
-        {tab === 'queues' ? (
-          <QueueDeck
-            business={business}
-            activeQueueId={activeQueueId}
-            onSelectQueue={setActiveQueueId}
-            onBusinessRefresh={refreshBusiness}
-          />
-        ) : null}
-        {tab === 'appointments' ? <AppointmentCheckIn onCheckedIn={setActiveQueueId} /> : null}
-        {tab === 'analytics' ? <AnalyticsPanel /> : null}
-        {tab === 'settings' ? (
-          <SettingsPanel
-            business={business}
-            onBusinessSaved={setBusiness}
-            onQueuesChanged={refreshBusiness}
-          />
-        ) : null}
+    <div className={styles.operatorShell}>
+      <div className={styles.operatorHeader}>
+        <AppHeader identity={business.name.toUpperCase()} actions={controlDeck} />
       </div>
+      <div className={styles.operatorBody}>
+        <SegmentedTabs
+          value={tab}
+          onChange={setTab}
+          options={viewOptions}
+          aria-label="Dashboard views"
+        />
+        <div className={styles.tabBody}>
+          {tab === 'deck' ? (
+            <LiveDeck
+              business={business}
+              onBusinessRefresh={refreshBusiness}
+              onOpenSettings={() => setTab('settings')}
+            />
+          ) : null}
+          {tab === 'appointments' ? <AppointmentsAnalyticsPanel business={business} /> : null}
+          {tab === 'settings' ? (
+            <SettingsPanel
+              business={business}
+              onBusinessSaved={setBusiness}
+              onQueuesChanged={refreshBusiness}
+            />
+          ) : null}
+        </div>
+      </div>
+      <QrPosterModal open={qrOpen} onClose={() => setQrOpen(false)} business={business} />
     </div>
   );
 }
@@ -1326,25 +2129,31 @@ function DashboardBody({ auth }: { auth: BusinessAuth }) {
     return <OperatorConsole initialBusiness={business} onLogout={logout} />;
   }
 
-  return <AuthView auth={auth} />;
+  return (
+    <div className={styles.operatorShell}>
+      <div className={styles.operatorHeader}>
+        <AppHeader />
+      </div>
+      <main className={styles.authMain}>
+        <AuthView auth={auth} />
+      </main>
+    </div>
+  );
 }
 
 /**
  * Business Dashboard — operator console.
  *
- * Owns the owner auth gate, the live queue control deck (Call next / Serve /
- * Skip / Recall / Complete / +Walk-in), appointment check-in, daily analytics,
- * geo-fence & queue settings and a printable join-link poster.
+ * Owns the owner auth gate and a three-tab workspace: the live queue control
+ * deck (Call next / Serve / Skip / Recall / +Walk-in), appointments plus daily
+ * analytics, and shop / queue / geo-fence settings with a printable QR poster.
  */
 export default function DashboardPage() {
   const auth = useBusinessAuth();
 
   return (
-    <div>
-      <AppHeader actions={<span className={styles.owner}>OWNER</span>} />
-      <main className="page">
-        <DashboardBody auth={auth} />
-      </main>
+    <div className={styles.page}>
+      <DashboardBody auth={auth} />
     </div>
   );
 }
