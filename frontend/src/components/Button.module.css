@@ -3,8 +3,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  border-radius: 0.5rem;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -29,7 +29,8 @@
 
 .button.large {
   padding: 0.875rem 1.5rem;
-  font-size: 1.0625rem;
+  font-size: 1rem;
+  border-radius: 0.625rem;
 }
 
 .block {
@@ -39,22 +40,21 @@
 
 .primary {
   background-color: var(--accent-signal);
-  color: #ffffff;
+  color: #111315;
 }
 
 .primary:hover:not(.disabled) {
-  background-color: var(--accent-signal-ink);
+  opacity: 0.9;
 }
 
 .secondary {
-  background-color: transparent;
+  background-color: var(--bg-surface);
   border-color: var(--border-outline);
   color: var(--text-primary);
 }
 
 .secondary:hover:not(.disabled) {
-  border-color: var(--accent-signal);
-  color: var(--accent-signal);
+  background-color: var(--bg-subtle);
 }
 
 .ghost {

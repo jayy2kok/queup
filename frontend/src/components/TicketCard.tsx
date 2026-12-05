@@ -5,6 +5,8 @@ export interface TicketCardProps {
   children: ReactNode;
   /** Signal-vermilion accents for the "your turn" state. */
   accent?: boolean;
+  /** Remove the built-in padding so sections can supply their own. */
+  flush?: boolean;
   className?: string;
 }
 
@@ -13,13 +15,19 @@ export interface TicketCardProps {
  * token, the booking pass, and the TV board. The left/right edges are notched
  * (railroad-ticket perforation) so the card reads instantly as a ticket.
  */
-export default function TicketCard({ children, accent = false, className }: TicketCardProps) {
+export default function TicketCard({
+  children,
+  accent = false,
+  flush = false,
+  className,
+}: TicketCardProps) {
   return (
     <div
-      className={[styles.ticket, accent ? styles.accent : '', className].filter(Boolean).join(' ')}
+      className={[styles.ticket, accent ? styles.accent : '', flush ? styles.flush : '', className]
+        .filter(Boolean)
+        .join(' ')}
     >
       {children}
-      <span className={styles.perforation} aria-hidden="true" />
     </div>
   );
 }

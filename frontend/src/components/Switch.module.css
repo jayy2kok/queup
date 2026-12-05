@@ -1,0 +1,58 @@
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.track {
+  display: inline-flex;
+  align-items: center;
+  width: 2.25rem;
+  height: 1.25rem;
+  padding: 2px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-outline);
+  transition: background-color 120ms ease;
+}
+
+.thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-outline);
+  transition: transform 120ms ease;
+}
+
+.on .track {
+  background-color: var(--accent-ready);
+  border-color: var(--accent-ready);
+}
+
+.on .thumb {
+  transform: translateX(1rem);
+  background-color: #ffffff;
+  border-color: transparent;
+}
+
+.state {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.on .state {
+  color: var(--accent-ready-ink);
+}
+
+.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

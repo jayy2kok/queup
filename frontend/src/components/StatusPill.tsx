@@ -27,6 +27,7 @@ export default function StatusPill({ status, label, hero = false }: StatusPillPr
       className={[styles.pill, tone, hero ? styles.hero : ''].filter(Boolean).join(' ')}
       role="status"
     >
+      <span className={styles.dot} aria-hidden="true" />
       {label ?? TOKEN_STATUS_LABELS[status]}
     </span>
   );
