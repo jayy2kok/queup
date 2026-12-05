@@ -27,6 +27,7 @@ import {
 } from '@/lib/api/endpoints';
 import type { components } from '@/lib/api/schema';
 import { BUSINESS_CATEGORIES, formatClockTime, maskPhone } from '@/lib/format';
+import { downloadQrPosterPdf } from '@/lib/posterPdf';
 import { useBusinessAuth } from '@/hooks/useBusinessAuth';
 import { useQueueStream } from '@/hooks/useQueueStream';
 import styles from './DashboardPage.module.css';
@@ -1733,8 +1734,14 @@ interface PosterContentProps {
 }
 
 /** QR poster body shared by the Settings card and the header modal. */
-function PosterContent({ business }: PosterContentProps) {
+export function PosterContent({ business }: PosterContentProps) {
   const [copied, setCopied] = useState(false);
+  const [posterError, setPosterError] = useState<string | null>(null);
+  const qrContainerRef = useRef<HTMLDivElement | null>(null);
+  const queues = business.queues ?? [];
+  const defaultQueue = queues.find((queue) => queue.isOpen) ?? queues[0];
+  const [selectedQueueId, setSelectedQueueId] = useState<string>(defaultQueue?.id ?? '');
+  const activeQueue = queues.find((queue) => queue.id === selectedQueueId) ?? defaultQueue;
   const joinUrl = `${window.location.origin}/s/${business.slug}`;
 
   useEffect(() => {
@@ -1754,17 +1761,62 @@ function PosterContent({ business }: PosterContentProps) {
     }
   };
 
+  const handleDownloadPdf = () => {
+    const svg = qrContainerRef.current?.querySelector('svg');
+    if (!svg) {
+      setPosterError('Unable to prepare the QR poster PDF. Please try again.');
+      return;
+    }
+    try {
+      setPosterError(null);
+      downloadQrPosterPdf({
+        svg,
+        businessName: business.name,
+        businessSlug: business.slug,
+        queueName: activeQueue?.name,
+      });
+    } catch {
+      setPosterError('Unable to generate the QR poster PDF. Please try again.');
+    }
+  };
+
   return (
     <article className={styles.poster}>
-      <div className={styles.posterQr}>
+      <div ref={qrContainerRef} className={styles.posterQr}>
         <QrCode value={joinUrl} size={96} title={`QR code for /s/${business.slug}`} />
       </div>
       <div className={styles.posterBody}>
         <p className={styles.posterHint}>
-          Print and place at your reception desk so walk-in customers can scan to join.
+          Download an A4 print poster and place it at your reception desk so walk-in customers can
+          scan to join.
         </p>
+        {queues.length > 1 ? (
+          <label
+            htmlFor={`poster-queue-${business.id}`}
+            className={[styles.field, styles.posterQueueField].join(' ')}
+          >
+            <span className={styles.label}>Queue label on poster</span>
+            <select
+              id={`poster-queue-${business.id}`}
+              className={styles.input}
+              value={activeQueue?.id ?? ''}
+              onChange={(event) => setSelectedQueueId(event.target.value)}
+            >
+              {queues.map((queue) => (
+                <option key={queue.id} value={queue.id}>
+                  {queue.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {posterError ? (
+          <p className={styles.error} role="alert">
+            {posterError}
+          </p>
+        ) : null}
         <div className={styles.posterActions}>
-          <Button variant="secondary" onClick={() => window.print()}>
+          <Button variant="secondary" onClick={handleDownloadPdf}>
             <Icon name="picture_as_pdf" size="1rem" />
             Download Print Poster (PDF)
           </Button>

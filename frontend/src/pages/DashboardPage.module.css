@@ -1694,6 +1694,18 @@
   line-height: 1.125rem;
 }
 
+.posterQueueField {
+  max-width: 18rem;
+  width: 100%;
+  margin-inline: auto;
+}
+
+@media (min-width: 640px) {
+  .posterQueueField {
+    margin-inline: 0;
+  }
+}
+
 .posterActions {
   display: flex;
   justify-content: center;
