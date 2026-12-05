@@ -283,17 +283,19 @@ function LiveTicket({ token, snapshot }: LiveTicketProps) {
     <>
       <header className={styles.ticketHeader}>
         <h1 className={styles.shopName}>{headline}</h1>
-        <p className={styles.queueLine}>{queueLine}</p>
+        <span className={styles.queueBadge} role="status">
+          {queueLine}
+        </span>
       </header>
 
       {isSkipped ? (
         <section className={styles.skippedBanner} aria-label="Skipped token banner">
           <div className={styles.bannerBody}>
-            <Icon name="error" size="1.375rem" className={styles.bannerIcon} />
+            <Icon name="error" size="1.125rem" className={styles.bannerIcon} />
             <div className={styles.bannerCopy}>
               <h2 className={styles.bannerTitle}>Your token was skipped</h2>
               <p className={styles.bannerText}>
-                Token <code className={styles.inlineCode}>{token.tokenCode}</code>
+                Token {token.tokenCode}
                 {calledAtLabel
                   ? ` was called at ${calledAtLabel}. Re-join to receive the next available spot.`
                   : ' was skipped. Re-join to receive the next available spot.'}
@@ -320,7 +322,7 @@ function LiveTicket({ token, snapshot }: LiveTicketProps) {
               </span>
               <span className={styles.holderLabel}>Ticket Holder</span>
             </div>
-            <StatusPill status={status} />
+            <StatusPill status={status} showDot={!isSkipped} />
           </div>
 
           <div className={styles.tokenBlock}>

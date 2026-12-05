@@ -23,7 +23,8 @@ type TvBoardToken = PublicQueueToken & {
 
 const SOUND_STORAGE_KEY = 'queup.tv.sound';
 const THEME_STORAGE_KEY = 'queup-tv-theme';
-const MAX_SERVING_CARDS = 2;
+const MAX_SERVING_CARDS = 3;
+const MAX_NEXT_ROWS = 6;
 
 const CONNECTION_LABELS = {
   connected: 'LIVE',
@@ -53,10 +54,10 @@ function queueLabelOf(entry: PublicQueueToken): string {
   return queueNameOf(entry) ?? queuePrefixOf(entry.tokenCode) ?? '—';
 }
 
-function initialsOf(entry: PublicQueueToken): string {
+function initialsOf(entry: PublicQueueToken): string | null {
   return entry.maskedInitials && entry.maskedInitials.trim().length > 0
-    ? entry.maskedInitials
-    : '·';
+    ? entry.maskedInitials.trim()
+    : null;
 }
 
 /** Minute-resolution wall clock for the TV header. */
@@ -74,7 +75,8 @@ function useClock(): Date {
 function ServingCard({ entry, highlighted }: { entry: PublicQueueToken; highlighted: boolean }) {
   const queueName = queueNameOf(entry);
   const prefix = queuePrefixOf(entry.tokenCode);
-  const context = prefix ? `QUEUE ${prefix}` : queueLabelOf(entry);
+  const context = prefix ? `DESK ${prefix}` : queueLabelOf(entry);
+  const initials = initialsOf(entry);
 
   return (
     <article className={styles.servingCard} data-highlighted={highlighted ? '' : undefined}>
@@ -82,11 +84,9 @@ function ServingCard({ entry, highlighted }: { entry: PublicQueueToken; highligh
         <div className={styles.servingMeta}>
           {highlighted ? <span className={styles.justCalled}>JUST CALLED</span> : null}
           <span className={styles.servingContext}>{context}</span>
+          {initials ? <span className={styles.servingInitials}>{initials}</span> : null}
         </div>
-        <div className={styles.servingTitleRow}>
-          <span className={styles.avatar}>{initialsOf(entry)}</span>
-          <h3 className={styles.servingTitle}>{queueName ?? 'Now serving'}</h3>
-        </div>
+        <h3 className={styles.servingTitle}>{queueName ?? 'Now serving'}</h3>
       </div>
       <p className={styles.servingToken}>{entry.tokenCode}</p>
     </article>
@@ -95,12 +95,13 @@ function ServingCard({ entry, highlighted }: { entry: PublicQueueToken; highligh
 
 function NextRow({ entry }: { entry: PublicQueueToken }) {
   const wait = estimatedWaitOf(entry);
+  const initials = initialsOf(entry);
 
   return (
     <li className={styles.nextRow}>
-      <span className={styles.nextAvatar}>{initialsOf(entry)}</span>
       <span className={styles.nextToken}>{entry.tokenCode}</span>
       <span className={styles.nextQueue}>{queueLabelOf(entry)}</span>
+      {initials ? <span className={styles.nextInitials}>{initials}</span> : null}
       {wait === null ? null : <span className={styles.nextWait}>{formatWait(wait)}</span>}
     </li>
   );
@@ -256,7 +257,7 @@ export default function TvBoardPage() {
                 <span className={styles.railHint}>Est. Wait</span>
               </div>
               <ul className={styles.nextList}>
-                {snapshot.nextUp.map((entry) => (
+                {snapshot.nextUp.slice(0, MAX_NEXT_ROWS).map((entry) => (
                   <NextRow key={entry.tokenCode} entry={entry} />
                 ))}
               </ul>
