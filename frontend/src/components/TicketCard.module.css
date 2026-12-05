@@ -8,6 +8,10 @@
   overflow: hidden;
 }
 
+:global(.dark) .ticket {
+  box-shadow: none;
+}
+
 /* Sections supply their own padding (live ticket face / stub). */
 .flush {
   padding: 0;
@@ -20,37 +24,55 @@
     0 6px 20px rgba(232, 74, 39, 0.16);
 }
 
+:global(.dark) .ticket.accent {
+  box-shadow: 0 0 0 1px var(--accent-signal);
+}
+
 .accent .code {
   color: var(--accent-signal);
 }
 
-/* Notched left/right edge via half-circle cutouts. */
-.ticket::before,
-.ticket::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-color: var(--bg-canvas);
-  transform: translateY(-50%);
-  z-index: 1;
-}
-
-.ticket::before {
-  left: -7px;
-}
-
-.ticket::after {
-  right: -7px;
-}
-
 .divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.notchLeft,
+.notchRight {
+  width: 1rem;
+  height: 2rem;
+  background-color: var(--bg-canvas);
+  flex-shrink: 0;
+}
+
+.notchLeft {
+  margin-left: -1px;
+  border-top: 1px solid var(--border-hairline);
+  border-right: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 0 9999px 9999px 0;
+}
+
+.notchRight {
+  margin-right: -1px;
+  border-top: 1px solid var(--border-hairline);
+  border-left: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 9999px 0 0 9999px;
+}
+
+.accent .notchLeft,
+.accent .notchRight {
+  border-color: var(--accent-signal);
+}
+
+.perforation {
+  flex: 1;
   height: 0;
   border-top: 1px dashed var(--border-outline);
-  margin: 0;
-  position: relative;
+  margin: 0 0.25rem;
 }
 
 .code {

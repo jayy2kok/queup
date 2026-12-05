@@ -6,31 +6,35 @@
   border-radius: 0.5rem;
   font-family: 'Space Grotesk', system-ui, sans-serif;
   font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1;
+  letter-spacing: 0;
+  line-height: 1.125rem;
   cursor: pointer;
   text-decoration: none;
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    transform 60ms ease;
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out,
+    opacity 120ms ease-out;
 }
 
 .button:active:not(.disabled) {
-  transform: translateY(1px);
+  opacity: 0.9;
 }
 
 .button.md {
   padding: 0.625rem 1.125rem;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
 }
 
 .button.large {
-  padding: 0.875rem 1.5rem;
-  font-size: 1rem;
-  border-radius: 0.625rem;
+  padding: 1rem 1.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  letter-spacing: 0;
+  font-weight: 600;
 }
 
 .block {

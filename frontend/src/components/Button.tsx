@@ -40,7 +40,7 @@ export default function Button({
   const classes = [
     styles.button,
     styles[variant],
-    size === 'lg' ? styles.large : '',
+    size === 'lg' ? styles.large : styles.md,
     block ? styles.block : '',
     loading || disabled ? styles.disabled : '',
     className,

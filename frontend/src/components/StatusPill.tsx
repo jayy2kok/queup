@@ -8,6 +8,8 @@ export interface StatusPillProps {
   label?: string;
   /** Larger variant for the TV board / live ticket hero. */
   hero?: boolean;
+  /** Show the status indicator dot; defaults to false for SKIPPED and true otherwise. */
+  showDot?: boolean;
 }
 
 const TONE: Record<TokenStatus, string> = {
@@ -20,14 +22,15 @@ const TONE: Record<TokenStatus, string> = {
 };
 
 /** Small status badge mapping a token status to the Civic Swiss Ticket palette. */
-export default function StatusPill({ status, label, hero = false }: StatusPillProps) {
+export default function StatusPill({ status, label, hero = false, showDot }: StatusPillProps) {
   const tone = TONE[status];
+  const renderDot = showDot ?? status !== 'SKIPPED';
   return (
     <span
       className={[styles.pill, tone, hero ? styles.hero : ''].filter(Boolean).join(' ')}
       role="status"
     >
-      <span className={styles.dot} aria-hidden="true" />
+      {renderDot ? <span className={styles.dot} aria-hidden="true" /> : null}
       {label ?? TOKEN_STATUS_LABELS[status]}
     </span>
   );

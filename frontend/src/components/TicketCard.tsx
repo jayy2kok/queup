@@ -32,9 +32,15 @@ export default function TicketCard({
   );
 }
 
-/** Dashed perforation row separating ticket sections (details / barcode). */
+/** Dashed perforation row with semicircular side cutouts separating ticket sections. */
 export function TicketDivider() {
-  return <div className={styles.divider} aria-hidden="true" />;
+  return (
+    <div className={styles.divider} aria-hidden="true">
+      <span className={styles.notchLeft} />
+      <span className={styles.perforation} />
+      <span className={styles.notchRight} />
+    </div>
+  );
 }
 
 /** Ticket code mono display (e.g. `A-041`). */

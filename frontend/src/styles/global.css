@@ -26,6 +26,9 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
 }
 
 h1 {
@@ -100,6 +103,13 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent-signal);
   outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--text-primary);
 }
 
 :root {

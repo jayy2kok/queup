@@ -15,10 +15,12 @@
   width: 2.25rem;
   height: 1.25rem;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: 9999px;
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-outline);
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
 }
 
 .thumb {
@@ -27,7 +29,7 @@
   border-radius: 50%;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-outline);
-  transition: transform 120ms ease;
+  transition: transform 120ms ease-out;
 }
 
 .on .track {
@@ -44,12 +46,62 @@
 .state {
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
   color: var(--text-muted);
 }
 
 .on .state {
   color: var(--accent-ready-ink);
+}
+
+/* Dot-pill status toggle matching Stitch operator mockups */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.pillOn {
+  background-color: var(--accent-ready-soft);
+  border-color: var(--accent-ready);
+  color: var(--accent-ready-ink);
+}
+
+.pillOff {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-hairline);
+  color: var(--text-muted);
+}
+
+.pillDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pillOn .pillDot {
+  background-color: var(--accent-ready);
+}
+
+.pillOff .pillDot {
+  background-color: var(--border-outline);
 }
 
 .disabled {
