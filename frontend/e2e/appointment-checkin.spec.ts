@@ -21,19 +21,20 @@ test.describe('Appointment check-in', () => {
 
     await signInBusiness(page, shop.ownerEmail, shop.password);
 
-    // The Appointments tab lets staff load an appointment by id.
-    await page.getByRole('tab', { name: 'Appointments' }).click();
-    await page.locator('#appointment-id').fill(appointment.id);
-    await page.getByRole('button', { name: 'Load' }).click();
+    // The Appointments & Analytics tab lists the booked appointment for the day.
+    await page.getByRole('tab', { name: 'Appointments & Analytics' }).click();
 
-    // Detail card renders the booking and the customer.
-    await expect(page.getByText(/Booking /)).toBeVisible();
-    await expect(page.getByText('Ava Sharma')).toBeVisible();
-    await expect(page.getByText('BOOKED', { exact: true })).toBeVisible();
+    // The appointment was booked into tomorrow's first slot, so pin the day.
+    const appointmentDate = new Date(appointment.slotStart);
+    const dateIso = appointmentDate.toISOString().slice(0, 10);
+    await page.locator('#appointments-date').fill(dateIso);
+
+    // Detail row renders the booking and the customer (the name is shortened to initials).
+    const row = page.getByRole('row').filter({ hasText: 'A. Sharma' });
+    await expect(row.getByText('Booked', { exact: true })).toBeVisible();
 
     // Check in converts the booking into a waiting token.
-    await page.getByRole('button', { name: 'Check in' }).click();
-    await expect(page.getByText(/Checked in as A-00\d/)).toBeVisible();
-    await expect(page.getByText('CHECKED_IN', { exact: true })).toBeVisible();
+    await row.getByRole('button', { name: 'Check In → Issue Token' }).click();
+    await expect(row.getByText('Checked in', { exact: true })).toBeVisible();
   });
 });

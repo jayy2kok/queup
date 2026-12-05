@@ -18,20 +18,23 @@ test.describe('Business onboarding', () => {
     await page.locator('#register-address').fill('1 Main Street');
     await page.getByRole('button', { name: 'Create account' }).click();
 
-    // Empty-business state offers the first queue.
-    await expect(page.getByRole('heading', { name: 'Create a queue' })).toBeVisible();
+    // Empty-business state offers to open settings to create the first queue.
+    await expect(page.getByRole('heading', { name: 'No queues yet' })).toBeVisible();
 
+    // Switch to Settings to create the first queue.
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: '+ Create Queue' }).click();
     await page.locator('#new-queue-name').fill('Main Counter');
     await page.locator('#new-queue-prefix').fill('A');
-    await page.getByRole('button', { name: 'Create queue' }).click();
+    await page.getByRole('button', { name: 'Create queue', exact: true }).click();
 
     // Control deck is live and the queue is open.
-    await expect(page.getByRole('button', { name: 'Call next' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Queues' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Live Deck' }).click();
+    await expect(page.getByRole('button', { name: /Call Next Customer/ })).toBeVisible();
 
     // The shop is publicly reachable via its slug.
     await page.goto(`/s/${slug}`);
     await expect(page.getByText('Main Counter')).toBeVisible();
-    await expect(page.getByText('OPEN')).toBeVisible();
+    await expect(page.getByText(/Open now/)).toBeVisible();
   });
 });

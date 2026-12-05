@@ -20,12 +20,12 @@ async function geoLogin(page: Page, phone: string): Promise<void> {
 async function tryJoin(context: BrowserContext, slug: string, phone: string): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`/s/${slug}`);
-  await page.getByRole('link', { name: 'Join queue' }).click();
+  await page.getByRole('link', { name: 'Join Queue in 1 Tap' }).click();
   await expect(page).toHaveURL(/\/login\?returnTo=\/s\//);
   await geoLogin(page, phone);
   await expect(page).toHaveURL(new RegExp(`/s/${slug}$`));
-  await expect(page.getByText(/Joining as Ravi Kumar/)).toBeVisible();
-  await page.getByRole('button', { name: 'Join queue' }).click();
+  await expect(page.getByText(/Logged in as Ravi Kumar/)).toBeVisible();
+  await page.getByRole('button', { name: 'Join Queue in 1 Tap' }).click();
   return page;
 }
 

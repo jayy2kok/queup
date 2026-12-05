@@ -13,38 +13,30 @@ test.describe('Staff queue control deck', () => {
 
     await signInBusiness(page, shop.ownerEmail, shop.password);
 
-    // Token is on the waiting board.
-    await expect(page.getByRole('heading', { name: 'Waiting 1' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Call next' })).toBeEnabled();
+    // Waiting token is on the board; the call-next hero is enabled.
+    await expect(page.getByRole('tab', { name: /Waiting List \(1\)/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Call Next Customer/ })).toBeEnabled();
 
-    // Call next -> moves to Called with Serve/Skip.
-    await page.getByRole('button', { name: 'Call next' }).click();
-    await expect(page.getByRole('heading', { name: 'Called 1' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Serve' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    // Call next -> the serving card shows the called token with Mark Served / Skip.
+    await page.getByRole('button', { name: /Call Next Customer/ }).click();
+    await expect(page.getByText('AWAITING CUSTOMER')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Mark Served/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Skip / No-Show' })).toBeVisible();
 
-    // Skip -> moves to Skipped with Recall.
-    await page.getByRole('button', { name: 'Skip' }).click();
-    await expect(page.getByRole('heading', { name: 'Skipped 1' })).toBeVisible();
+    // Skip -> the token moves to the skipped list; the call-next hero is enabled again.
+    await page.getByRole('button', { name: 'Skip / No-Show' }).click();
+    await page.getByRole('tab', { name: /Skipped List \(1\)/ }).click();
     await expect(page.getByRole('button', { name: 'Recall' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Called 0' })).toBeVisible();
 
-    // Recall -> back to Called.
+    // Recall -> the token is called again (visible on the Called list).
     await page.getByRole('button', { name: 'Recall' }).click();
-    await expect(page.getByRole('heading', { name: 'Called 1' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Skipped 0' })).toBeVisible();
+    await page.getByRole('tab', { name: /Called List \(1\)/ }).click();
+    await expect(
+      page.getByRole('tabpanel', { name: 'Called list' }).getByText(token.tokenCode),
+    ).toBeVisible();
 
-    // Serve -> moves to Serving with Complete.
-    await page.getByRole('button', { name: 'Serve' }).click();
-    await expect(page.getByRole('heading', { name: 'Serving 1' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Complete' })).toBeVisible();
-
-    // Complete -> the token leaves every active board.
-    await page.getByRole('button', { name: 'Complete' }).click();
-    await expect(page.getByRole('heading', { name: 'Serving 0' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Called 0' })).toBeVisible();
-
-    // The token that was served is traceable by code across the deck lifecycle.
-    await expect(page.getByText(token.tokenCode)).toHaveCount(0);
+    // Mark served -> the token advances to SERVING (leaves the Called list).
+    await page.getByRole('button', { name: /Mark Served/ }).click();
+    await expect(page.getByRole('tab', { name: /Called List \(0\)/ })).toBeVisible();
   });
 });

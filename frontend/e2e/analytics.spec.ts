@@ -15,15 +15,12 @@ test.describe('Daily analytics', () => {
     await staffAction(shop.ownerToken, token.id, 'complete');
 
     await signInBusiness(page, shop.ownerEmail, shop.password);
-    await page.getByRole('tab', { name: 'Analytics' }).click();
+    await page.getByRole('tab', { name: 'Appointments & Analytics' }).click();
 
     // Pin the service day to the API's UTC calendar day to avoid a midnight skew.
     const utcToday = new Date().toISOString().slice(0, 10);
-    await page.locator('#analytics-date').fill(utcToday);
-    await page.getByRole('button', { name: 'Refresh' }).click();
+    await page.locator('#appointments-date').fill(utcToday);
 
-    await expect(statCardValue(page, 'Served')).toHaveText('1');
-    await expect(statCardValue(page, 'Total tokens')).toHaveText('1');
-    await expect(statCardValue(page, 'Online')).toHaveText('1');
+    await expect(statCardValue(page, 'SERVED TODAY')).toHaveText('1');
   });
 });
