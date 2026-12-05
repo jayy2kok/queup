@@ -16,6 +16,8 @@ public final class CustomerGuard {
   private CustomerGuard() {}
 
   /**
+   * Resolves the authenticated customer principal.
+   *
    * @return the authenticated customer principal.
    * @throws ApiException 401 when anonymous, 403 when authenticated as a business owner.
    */

@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class ForbiddenException extends ApiException {
 
+  /** Creates the exception for a 403 authorization failure. */
   public ForbiddenException(String message) {
     super(HttpStatus.FORBIDDEN, "FORBIDDEN", message);
   }

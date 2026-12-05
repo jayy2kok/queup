@@ -36,6 +36,7 @@ public class QueuesController {
 
   private final QueueService queueService;
 
+  /** Creates the controller with its queue service. */
   public QueuesController(QueueService queueService) {
     this.queueService = queueService;
   }

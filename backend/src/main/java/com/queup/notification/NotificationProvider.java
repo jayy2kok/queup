@@ -10,7 +10,11 @@ package com.queup.notification;
  */
 public interface NotificationProvider {
 
-  /** @return the provider's channel key ({@code dev}, {@code sms}, {@code whatsapp}). */
+  /**
+   * Returns the provider's channel key.
+   *
+   * @return the channel key ({@code dev}, {@code sms}, {@code whatsapp}).
+   */
   String channel();
 
   /**

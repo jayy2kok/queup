@@ -1,5 +1,7 @@
 package com.queup.appointment.entity;
 
+import com.queup.business.entity.Business;
+import com.queup.queue.entity.Queue;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,8 +15,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import com.queup.business.entity.Business;
-import com.queup.queue.entity.Queue;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 

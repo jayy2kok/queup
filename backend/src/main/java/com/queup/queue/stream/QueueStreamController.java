@@ -35,6 +35,7 @@ public class QueueStreamController {
   private final SseBroadcaster sseBroadcaster;
   private final QueueStreamRegistry registry;
 
+  /** Creates the controller with its queue, token, snapshot, and stream collaborators. */
   public QueueStreamController(
       QueueService queueService,
       TokenService tokenService,

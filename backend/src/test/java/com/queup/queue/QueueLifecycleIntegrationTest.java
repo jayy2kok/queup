@@ -158,7 +158,7 @@ class QueueLifecycleIntegrationTest {
   }
 
   @Test
-  void rejoinAfterSkipKeepsTheOldTokenSkippedAndIssuesAFreshWaitingToken() {
+  void rejoinAfterSkipKeepsOldTokenSkippedAndIssuesFreshWaitingToken() {
     QueueToken first = join("+60133333333", "Rina");
     queueService.callNext(queueId, businessId);
     tokenService.skipToken(first.getId(), businessId);
@@ -175,7 +175,7 @@ class QueueLifecycleIntegrationTest {
   }
 
   @Test
-  void aSecondJoinIsRejectedWhileTheFirstIsActive() {
+  void secondJoinIsRejectedWhileFirstIsActive() {
     join("+60144444444", "Rina");
 
     assertThatThrownBy(

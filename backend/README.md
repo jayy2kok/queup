@@ -20,11 +20,18 @@ mvn clean package
 reads `../openapi.yaml` from the repository root and generates the Spring controller interfaces and
 DTOs into `target/generated-sources/openapi`. The contract must exist before the backend compiles.
 
-Style is enforced by Checkstyle (Google Java Style) during `verify`; generated OpenAPI sources are
-excluded from the style gate.
+[Google Java Style](https://checkstyle.sourceforge.io/google-style.html) is mandatory for every
+authored Java file (main and test) and is enforced by Checkstyle as a hard gate during `validate`,
+so any `mvn` lifecycle command fails on a violation. The ruleset is vendored at
+`config/checkstyle/google_checks.xml`; suppressions live in
+`config/checkstyle/checkstyle-suppressions.xml` and are limited to generated build output.
 
 ```bash
-mvn clean compile checkstyle:check test
+# Style only (fast feedback)
+mvn checkstyle:check
+
+# Full gate: style + compile + tests + package
+mvn clean verify
 ```
 
 ## Run

@@ -42,6 +42,8 @@ public class JwtService {
   private final Duration businessTtl;
 
   /**
+   * Creates the JWT service from the configured secret and session lifetimes.
+   *
    * @param jwtSecret the shared HS256 signing secret (at least 32 bytes).
    * @param customerExpiryDays customer session lifetime in days.
    * @param businessExpiryHours business session lifetime in hours.

@@ -38,7 +38,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
-class AuthControllerE2ETest {
+class AuthControllerE2eTest {
 
   private static final String BASE_PATH = "/api/v1";
 

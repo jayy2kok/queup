@@ -51,7 +51,7 @@ class SseBroadcasterTest {
   void disconnectingOneEmitterLeavesTheOthersLive() {
     UUID queueId = UUID.randomUUID();
 
-    SseEmitter first = broadcaster.subscribeToQueue(queueId);
+    final SseEmitter first = broadcaster.subscribeToQueue(queueId);
     SseEmitter second = broadcaster.subscribeToQueue(queueId);
     assertThat(broadcaster.queueSubscriberCount(queueId)).isEqualTo(2);
 

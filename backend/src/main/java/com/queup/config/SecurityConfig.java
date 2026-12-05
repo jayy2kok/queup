@@ -35,6 +35,7 @@ public class SecurityConfig {
   private final QueUpAuthenticationFilter queUpAuthenticationFilter;
   private final ObjectMapper objectMapper;
 
+  /** Creates the security configuration with its JWT filter and JSON error mapper. */
   public SecurityConfig(
       QueUpAuthenticationFilter queUpAuthenticationFilter, ObjectMapper objectMapper) {
     this.queUpAuthenticationFilter = queUpAuthenticationFilter;

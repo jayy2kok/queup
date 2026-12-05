@@ -69,7 +69,11 @@ public class SseBroadcaster {
     publish(BUSINESS_PREFIX + slug, "tv.snapshot", payload);
   }
 
-  /** @return the number of live emitters on a queue channel (tests/diagnostics). */
+  /**
+   * Returns the number of live emitters on a queue channel.
+   *
+   * @return the live subscriber count (tests/diagnostics).
+   */
   public int queueSubscriberCount(UUID queueId) {
     return subscriberCount(QUEUE_PREFIX + queueId);
   }

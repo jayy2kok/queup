@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class BadRequestException extends ApiException {
 
+  /** Creates the exception for a 400 validation failure. */
   public BadRequestException(String message) {
     super(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
   }

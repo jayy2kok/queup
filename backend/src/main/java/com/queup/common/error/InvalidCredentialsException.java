@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
  */
 public class InvalidCredentialsException extends ApiException {
 
+  /** Creates the exception for a failed business login. */
   public InvalidCredentialsException(String message) {
     super(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", message);
   }

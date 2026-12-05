@@ -19,6 +19,7 @@ public class NotificationDispatcher {
   private final Map<String, NotificationProvider> providersByChannel;
   private final String defaultChannel;
 
+  /** Creates the dispatcher from every registered provider and the default channel key. */
   public NotificationDispatcher(
       List<NotificationProvider> providers,
       @Value("${queup.notification.default-channel:dev}") String defaultChannel) {

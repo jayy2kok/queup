@@ -23,11 +23,15 @@ public interface QueueRepository extends JpaRepository<Queue, UUID> {
   @Query("select q from Queue q where q.id = :id")
   Optional<Queue> findWithLockById(@Param("id") UUID id);
 
+  /** Lists a business's queues in creation order. */
   List<Queue> findByBusinessIdOrderByCreatedAtAsc(UUID businessId);
 
+  /** Lists a business's currently open queues. */
   List<Queue> findByBusinessIdAndOpenTrue(UUID businessId);
 
+  /** Lists every queue belonging to the given businesses. */
   List<Queue> findByBusinessIdIn(Collection<UUID> businessIds);
 
+  /** Reports whether a business already uses the given token prefix. */
   boolean existsByBusinessIdAndPrefix(UUID businessId, String prefix);
 }

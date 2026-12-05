@@ -13,6 +13,7 @@ import java.util.Map;
 public record NotificationOutbound(
     String recipient, NotificationType type, Map<String, String> params) {
 
+  /** Normalizes a missing parameter map to an empty one. */
   public NotificationOutbound {
     params = params == null ? Map.of() : params;
   }

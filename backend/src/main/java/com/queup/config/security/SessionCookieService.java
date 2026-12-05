@@ -16,6 +16,7 @@ public class SessionCookieService {
   private final boolean secure;
   private final Duration customerTtl;
 
+  /** Creates the service from the configured cookie name, security flag, and session lifetime. */
   public SessionCookieService(
       @Value("${queup.session-cookie.name:queup_session}") String cookieName,
       @Value("${queup.session-cookie.secure:false}") boolean secure,
@@ -47,6 +48,7 @@ public class SessionCookieService {
         .build();
   }
 
+  /** Returns the configured session cookie name. */
   public String cookieName() {
     return cookieName;
   }

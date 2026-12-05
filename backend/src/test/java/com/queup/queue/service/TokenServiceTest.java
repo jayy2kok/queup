@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.queup.api.model.QueueToken;
+import com.queup.business.entity.Business;
 import com.queup.common.error.ActiveTokenExistsException;
 import com.queup.common.error.InvalidTransitionException;
 import com.queup.queue.entity.Queue;
@@ -20,7 +21,6 @@ import com.queup.queue.event.TokenLifecycleEvent;
 import com.queup.queue.repository.QueueRepository;
 import com.queup.queue.repository.QueueTokenRepository;
 import com.queup.streaming.SseBroadcaster;
-import com.queup.business.entity.Business;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -57,7 +57,7 @@ class TokenServiceTest {
   @InjectMocks private TokenService tokenService;
 
   @Test
-  void servingAWaitingTokenIsRejected() {
+  void servingWaitingTokenIsRejected() {
     com.queup.queue.entity.QueueToken token = token(TokenStatus.WAITING, 1);
 
     assertThatThrownBy(() -> tokenService.serveToken(token.getId(), BUSINESS_ID))
@@ -66,7 +66,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void completingACalledTokenIsRejected() {
+  void completingCalledTokenIsRejected() {
     com.queup.queue.entity.QueueToken token = token(TokenStatus.CALLED, 1);
 
     assertThatThrownBy(() -> tokenService.completeToken(token.getId(), BUSINESS_ID))
@@ -74,7 +74,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void skippingAWaitingTokenIsRejected() {
+  void skippingWaitingTokenIsRejected() {
     com.queup.queue.entity.QueueToken token = token(TokenStatus.WAITING, 1);
 
     assertThatThrownBy(() -> tokenService.skipToken(token.getId(), BUSINESS_ID))
@@ -82,7 +82,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void recallingACalledTokenIsRejected() {
+  void recallingCalledTokenIsRejected() {
     com.queup.queue.entity.QueueToken token = token(TokenStatus.CALLED, 1);
 
     assertThatThrownBy(() -> tokenService.recallToken(token.getId(), BUSINESS_ID))
@@ -90,7 +90,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void leavingACalledTokenIsRejected() {
+  void leavingCalledTokenIsRejected() {
     com.queup.queue.entity.QueueToken token = token(TokenStatus.CALLED, 1);
 
     assertThatThrownBy(() -> tokenService.leaveQueue(token.getId(), PHONE))
@@ -98,7 +98,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void servingACalledTokenStampsServingAtAndPublishesLifecycle() {
+  void servingCalledTokenStampsServingAtAndPublishesLifecycle() {
     com.queup.queue.entity.QueueToken token = token(TokenStatus.CALLED, 2);
 
     QueueToken result = tokenService.serveToken(token.getId(), BUSINESS_ID);
@@ -159,7 +159,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void rejoiningANonSkippedTokenIsRejected() {
+  void rejoiningNonSkippedTokenIsRejected() {
     com.queup.queue.entity.QueueToken called = token(TokenStatus.CALLED, 2);
 
     assertThatThrownBy(() -> tokenService.rejoinQueue(called.getId(), PHONE, "Rina"))
@@ -213,7 +213,7 @@ class TokenServiceTest {
   }
 
   @Test
-  void issuingOnANewServiceDayCancelsStaleActiveTokensAndResetsTheCounter() {
+  void issuingOnNewServiceDayCancelsStaleActiveTokensAndResetsCounter() {
     LocalDate yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1);
     Queue queue = queue();
     queue.setCurrentServiceDate(yesterday);

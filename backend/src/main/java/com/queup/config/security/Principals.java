@@ -16,7 +16,12 @@ public final class Principals {
 
   private Principals() {}
 
-  /** @return the current customer principal, or 401 when anonymous. */
+  /**
+   * Returns the current customer principal.
+   *
+   * @return the current customer principal.
+   * @throws ApiException 401 when the request is anonymous.
+   */
   public static CustomerPrincipal customer() {
     CustomerPrincipal principal = currentCustomer();
     if (principal == null) {
@@ -26,7 +31,11 @@ public final class Principals {
     return principal;
   }
 
-  /** @return the current customer principal, or {@code null} when anonymous or not a customer. */
+  /**
+   * Returns the current customer principal when one is authenticated.
+   *
+   * @return the current customer principal, or {@code null} when anonymous or not a customer.
+   */
   public static @Nullable CustomerPrincipal currentCustomer() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication != null && authentication.getPrincipal() instanceof CustomerPrincipal c) {
@@ -36,6 +45,8 @@ public final class Principals {
   }
 
   /**
+   * Returns the current business-owner principal.
+   *
    * @return the current business-owner principal.
    * @throws ApiException 403 when a customer principal is present, 401 when anonymous.
    */

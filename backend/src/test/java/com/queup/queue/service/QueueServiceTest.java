@@ -60,7 +60,7 @@ class QueueServiceTest {
   }
 
   @Test
-  void joiningAClosedQueueIsRejected() {
+  void joiningClosedQueueIsRejected() {
     Queue queue = queue(false);
     queue.setOpen(false);
     when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue));
@@ -97,7 +97,7 @@ class QueueServiceTest {
   }
 
   @Test
-  void creatingAQueueWithAppointmentConfigEnablesBooking() {
+  void creatingQueueWithAppointmentConfigEnablesBooking() {
     when(businessRepository.findById(BUSINESS_ID)).thenReturn(Optional.of(business(false)));
     when(queueRepository.save(any(Queue.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
@@ -144,7 +144,7 @@ class QueueServiceTest {
   }
 
   @Test
-  void creatingAQueueWithSubSecondAverageServiceTimeIsRejected() {
+  void creatingQueueWithSubSecondAverageServiceTimeIsRejected() {
     when(businessRepository.findById(BUSINESS_ID)).thenReturn(Optional.of(business(false)));
 
     assertThatThrownBy(() -> queueService.createQueue(
@@ -154,7 +154,7 @@ class QueueServiceTest {
   }
 
   @Test
-  void creatingAQueueWithNegativeNotifyAheadCountIsRejected() {
+  void creatingQueueWithNegativeNotifyAheadCountIsRejected() {
     when(businessRepository.findById(BUSINESS_ID)).thenReturn(Optional.of(business(false)));
 
     assertThatThrownBy(() -> queueService.createQueue(
@@ -164,7 +164,7 @@ class QueueServiceTest {
   }
 
   @Test
-  void updatingAQueueWithInvalidServiceLimitsIsRejected() {
+  void updatingQueueWithInvalidServiceLimitsIsRejected() {
     Queue queue = queue(false);
     when(queueRepository.findById(QUEUE_ID)).thenReturn(Optional.of(queue));
 

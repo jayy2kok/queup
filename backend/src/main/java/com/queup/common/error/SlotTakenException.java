@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class SlotTakenException extends ApiException {
 
+  /** Creates the exception for an appointment slot that is already full. */
   public SlotTakenException(String message) {
     super(HttpStatus.CONFLICT, "SLOT_TAKEN", message);
   }

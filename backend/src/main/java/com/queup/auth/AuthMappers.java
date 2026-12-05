@@ -38,7 +38,8 @@ final class AuthMappers {
    * @param queues the business's queues ordered by creation time.
    * @return the generated owner DTO.
    */
-  static Business business(com.queup.business.entity.Business business, List<com.queup.queue.entity.Queue> queues) {
+  static Business business(
+      com.queup.business.entity.Business business, List<com.queup.queue.entity.Queue> queues) {
     return new Business()
         .id(business.getId())
         .ownerEmail(business.getOwnerEmail())

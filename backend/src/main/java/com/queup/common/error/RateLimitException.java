@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class RateLimitException extends ApiException {
 
+  /** Creates the exception for an exhausted rate-limit budget. */
   public RateLimitException(String message) {
     super(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", message);
   }

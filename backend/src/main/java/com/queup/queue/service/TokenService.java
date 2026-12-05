@@ -50,6 +50,7 @@ public class TokenService {
   private final TokenEventPublisher eventPublisher;
   private final EntityManager entityManager;
 
+  /** Creates the service with its persistence, streaming, and event collaborators. */
   public TokenService(
       QueueRepository queueRepository,
       QueueTokenRepository tokenRepository,

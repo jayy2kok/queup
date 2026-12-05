@@ -26,6 +26,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
       UUID queueId, Collection<AppointmentStatus> activeStatuses,
       OffsetDateTime slotEnd, OffsetDateTime slotStart);
 
+  /** Lists a queue's appointments in the given statuses, oldest slot first. */
   List<Appointment> findByQueueIdAndStatusInOrderBySlotStartAsc(
       UUID queueId, Collection<AppointmentStatus> activeStatuses);
 

@@ -51,8 +51,13 @@ The most reliable code is the code that never had to be written. Adhere strictly
 ## Stack-Specific Style & Linting Gates
 Run the relevant linter, code generator, and static analysis checks before committing:
 - **Java (Java 25 / Spring Boot 4.x / Maven)**:
-  - Follow the **Google Java Style Guide** and enforce zero Checkstyle or SonarLint violations.
-  - Verify with: `mvn clean compile checkstyle:check test`
+  - **MANDATORY — Checkstyle Google Java Style**: Every Java source file (main and test) MUST pass the vendored [Google Java Style](https://checkstyle.sourceforge.io/google-style.html) ruleset at `backend/config/checkstyle/google_checks.xml`. This is a hard build gate, not a warning: any violation fails the build during the `validate` phase, which runs on every `mvn` lifecycle invocation.
+  - Never merge, commit, or declare a task complete while Checkstyle reports violations. Do not lower `violationSeverity`, disable checks, or broaden suppressions to bypass the gate.
+  - Suppressions are restricted to generated or build output code in `backend/config/checkstyle/checkstyle-suppressions.xml`; authored code is never suppressed.
+  - Run the style gate directly: `cd backend && mvn checkstyle:check`
+  - Run the full build gate (style + tests + package): `cd backend && mvn clean verify`
+  - CI enforces the same gate on every push and pull request via `.github/workflows/backend-checkstyle.yml`.
+  - Reference: <https://checkstyle.sourceforge.io/google-style.html>
 - **React (JavaScript / TypeScript)**:
   - Follow the **Airbnb JavaScript Style Guide** and enforce clean formatting via ESLint and Prettier.
   - Verify with: `npm run lint && npx prettier --check .`

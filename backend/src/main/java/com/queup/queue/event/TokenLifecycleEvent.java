@@ -30,6 +30,7 @@ public record TokenLifecycleEvent(
     int position,
     OffsetDateTime timestamp) {
 
+  /** Defaults a missing transition timestamp to now. */
   public TokenLifecycleEvent {
     timestamp = timestamp == null ? OffsetDateTime.now() : timestamp;
   }

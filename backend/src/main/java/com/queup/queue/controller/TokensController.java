@@ -22,6 +22,7 @@ public class TokensController implements TokensApi {
 
   private final TokenService tokenService;
 
+  /** Creates the controller with its token service. */
   public TokensController(TokenService tokenService) {
     this.tokenService = tokenService;
   }
