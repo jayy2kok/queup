@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { ApiError } from '@/lib/api/client';
 import {
@@ -83,15 +83,6 @@ function formatSlotClock(iso: string): string {
   });
 }
 
-/** `Tue, May 5` — the appointment date line. */
-function formatAppointmentDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
 /** Slot length in minutes derived from the first slot, or null when unknown. */
 function slotLengthMinutes(slots: AppointmentSlot[]): number | null {
   const first = slots[0];
@@ -131,7 +122,6 @@ export default function AppointmentBookingPage() {
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [slotsRefresh, setSlotsRefresh] = useState(0);
 
-  const [customerName, setCustomerName] = useState('');
   const [booking, setBooking] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [appointment, setAppointment] = useState<Appointment | null>(null);
@@ -237,11 +227,19 @@ export default function AppointmentBookingPage() {
       .then((result) => {
         if (!cancelled) {
           setSlots(result);
+          setSelectedSlot(result.find((slot) => slot.available > 0) ?? null);
+          const minutes = slotLengthMinutes(result);
+          if (minutes !== null) {
+            setSlotMinutesByQueue((prev) =>
+              prev[selectedQueueId] === minutes ? prev : { ...prev, [selectedQueueId]: minutes },
+            );
+          }
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setSlots([]);
+          setSelectedSlot(null);
           setSlotsError(
             err instanceof Error ? err.message : 'Could not load available appointment slots',
           );
@@ -256,14 +254,6 @@ export default function AppointmentBookingPage() {
       cancelled = true;
     };
   }, [slug, selectedQueueId, date, slotsRefresh]);
-
-  // Prefill the customer name once the remembered profile is available.
-  useEffect(() => {
-    const remembered = rememberedName || customer?.displayName || '';
-    if (remembered) {
-      setCustomerName((current) => current || remembered);
-    }
-  }, [rememberedName, customer]);
 
   const handleDateSelect = (isoDate: string) => {
     setDate(isoDate);
@@ -284,7 +274,7 @@ export default function AppointmentBookingPage() {
     }
     setBooking(true);
     setBookingError(null);
-    const trimmedName = customerName.trim();
+    const trimmedName = (rememberedName || customer?.displayName || '').trim();
     try {
       const result = await bookAppointment({
         queueId: selectedQueueId,
@@ -326,18 +316,14 @@ export default function AppointmentBookingPage() {
   };
 
   const openQueues: QueueSummary[] = shop ? shop.queues.filter((queue) => queue.isOpen) : [];
-  const selectedQueue = openQueues.find((queue) => queue.queueId === selectedQueueId) ?? null;
   const selectedSlotClock = selectedSlot ? formatSlotClock(selectedSlot.slotStart) : '';
   const shopBackLink = `/s/${slug ?? ''}`;
   const headingName = shop?.name ?? 'Book an appointment';
-  const greetingName = customerName.trim() || rememberedName || customer?.displayName || '';
-  const appointmentQueueName = appointment?.queueName ?? selectedQueue?.name ?? 'Appointment';
   const appointmentStatus = appointment?.status ?? 'BOOKED';
   const appointmentStatusLabel = APPOINTMENT_STATUS_LABELS[appointmentStatus];
   const appointmentStatusHint = APPOINTMENT_STATUS_HINTS[appointmentStatus];
   const statusIsNeutral = appointmentStatus === 'CANCELLED' || appointmentStatus === 'COMPLETED';
   const statusIsBooked = appointmentStatus === 'BOOKED';
-  const passName = appointment?.customerName || customerName.trim() || 'Guest';
 
   return (
     <div>
@@ -345,10 +331,14 @@ export default function AppointmentBookingPage() {
       <main className={styles.page}>
         <header className={styles.heading}>
           <h1 className={styles.title}>{headingName}</h1>
-          <p className={styles.subcopy}>
-            Reserve a fixed arrival window with automatic check-in
-            {greetingName ? ` for ${greetingName}` : ''}.
-          </p>
+          <nav className={styles.modeTabs} aria-label="Service mode">
+            <Link to={shopBackLink} className={styles.modeTab}>
+              Live Queues
+            </Link>
+            <span aria-current="page" className={[styles.modeTab, styles.modeTabActive].join(' ')}>
+              Appointments
+            </span>
+          </nav>
         </header>
 
         {loading ? <Spinner label="Loading appointment times" /> : null}
@@ -373,46 +363,39 @@ export default function AppointmentBookingPage() {
 
         {shop && !loading && openQueues.length > 0 && appointment ? (
           <article aria-label="Confirmed Appointment Pass" className={styles.passWrap}>
-            <TicketCard className={styles.pass}>
-              <div className={styles.passHead}>
-                <span className={styles.passKicker}>Confirmed Appointment Pass</span>
-                <span
-                  className={[styles.statusPill, statusIsNeutral ? styles.statusNeutral : '']
-                    .filter(Boolean)
-                    .join(' ')}
-                  role="status"
-                >
-                  <span className={styles.statusDot} aria-hidden="true" />
-                  {appointmentStatusLabel}
-                </span>
-              </div>
-
-              <div className={styles.passCodeRow}>
-                <div className={styles.passField}>
-                  <span className={styles.passLabel}>Booking Code</span>
-                  <p className={styles.passCode}>{appointment.bookingCode}</p>
+            <TicketCard flush>
+              <div className={styles.passFace}>
+                <div className={styles.passHead}>
+                  <span className={styles.passKicker}>Confirmed Appointment Pass</span>
+                  <span
+                    className={[styles.statusPill, statusIsNeutral ? styles.statusNeutral : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    role="status"
+                  >
+                    <span className={styles.statusDot} aria-hidden="true" />
+                    {appointmentStatusLabel}
+                  </span>
                 </div>
-                <div className={[styles.passField, styles.passFieldEnd].join(' ')}>
-                  <span className={styles.passLabel}>Slot Window</span>
-                  <p className={styles.passWindow}>
-                    {formatSlotClock(appointment.slotStart)} –{' '}
-                    {formatSlotClock(appointment.slotEnd)}
-                  </p>
+
+                <div className={styles.passCodeRow}>
+                  <div className={styles.passField}>
+                    <span className={styles.passLabel}>Booking Code</span>
+                    <p className={styles.passCode}>{appointment.bookingCode}</p>
+                  </div>
+                  <div className={[styles.passField, styles.passFieldEnd].join(' ')}>
+                    <span className={styles.passLabel}>Slot Window</span>
+                    <p className={styles.passWindow}>
+                      {formatSlotClock(appointment.slotStart)} –{' '}
+                      {formatSlotClock(appointment.slotEnd)}
+                    </p>
+                  </div>
                 </div>
               </div>
 
               <TicketDivider />
 
-              <div className={styles.passLower}>
-                <p className={styles.passWhen}>
-                  {formatAppointmentDay(appointment.slotStart)} •{' '}
-                  {formatSlotClock(appointment.slotStart)}
-                </p>
-                <p className={styles.passQueue}>{appointmentQueueName}</p>
-                <p className={styles.passFooter}>
-                  {passName} • {statusIsBooked ? 'Check in on arrival' : appointmentStatusLabel}
-                </p>
-
+              <div className={styles.passStub}>
                 {statusIsBooked ? (
                   <div className={styles.checkInBlock}>
                     <Button
@@ -423,7 +406,7 @@ export default function AppointmentBookingPage() {
                       loading={checkingIn}
                       disabled={checkingIn}
                     >
-                      <Icon name="qr_code_2" size="1.125rem" />
+                      <Icon name="qr_code_2" size="0.9375rem" />
                       Check In on Arrival
                     </Button>
                     <p className={styles.checkInHint}>{appointmentStatusHint}</p>
@@ -469,49 +452,24 @@ export default function AppointmentBookingPage() {
               })}
             </div>
 
-            <div className={styles.fieldGroup}>
-              <span className={styles.fieldLabel} id="service-label">
-                Queue / Service
-              </span>
-              <div className={styles.serviceList} role="radiogroup" aria-labelledby="service-label">
+            <label className={styles.fieldGroup} htmlFor="service-select">
+              <span className={styles.fieldLabel}>Queue / Service</span>
+              <select
+                id="service-select"
+                aria-label="Queue / Service"
+                className={styles.select}
+                value={selectedQueueId}
+                onChange={(event) => handleServiceSelect(event.target.value)}
+              >
                 {openQueues.map((queue) => {
-                  const isSelected = queue.queueId === selectedQueueId;
                   const minutes = slotMinutesByQueue[queue.queueId];
                   return (
-                    <button
-                      key={queue.queueId}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      className={[
-                        styles.serviceOption,
-                        isSelected ? styles.serviceOptionSelected : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onClick={() => handleServiceSelect(queue.queueId)}
-                    >
-                      <span className={styles.serviceName}>{queue.name}</span>
-                      {minutes !== undefined ? (
-                        <span className={styles.serviceMeta}>— {minutes} min slots</span>
-                      ) : null}
-                    </button>
+                    <option key={queue.queueId} value={queue.queueId}>
+                      {minutes !== undefined ? `${queue.name} — ${minutes} min slots` : queue.name}
+                    </option>
                   );
                 })}
-              </div>
-            </div>
-
-            <label className={styles.fieldGroup} htmlFor="appointment-name">
-              <span className={styles.fieldLabel}>Name (optional)</span>
-              <input
-                id="appointment-name"
-                className={styles.textInput}
-                type="text"
-                autoComplete="name"
-                placeholder="Maya Patel"
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-              />
+              </select>
             </label>
 
             <div className={styles.fieldGroup}>
