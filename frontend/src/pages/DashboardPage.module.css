@@ -583,6 +583,8 @@
 }
 
 .deskBadge {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border-hairline);
   border-radius: 999px;

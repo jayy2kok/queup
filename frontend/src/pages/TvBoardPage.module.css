@@ -639,8 +639,8 @@
     display: none;
   }
 
-  .chimeToggle span,
-  .themeToggle span {
+  .chimeToggle > span:last-child,
+  .themeToggle > span:last-child {
     display: none;
   }
 
