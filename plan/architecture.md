@@ -49,9 +49,9 @@ flowchart TB
         AUTH["auth\n(OTP, Rate Limit, Business & Customer JWT)"]
         BIZ["business\n(Onboarding, Directory Search, Slugs, Geo-fence Config)"]
         QUE["queue\n(Multi-Queue, Atomic Tokens, Call/Skip/Serve/Recall, SSE)"]
-        APPT["appointment\n(Time Slots, Bookings, Check-in to Token)"]
+        APPT["appointment\n(Time Slots, Bookings, Staff Day List, Check-in to Token)"]
         NOTIF["notification\n(Sms/WhatsApp Provider Abstraction + Deduplication)"]
-        ANALYT["analytics\n(Daily Served, Skipped, Avg Wait Time)"]
+        ANALYT["analytics\n(Daily Served, Skipped, Avg Wait Time, Hourly Buckets)"]
     end
 
     OAPI -->|openapi-generator-maven-plugin| AUTH & BIZ & QUE & APPT & ANALYT
@@ -119,6 +119,7 @@ flowchart TD
     SK -->|Customer misses window & taps Re-join| RJ["Customer requests new token\n(Old token stays SKIPPED;\nNew token issued as WAITING)"]
     WI["Walk-in without phone/app"] -->|Staff adds manually| WT["New token created\n(source = WALK_IN, bypasses geo-fence)"]
     AP["Scheduled Appointment\n(status = BOOKED)"] -->|Customer arrives & checks in| AC["Converted to active QUEUE_TOKEN\n(source = APPOINTMENT)"]
+    AP -->|Staff views the day's bookings| SL["GET /businesses/me/appointments\n(business-scoped, slotStart ASC)"]
 ```
 
 ---

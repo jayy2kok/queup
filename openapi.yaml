@@ -333,6 +333,37 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /businesses/me/appointments:
+    get:
+      tags: [appointments]
+      operationId: listMyAppointments
+      summary: List the authenticated business's appointments for a date
+      description: >-
+        Returns every appointment owned by the business whose slot starts on the requested UTC
+        date, ordered by slotStart ascending. No customer phone is required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: ISO date (yyyy-mm-dd, UTC). Defaults to today.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The business's appointments for the day.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /queues:
     post:
       tags: [queues]
@@ -1408,6 +1439,15 @@ components:
           type: string
         queuePrefix:
           type: string
+        businessName:
+          type: string
+          description: Owning business display name (public info).
+        businessSlug:
+          type: string
+          description: Owning business URL slug (public info).
+        businessAddress:
+          type: string
+          description: Owning business address (public info).
         seqNumber:
           type: integer
           format: int32
@@ -1455,6 +1495,13 @@ components:
       properties:
         tokenCode:
           type: string
+        queueName:
+          type: string
+          description: Name of the queue this token belongs to.
+        estimatedWaitSec:
+          type: [integer, 'null']
+          format: int32
+          description: Server-computed estimated wait in seconds for WAITING tokens.
         maskedInitials:
           type: [string, 'null']
           description: Masked display initials (e.g. "R. S."), optional.
@@ -1639,7 +1686,7 @@ components:
           format: date-time
     AnalyticsDaily:
       type: object
-      required: [date, shop, queues]
+      required: [date, shop, queues, hourly]
       properties:
         date:
           type: string
@@ -1692,6 +1739,26 @@ components:
                 type: integer
                 format: int32
               online:
+                type: integer
+                format: int32
+        hourly:
+          type: array
+          description: >-
+            Per-hour served and skipped counts for the service day, as 24 UTC-hour buckets
+            (hour 0-23). Buckets with no activity report zero.
+          items:
+            type: object
+            required: [hour, served, skipped]
+            properties:
+              hour:
+                type: integer
+                format: int32
+                minimum: 0
+                maximum: 23
+              served:
+                type: integer
+                format: int32
+              skipped:
                 type: integer
                 format: int32
   responses:

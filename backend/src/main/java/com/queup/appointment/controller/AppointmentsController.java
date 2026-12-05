@@ -35,6 +35,18 @@ public class AppointmentsController implements AppointmentsApi {
     this.appointmentService = appointmentService;
   }
 
+  /** Lists the authenticated business's appointments for a UTC date (default today). */
+  @Override
+  @GetMapping(
+      path = "/businesses/me/appointments",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<Appointment>> listMyAppointments(
+      @RequestParam(value = "date", required = false)
+      @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    BusinessPrincipal business = Principals.business();
+    return ResponseEntity.ok(appointmentService.listMyAppointments(business.id(), date));
+  }
+
   /** Public slot availability for a queue on a date. */
   @Override
   @GetMapping(

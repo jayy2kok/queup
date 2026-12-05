@@ -163,6 +163,26 @@ public class AppointmentService {
   }
 
   /**
+   * Lists the authenticated business's appointments for one UTC calendar day, oldest slot first.
+   *
+   * @param businessId the authenticated business.
+   * @param date the slot day; {@code null} defaults to today in UTC.
+   * @return the business's appointments whose slot starts that day.
+   */
+  @Transactional(readOnly = true)
+  public List<com.queup.api.model.Appointment> listMyAppointments(
+      UUID businessId, LocalDate date) {
+    LocalDate slotDate = date == null ? LocalDate.now(ZoneOffset.UTC) : date;
+    OffsetDateTime dayStart = slotDate.atStartOfDay().atOffset(SLOT_ZONE);
+    return appointmentRepository
+        .findByBusinessIdAndSlotStartGreaterThanEqualAndSlotStartLessThan(
+            businessId, dayStart, dayStart.plusDays(1))
+        .stream()
+        .map(AppointmentDtoMapper::toDto)
+        .toList();
+  }
+
+  /**
    * Reads a booking for its owner (customer phone) or the business owner.
    *
    * @param id the appointment id.

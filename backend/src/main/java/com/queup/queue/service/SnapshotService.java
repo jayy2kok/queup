@@ -127,10 +127,30 @@ public class SnapshotService {
         .updatedAt(OffsetDateTime.now());
   }
 
-  private static PublicQueueToken toPublic(QueueToken token) {
+  private PublicQueueToken toPublic(QueueToken token) {
     return new PublicQueueToken()
         .tokenCode(token.getTokenCode())
+        .queueName(token.getQueue().getName())
+        .estimatedWaitSec(estimatedWaitSec(token))
         .maskedInitials(maskedInitials(token.getCustomerName()));
+  }
+
+  /**
+   * Estimates the wait for a WAITING token exactly like {@link #buildQueueSnapshot}: the number of
+   * WAITING tokens ahead in the same queue multiplied by the queue's average service time. Tokens
+   * already being served have no remaining wait.
+   */
+  private Integer estimatedWaitSec(QueueToken token) {
+    if (token.getStatus() != TokenStatus.WAITING) {
+      return null;
+    }
+    long peopleAhead =
+        tokenRepository.countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
+            token.getQueue().getId(),
+            token.getServiceDate(),
+            TokenStatus.WAITING,
+            token.getSeqNumber());
+    return (int) peopleAhead * token.getQueue().getAvgServiceSec();
   }
 
   /** Renders "Rina Sharma" → {@code "R. S."}; anonymous/blank names stay `null`. */
