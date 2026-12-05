@@ -8,6 +8,10 @@
   - UI/UX & Component Architecture: `frontend-design`
   - React Frontend: `react-best-practices`
   - Flutter Client: `flutter-expert`
+  - Multi-Agent Orchestration & Supervised Workers: `orchestration` (`orca skills get orchestration`)
+  - Orca Worktrees, Handoffs, Terminals, Ports & Browser: `orca-cli` (`orca skills get orca-cli`)
+  - Android Emulator Control in Orca Pane: `orca-emulator-android` (`orca skills get orca-emulator-android`)
+  - Desktop GUI Fallback (only when CLI/API/embedded browser cannot reach it): `orca-computer-use` (`orca skills get computer-use`)
 
 ## Project Context, Living Documentation & Diagrams
 Before planning or writing code, check the repository root for these living documents and keep them synchronized as the system evolves:
@@ -55,6 +59,34 @@ Run the relevant linter, code generator, and static analysis checks before commi
 - **Flutter (Dart)**:
   - Follow the **Official Flutter Style Guide** and enforce strict lint rules via Dart Analysis and `flutter_lints`.
   - Verify with: `dart analyze && flutter test`
+
+## Orca IDE, Orchestration & Subagents
+
+Use `orca` whenever Orca's running IDE/runtime, worktrees, terminals, browser, or multi-agent orchestration are involved.
+
+### CLI Resolution & Skill Guides
+- **Resolve Executable**: Use `$env:ORCA_CLI_COMMAND` (`ORCA_CLI_COMMAND`) if set, `orca-dev` if `ORCA_DEV_REPO_ROOT` is set, otherwise `orca` (`orca-ide` on Linux outside Orca terminals). On Windows PowerShell, invoke `orca` or `orca.exe` (never `orca.cmd` for `orchestration send` or `reply`).
+- **Load Version-Matched Guides**: Run `orca skills get orca-cli` or `orca skills get orchestration` (without `--json`) before unfamiliar Orca workflows. Pass `--json` on operational commands for structured output.
+- **Discovery**: Inspect available agents and active workspaces with `orca agent installed --json`, `orca worktree ps --json`, and `orca worktree current --json`.
+
+### Choosing Local Subagents vs. Orca Workers vs. Handoffs
+- **Local / Native Subagents**: Keep read-only codebase searches, file reads, and single-workspace research with native subagents unless the user asks for Orca workers or a named external agent (e.g., Codex, Claude).
+- **Supervised Orca Workers (`orchestration` skill)**: Use Orca workers when splitting or parallelizing code changes across agents/worktrees/branches, delegating tasks or cross-agent reviews where results must report back, or coordinating task DAGs, ask/reply flows, and decision gates:
+  - Launch workers with `orca orchestration worker-start --environment local --spec-file <path> --worktree <current|new-child|new-top-level> --agent <agent>`. Use `--worktree new-child --name <short-name>` when parallel edits would conflict in the current checkout; let `worker-start` create worktrees rather than running raw `git worktree`.
+  - Start independent workers together in a single shell command (up to ~4 at a time), write multiline specs/messages to files and pass `--spec-file` / `--body-file` (never use heredocs `<<` or `<<<` in PowerShell), then **end your turn** so Orca wakes you on `worker_done` or `question` events.
+  - Never poll, run watch scripts, or type into a worker's terminal (`terminal send`). Communicate via `orca orchestration send --to dispatch:<dispatch_id> --subject "<topic>" --body-file <path> --json` and inspect progress via `orca orchestration worker-read --dispatch <dispatch_id> --json`.
+- **Full Handoffs (`orca-cli` skill)**: When transferring ownership with nothing expected back ("hand off", "handover", "give this to another agent/worktree"), use `orca worktree create --name <task-name> --no-parent --agent <agent> --prompt "<brief>" --json` (new worktree) or `orca agent launch --agent <agent> --worktree <selector> --prompt "<brief>" --json` (existing worktree) and stop—do not create `task-create` tracking state.
+
+### Worktrees, Terminals, Ports & Workspace Status
+- **Orca-Tracked Worktrees**: Prefer `orca worktree create` / `orca worktree set` over raw `git worktree` so Orca UI state, setup hooks, and parent-child lineage stay synchronized.
+- **Checkpoint Comments & Card Status**: Keep the workspace card current after repros, fixes, test runs, blockers, or handoffs: `orca worktree set --worktree active --comment "<summary>" --workspace-status <todo|in-progress|in-review|completed> --json` (add `--unread` when requesting human attention).
+- **Port Discovery**: Use `orca ports --json` to discover listening dev-server ports tied to the workspace instead of manual port scanning.
+- **Managed Terminals**: Use `orca terminal create`, `orca terminal read --screen` (for TUIs/progress output), `orca terminal send`, and `orca terminal wait --for <exit|tui-idle> --timeout-ms <ms>` for visible dev servers or long-running test suites.
+
+### Embedded Browser, Emulator & Session Search
+- **Embedded Browser**: Use Orca's worktree-scoped browser (`orca tab create`, `orca goto`, `orca snapshot`, `orca click`, `orca fill`; see `orca skills get orca-cli --reference references/browser.md`) to inspect local or external web pages alongside Playwright E2E suites.
+- **Android Emulator**: When running Flutter verification on `Pixel_9a_jayraj` or `Pixel_9a_jayy2kok` inside Orca, load `orca skills get orca-emulator-android` to control the device in Orca's emulator pane.
+- **Session History**: Check `orca search --index-status --json` and run `orca search "<distinctive phrase>" --json` when enabled to look up prior agent context.
 
 <!-- graft:start -->
 ## Graft — repo context graph
