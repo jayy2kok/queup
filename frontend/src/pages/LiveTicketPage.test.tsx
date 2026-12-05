@@ -101,61 +101,66 @@ function renderTicket(token: QueueToken) {
   );
 }
 
+function mockStream(connectionState: 'connected' | 'reconnecting', snapshot: QueueSnapshot | null) {
+  mocks.useQueueStream.mockReturnValue({
+    snapshot,
+    myToken: null,
+    connected: connectionState === 'connected',
+    connectionState,
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
 });
 
 describe('LiveTicketPage — SSE snapshot', () => {
-  it('renders the live position and wait estimate from the queue snapshot', async () => {
+  it('renders the live position, wait estimate and progress rail from the snapshot', async () => {
     mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
-    mocks.useQueueStream.mockReturnValue({
-      snapshot: SNAPSHOT,
-      myToken: null,
-      connected: true,
-      connectionState: 'connected',
-    });
+    mockStream('connected', SNAPSHOT);
     registerSse();
 
     renderTicket(WAITING_TOKEN);
     expect(screen.getByRole('progressbar', { name: 'Loading your ticket' })).toBeInTheDocument();
 
-    const position = await screen.findByText("You're 3 in line");
-    expect(position).toBeInTheDocument();
-    expect(screen.getByText(/Estimated wait ~3 min/)).toBeInTheDocument();
+    expect(await screen.findByText('2 people ahead • ~3 min wait')).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: 'Queue progress: 2 people ahead' }),
+    ).toHaveAttribute('aria-valuenow', '3');
+    expect(screen.getByText('Now Serving: A-001')).toBeInTheDocument();
+    expect(screen.getByText('CONNECTED')).toBeInTheDocument();
+
+    // Shop / queue header and ticket-holder fallbacks.
+    expect(screen.getByRole('heading', { level: 1, name: 'Walk-in' })).toBeInTheDocument();
+    expect(screen.getByText('Queue A')).toBeInTheDocument();
+    expect(screen.getByText('GUEST')).toBeInTheDocument();
+    expect(screen.getByText('Your Queue Token')).toBeInTheDocument();
+    expect(screen.getByText('Turn Alert Active')).toBeInTheDocument();
+    expect(screen.getByText('SMS & Web alert set for 2 turns ahead')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Leave Queue' })).toBeInTheDocument();
   });
 
   it('falls back to the token payload when no snapshot has arrived', async () => {
     mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
-    mocks.useQueueStream.mockReturnValue({
-      snapshot: null,
-      myToken: null,
-      connected: false,
-      connectionState: 'reconnecting',
-    });
+    mockStream('reconnecting', null);
     registerSse();
 
     renderTicket(WAITING_TOKEN);
-    const position = await screen.findByText("You're 6 in line");
-    expect(position).toBeInTheDocument();
-    expect(screen.getByText(/Estimated wait ~10 min/)).toBeInTheDocument();
-    expect(screen.getByText(/Reconnecting to live updates/)).toBeInTheDocument();
+
+    expect(await screen.findByText('5 people ahead • ~10 min wait')).toBeInTheDocument();
+    expect(screen.getByText('RECONNECTING…')).toBeInTheDocument();
   });
 });
 
 describe('LiveTicketPage — token.status transitions', () => {
-  it('plays the turn chime and shows the banner on CALLED', async () => {
+  it('plays the turn chime and shows the turn state on CALLED', async () => {
     mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
-    mocks.useQueueStream.mockReturnValue({
-      snapshot: SNAPSHOT,
-      myToken: null,
-      connected: true,
-      connectionState: 'connected',
-    });
+    mockStream('connected', SNAPSHOT);
     const registrations = registerSse();
 
     renderTicket(WAITING_TOKEN);
-    await screen.findByText("You're 3 in line");
+    await screen.findByText('2 people ahead • ~3 min wait');
 
     registrations[0].onEvent({
       tokenId: 'token-1',
@@ -164,17 +169,13 @@ describe('LiveTicketPage — token.status transitions', () => {
     });
 
     expect(await screen.findByText("It's your turn!")).toBeInTheDocument();
+    expect(screen.getByText('Please make your way to the counter.')).toBeInTheDocument();
     expect(mocks.playYourTurnChime).toHaveBeenCalledTimes(1);
   });
 
-  it('offers a fresh-token re-join after SKIPPED and navigates to it', async () => {
+  it('shows the skipped banner and re-joins with a fresh token', async () => {
     mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
-    mocks.useQueueStream.mockReturnValue({
-      snapshot: SNAPSHOT,
-      myToken: null,
-      connected: true,
-      connectionState: 'connected',
-    });
+    mockStream('connected', SNAPSHOT);
     const registrations = registerSse();
     mocks.rejoinQueue.mockResolvedValue({
       ...WAITING_TOKEN,
@@ -184,7 +185,7 @@ describe('LiveTicketPage — token.status transitions', () => {
     });
 
     renderTicket(WAITING_TOKEN);
-    await screen.findByText("You're 3 in line");
+    await screen.findByText('2 people ahead • ~3 min wait');
 
     registrations[0].onEvent({
       tokenId: 'token-1',
@@ -192,11 +193,12 @@ describe('LiveTicketPage — token.status transitions', () => {
       status: 'SKIPPED',
     });
 
-    const skipped = await screen.findByText(/You were skipped while you were away/);
-    expect(skipped).toBeInTheDocument();
+    expect(await screen.findByText('Your token was skipped')).toBeInTheDocument();
+    expect(screen.getByText('Previous Queue Token')).toBeInTheDocument();
+    expect(screen.getByText('Your turn passed')).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Re-join queue' }));
+    await user.click(screen.getByRole('button', { name: /re-join queue/i }));
 
     await waitFor(() => {
       expect(mocks.rejoinQueue).toHaveBeenCalledWith('token-1');
@@ -207,22 +209,32 @@ describe('LiveTicketPage — token.status transitions', () => {
     });
   });
 
+  it('mutes the turn alert when the alert card is tapped', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', SNAPSHOT);
+    registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('2 people ahead • ~3 min wait');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /turn alert active/i }));
+
+    expect(screen.getByText('Turn Alert Muted')).toBeInTheDocument();
+    expect(window.localStorage.getItem('queup.sound')).toBe('off');
+  });
+
   it('ignores status events that do not belong to this token', async () => {
     mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
-    mocks.useQueueStream.mockReturnValue({
-      snapshot: SNAPSHOT,
-      myToken: null,
-      connected: true,
-      connectionState: 'connected',
-    });
+    mockStream('connected', SNAPSHOT);
     const registrations = registerSse();
 
     renderTicket(WAITING_TOKEN);
-    await screen.findByText("You're 3 in line");
+    await screen.findByText('2 people ahead • ~3 min wait');
 
     registrations[0].onEvent({ tokenId: 'other-token', status: 'SERVED' });
 
     expect(screen.queryByText(/All done/)).not.toBeInTheDocument();
-    expect(screen.getByText("You're 3 in line")).toBeInTheDocument();
+    expect(screen.getByText('2 people ahead • ~3 min wait')).toBeInTheDocument();
   });
 });
