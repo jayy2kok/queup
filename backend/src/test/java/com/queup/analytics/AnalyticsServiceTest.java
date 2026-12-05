@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.queup.api.model.AnalyticsDaily;
+import com.queup.api.model.AnalyticsDailyHourlyInner;
 import com.queup.api.model.AnalyticsDailyQueuesInner;
 import com.queup.api.model.AnalyticsDailyShop;
 import com.queup.queue.entity.Queue;
@@ -19,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class AnalyticsServiceTest {
@@ -96,6 +98,51 @@ class AnalyticsServiceTest {
     assertThat(result.getDate()).isEqualTo(LocalDate.now(ZoneOffset.UTC));
     assertThat(result.getDate()).isAfterOrEqualTo(before);
     verify(queueTokenRepository).findByBusinessIdAndServiceDate(BUSINESS_ID, result.getDate());
+  }
+
+  @Test
+  void bucketsServedAndSkippedTokensIntoUtcHourlyBuckets() {
+    Queue queue = queue("Main Counter");
+    QueueToken servedAtNoonUtc = token(queue, TokenStatus.SERVED, TokenSource.ONLINE, NOON, NOON);
+    servedAtNoonUtc.setServedAt(OffsetDateTime.parse("2026-05-01T12:05:00Z"));
+    QueueToken servedAtThreeUtc = token(queue, TokenStatus.SERVED, TokenSource.ONLINE, NOON, NOON);
+    servedAtThreeUtc.setServedAt(OffsetDateTime.parse("2026-05-01T15:30:00Z"));
+    QueueToken skippedAtNoonUtc = token(queue, TokenStatus.SKIPPED, TokenSource.ONLINE, NOON, null);
+    skippedAtNoonUtc.setSkippedAt(OffsetDateTime.parse("2026-05-01T12:45:00Z"));
+    QueueToken skippedWithoutTimestamp =
+        token(queue, TokenStatus.SKIPPED, TokenSource.ONLINE, NOON, null);
+    when(queueTokenRepository.findByBusinessIdAndServiceDate(BUSINESS_ID, SERVICE_DATE))
+        .thenReturn(List.of(servedAtNoonUtc, servedAtThreeUtc, skippedAtNoonUtc,
+            skippedWithoutTimestamp));
+
+    AnalyticsDaily result = analyticsService.getDailyAnalytics(BUSINESS_ID, SERVICE_DATE);
+
+    assertThat(result.getHourly()).hasSize(24);
+    assertThat(result.getHourly())
+        .extracting(AnalyticsDailyHourlyInner::getHour)
+        .containsExactlyElementsOf(IntStream.range(0, 24).boxed().toList());
+    AnalyticsDailyHourlyInner noon = result.getHourly().get(12);
+    assertThat(noon.getServed()).isEqualTo(1);
+    assertThat(noon.getSkipped()).isEqualTo(1);
+    AnalyticsDailyHourlyInner threePm = result.getHourly().get(15);
+    assertThat(threePm.getServed()).isEqualTo(1);
+    assertThat(threePm.getSkipped()).isZero();
+    AnalyticsDailyHourlyInner emptyHour = result.getHourly().get(0);
+    assertThat(emptyHour.getServed()).isZero();
+    assertThat(emptyHour.getSkipped()).isZero();
+  }
+
+  @Test
+  void emptyDayHasTwentyFourZeroHourlyBuckets() {
+    when(queueTokenRepository.findByBusinessIdAndServiceDate(any(), any()))
+        .thenReturn(List.of());
+
+    AnalyticsDaily result = analyticsService.getDailyAnalytics(BUSINESS_ID, SERVICE_DATE);
+
+    assertThat(result.getHourly()).hasSize(24).allSatisfy(bucket -> {
+      assertThat(bucket.getServed()).isZero();
+      assertThat(bucket.getSkipped()).isZero();
+    });
   }
 
   @Test

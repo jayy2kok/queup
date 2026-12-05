@@ -97,7 +97,64 @@ export async function apiFetch<TResponse>(
     return undefined as unknown as TResponse;
   }
 
-  const data = (await response.json()) as TResponse;
+  // Some 2xx operations carry no entity (e.g. POST /auth/otp/request is "202, no
+  // body"); without this, response.json() throws on the empty body and the UI
+  // reports a JSON parse failure instead of succeeding.
+  const text = await response.text();
+  if (text === '') {
+    return undefined as unknown as TResponse;
+  }
+
+  const data = JSON.parse(text) as TResponse;
 
   return data;
+}
+
+/**
+ * Business dashboard bearer token.
+ *
+ * Customer auth is HttpOnly-cookie based and never touches localStorage; the
+ * business owner login however returns a bearer JWT (see `openapi.yaml`), which
+ * the SPA keeps here so owner-only endpoints and the fetch-based queue stream
+ * can present it. `localStorage` is read/written defensively so restricted
+ * storage contexts cannot crash the dashboard.
+ */
+const BUSINESS_TOKEN_KEY = 'queup.businessToken';
+
+/** Read the stored business token, or null in restricted/SSR contexts. */
+export function getBusinessToken(): string | null {
+  try {
+    return window.localStorage.getItem(BUSINESS_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Persist (or clear) the business token. Never throws. */
+export function setBusinessToken(token: string | null): void {
+  try {
+    if (token === null) {
+      window.localStorage.removeItem(BUSINESS_TOKEN_KEY);
+    } else {
+      window.localStorage.setItem(BUSINESS_TOKEN_KEY, token);
+    }
+  } catch {
+    // Storage unavailable — the dashboard simply stays logged out.
+  }
+}
+
+/**
+ * `apiFetch` variant that attaches the stored business bearer token, used by the
+ * owner-only business endpoints (those secured with `bearerAuth` in OpenAPI).
+ */
+export async function apiFetchAuthenticated<TResponse>(
+  path: string,
+  init: RequestInit = {},
+): Promise<TResponse> {
+  const headers = new Headers(init.headers);
+  const token = getBusinessToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  return apiFetch<TResponse>(path, { ...init, headers });
 }

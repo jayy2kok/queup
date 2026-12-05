@@ -1,0 +1,73 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: rgba(13, 16, 20, 0.5);
+  animation: fadeIn 120ms ease;
+}
+
+.panel {
+  width: 100%;
+  max-width: 26rem;
+  max-height: min(85dvh, 42rem);
+  overflow-y: auto;
+  border-radius: 1rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 20px 48px rgba(13, 16, 20, 0.28);
+  outline: none;
+}
+
+.large {
+  max-width: 40rem;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.title {
+  font-size: 1.125rem;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.body {
+  padding: 1.25rem;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

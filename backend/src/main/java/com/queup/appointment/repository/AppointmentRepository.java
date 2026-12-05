@@ -28,4 +28,13 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
 
   List<Appointment> findByQueueIdAndStatusInOrderBySlotStartAsc(
       UUID queueId, Collection<AppointmentStatus> activeStatuses);
+
+  /** A business's appointments whose slot starts inside [slotStart, slotEnd), oldest first. */
+  @Query("select a from Appointment a where a.business.id = :businessId "
+      + "and a.slotStart >= :slotStart and a.slotStart < :slotEnd "
+      + "order by a.slotStart asc")
+  List<Appointment> findByBusinessIdAndSlotStartGreaterThanEqualAndSlotStartLessThan(
+      @Param("businessId") UUID businessId,
+      @Param("slotStart") OffsetDateTime slotStart,
+      @Param("slotEnd") OffsetDateTime slotEnd);
 }

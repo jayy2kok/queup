@@ -1,0 +1,236 @@
+import type { components } from './schema';
+import { apiFetch, apiFetchAuthenticated } from './client';
+
+type Schemas = components['schemas'];
+
+/** Request an OTP for the given E.164 phone number. 202, no body. */
+export function requestOtp(body: Schemas['OtpRequest']): Promise<void> {
+  return apiFetch<void>('/auth/otp/request', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** Verify an OTP and establish a 30-day session cookie. Returns access token + profile. */
+export function verifyOtp(body: Schemas['OtpVerifyRequest']): Promise<Schemas['AuthResponse']> {
+  return apiFetch<Schemas['AuthResponse']>('/auth/otp/verify', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Current authenticated customer profile. */
+export function fetchMe(): Promise<Schemas['CustomerProfile']> {
+  return apiFetch<Schemas['CustomerProfile']>('/auth/me');
+}
+
+/** Revoke the current session and clear the cookie. */
+export function logout(): Promise<void> {
+  return apiFetch<void>('/auth/logout', { method: 'POST' });
+}
+
+/** Register a business owner account (201). */
+export function registerBusiness(
+  body: Schemas['BusinessRegisterRequest'],
+): Promise<Schemas['BusinessAuthResponse']> {
+  return apiFetch<Schemas['BusinessAuthResponse']>('/auth/business/register', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Log in as a business owner. */
+export function loginBusiness(
+  body: Schemas['LoginRequest'],
+): Promise<Schemas['BusinessAuthResponse']> {
+  return apiFetch<Schemas['BusinessAuthResponse']>('/auth/business/login', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export interface DirectoryQuery {
+  q?: string;
+  category?: string;
+  page?: number;
+  size?: number;
+  lat?: number;
+  lng?: number;
+  radiusKm?: number;
+}
+
+/** Search the public business directory. */
+export function searchBusinesses(
+  query: DirectoryQuery = {},
+): Promise<Schemas['BusinessDirectoryPage']> {
+  const params = new URLSearchParams();
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      params.set(key, String(value));
+    }
+  });
+  const qs = params.toString();
+  return apiFetch<Schemas['BusinessDirectoryPage']>(`/businesses${qs ? `?${qs}` : ''}`);
+}
+
+/** Public shop profile by slug. */
+export function fetchBusinessBySlug(slug: string): Promise<Schemas['BusinessPublic']> {
+  return apiFetch<Schemas['BusinessPublic']>(`/businesses/${encodeURIComponent(slug)}`);
+}
+
+/** Authenticated business (+ its queues); requires the business bearer token. */
+export function fetchMyBusiness(): Promise<Schemas['Business']> {
+  return apiFetchAuthenticated<Schemas['Business']>('/businesses/me');
+}
+
+/** Update business profile / geo-fence / directory visibility. */
+export function updateMyBusiness(
+  body: Schemas['BusinessUpdateRequest'],
+): Promise<Schemas['Business']> {
+  return apiFetchAuthenticated<Schemas['Business']>('/businesses/me', {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Daily analytics for the authenticated business. */
+export function fetchDailyAnalytics(date?: string): Promise<Schemas['AnalyticsDaily']> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  return apiFetchAuthenticated<Schemas['AnalyticsDaily']>(`/businesses/me/analytics/daily${qs}`);
+}
+
+/** List the signed-in business's appointments for a date, ordered by slot start; `date` is yyyy-MM-dd (defaults to today). */
+export function listMyAppointments(date?: string): Promise<Schemas['Appointment'][]> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  return apiFetchAuthenticated<Schemas['Appointment'][]>(`/businesses/me/appointments${qs}`);
+}
+
+/** Create a queue. */
+export function createQueue(body: Schemas['QueueCreateRequest']): Promise<Schemas['Queue']> {
+  return apiFetchAuthenticated<Schemas['Queue']>('/queues', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Staff view of a queue with full token lists. Accepts cookie (customer) or bearer (owner). */
+export function fetchQueue(queueId: string): Promise<Schemas['QueueDetail']> {
+  return apiFetchAuthenticated<Schemas['QueueDetail']>(`/queues/${queueId}`);
+}
+
+/** Update queue settings (name, prefix, open/closed, timings). */
+export function updateQueue(
+  queueId: string,
+  body: Schemas['QueueUpdateRequest'],
+): Promise<Schemas['Queue']> {
+  return apiFetchAuthenticated<Schemas['Queue']>(`/queues/${queueId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Customer: join a queue (201). Enforces geo-fence + one-active-token rule. */
+export function joinQueue(
+  queueId: string,
+  body: Schemas['JoinQueueRequest'],
+): Promise<Schemas['QueueToken']> {
+  return apiFetch<Schemas['QueueToken']>(`/queues/${queueId}/tokens`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Staff: call the next waiting token. */
+export function callNext(queueId: string): Promise<Schemas['QueueToken']> {
+  return apiFetchAuthenticated<Schemas['QueueToken']>(`/queues/${queueId}/call-next`, {
+    method: 'POST',
+  });
+}
+
+/** Staff: add a walk-in token (bypasses the geo-fence). */
+export function addWalkIn(
+  queueId: string,
+  body: Schemas['WalkInRequest'],
+): Promise<Schemas['QueueToken']> {
+  return apiFetchAuthenticated<Schemas['QueueToken']>(`/queues/${queueId}/walk-in`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Customer: fetch a token with live position + estimate. */
+export function fetchToken(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetch<Schemas['QueueToken']>(`/tokens/${tokenId}`);
+}
+
+/** Customer: re-join the queue after being skipped (fresh WAITING token, 201). */
+export function rejoinQueue(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetch<Schemas['QueueToken']>(`/tokens/${tokenId}/rejoin`, { method: 'POST' });
+}
+
+/** Customer: leave the queue (cancel). */
+export function leaveQueue(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetch<Schemas['QueueToken']>(`/tokens/${tokenId}/leave`, { method: 'POST' });
+}
+
+/** Staff: mark a called token as serving. */
+export function serveToken(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetchAuthenticated<Schemas['QueueToken']>(`/tokens/${tokenId}/serve`, {
+    method: 'POST',
+  });
+}
+
+/** Staff: skip a called token (no-show). */
+export function skipToken(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetchAuthenticated<Schemas['QueueToken']>(`/tokens/${tokenId}/skip`, {
+    method: 'POST',
+  });
+}
+
+/** Staff: recall a skipped token back to called. */
+export function recallToken(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetchAuthenticated<Schemas['QueueToken']>(`/tokens/${tokenId}/recall`, {
+    method: 'POST',
+  });
+}
+
+/** Staff: complete a serving token (terminal SERVED transition). */
+export function completeToken(tokenId: string): Promise<Schemas['QueueToken']> {
+  return apiFetchAuthenticated<Schemas['QueueToken']>(`/tokens/${tokenId}/complete`, {
+    method: 'POST',
+  });
+}
+
+/** Available appointment slots for a queue on a date. */
+export function fetchAvailableSlots(
+  slug: string,
+  queueId: string,
+  date: string,
+): Promise<Schemas['AppointmentSlot'][]> {
+  const qs = new URLSearchParams({ queueId, date }).toString();
+  return apiFetch<Schemas['AppointmentSlot'][]>(
+    `/businesses/${encodeURIComponent(slug)}/slots?${qs}`,
+  );
+}
+
+/** Book an appointment (201). */
+export function bookAppointment(
+  body: Schemas['BookAppointmentRequest'],
+): Promise<Schemas['Appointment']> {
+  return apiFetch<Schemas['Appointment']>('/appointments', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Fetch an appointment booking detail. */
+export function fetchAppointment(appointmentId: string): Promise<Schemas['Appointment']> {
+  return apiFetch<Schemas['Appointment']>(`/appointments/${appointmentId}`);
+}
+
+/** Check in an appointment, converting it into a queue token. */
+export function checkInAppointment(
+  appointmentId: string,
+): Promise<Schemas['AppointmentCheckInResponse']> {
+  return apiFetch<Schemas['AppointmentCheckInResponse']>(
+    `/appointments/${appointmentId}/check-in`,
+    { method: 'POST' },
+  );
+}

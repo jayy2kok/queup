@@ -24,8 +24,23 @@ const eslintConfig = [
     },
   },
   {
-    files: ['src/test/**/*.ts', 'src/test/**/*.tsx'],
+    files: ['src/test/**/*.ts', 'src/test/**/*.tsx', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
     rules: {
+      // Test frameworks (vitest, @testing-library) live in devDependencies.
+      'import/no-extraneous-dependencies': 'off',
+    },
+  },
+  {
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: {
+      globals: {
+        // Playwright specs run under Node, not the browser.
+        process: 'readonly',
+        Buffer: 'readonly',
+      },
+    },
+    rules: {
+      // @playwright/test lives in devDependencies.
       'import/no-extraneous-dependencies': 'off',
     },
   },
@@ -41,6 +56,11 @@ const eslintConfig = [
       // React 17+/19 automatic JSX runtime (jsx: react-jsx) does not require
       // React to be imported into scope in every file.
       'react/react-in-jsx-scope': 'off',
+      // `react/require-default-props` asks for `defaultProps`, a construct React
+      // 19 has deprecated. The TypeScript idiom — optional prop + destructured
+      // default — is equivalent and, unlike defaultProps, type-safe. Disabled so
+      // every component doesn't need boilerplate that React itself warns about.
+      'react/require-default-props': 'off',
     },
   },
   eslintPluginPrettierRecommended,

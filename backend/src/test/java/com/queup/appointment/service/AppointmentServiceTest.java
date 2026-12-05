@@ -27,6 +27,7 @@ import com.queup.queue.service.TokenService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -114,6 +115,49 @@ class AppointmentServiceTest {
     assertThatThrownBy(
             () -> appointmentService.bookAppointment(PHONE, bookingRequest(DATE.atTime(9, 7))))
         .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
+  void staffListingIsScopedToTheBusinessAndRequestedUtcDayInSlotOrder() {
+    Appointment later = appointment(AppointmentStatus.BOOKED);
+    later.setSlotStart(DATE.atTime(10, 0).atOffset(ZoneOffset.UTC));
+    Appointment earlier = appointment(AppointmentStatus.BOOKED);
+    earlier.setSlotStart(DATE.atTime(9, 0).atOffset(ZoneOffset.UTC));
+    OffsetDateTime dayStart = DATE.atStartOfDay().atOffset(ZoneOffset.UTC);
+    when(appointmentRepository
+        .findByBusinessIdAndSlotStartGreaterThanEqualAndSlotStartLessThan(
+            BUSINESS_ID, dayStart, dayStart.plusDays(1)))
+        .thenReturn(List.of(earlier, later));
+
+    List<com.queup.api.model.Appointment> listed =
+        appointmentService.listMyAppointments(BUSINESS_ID, DATE);
+
+    assertThat(listed)
+        .extracting(com.queup.api.model.Appointment::getSlotStart)
+        .containsExactly(earlier.getSlotStart(), later.getSlotStart());
+    assertThat(listed).allSatisfy(dto -> {
+      assertThat(dto.getBusinessId()).isEqualTo(BUSINESS_ID);
+      assertThat(dto.getQueueName()).isEqualTo("Consultation");
+    });
+    verify(appointmentRepository)
+        .findByBusinessIdAndSlotStartGreaterThanEqualAndSlotStartLessThan(
+            BUSINESS_ID, dayStart, dayStart.plusDays(1));
+  }
+
+  @Test
+  void staffListingDefaultsToTodayUtc() {
+    LocalDate today = LocalDate.now(ZoneOffset.UTC);
+    OffsetDateTime dayStart = today.atStartOfDay().atOffset(ZoneOffset.UTC);
+    when(appointmentRepository
+        .findByBusinessIdAndSlotStartGreaterThanEqualAndSlotStartLessThan(
+            BUSINESS_ID, dayStart, dayStart.plusDays(1)))
+        .thenReturn(List.of());
+
+    assertThat(appointmentService.listMyAppointments(BUSINESS_ID, null)).isEmpty();
+
+    verify(appointmentRepository)
+        .findByBusinessIdAndSlotStartGreaterThanEqualAndSlotStartLessThan(
+            BUSINESS_ID, dayStart, dayStart.plusDays(1));
   }
 
   @Test

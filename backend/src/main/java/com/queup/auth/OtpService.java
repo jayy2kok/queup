@@ -15,7 +15,10 @@ import com.queup.notification.NotificationType;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -45,6 +48,9 @@ public class OtpService {
   /** Sliding window over which the phone request budget applies. */
   public static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(10);
 
+  /** Profiles allowed to use the fixed {@code queup.otp.dev-code} test/demo code. */
+  private static final Set<String> DEV_CODE_PROFILES = Set.of("dev", "e2e");
+
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final OtpVerificationRepository otpVerificationRepository;
@@ -54,6 +60,8 @@ public class OtpService {
   private final JwtService jwtService;
   private final SessionCookieService sessionCookieService;
   private final OtpIpRateLimiter ipRateLimiter;
+  private final String devCode;
+  private final String activeProfiles;
 
   /**
    * Creates the OTP service.
@@ -65,6 +73,12 @@ public class OtpService {
    * @param jwtService customer token issuer.
    * @param sessionCookieService login cookie builder.
    * @param ipRateLimiter per-address OTP budget.
+   * @param devCode a fixed code sent instead of a random one when set (a test/demo knob; blank
+   *     and {@code null} keep the random 6-digit generator). Honored only while a non-default
+   *     profile ({@code dev} or {@code e2e}) is active, so it can never become a production
+   *     backdoor if the environment variable leaks into a real deployment.
+   * @param activeProfiles comma-separated {@code spring.profiles.active} list used to gate the
+   *     fixed code above.
    */
   public OtpService(
       OtpVerificationRepository otpVerificationRepository,
@@ -73,7 +87,9 @@ public class OtpService {
       NotificationDispatcher notificationDispatcher,
       JwtService jwtService,
       SessionCookieService sessionCookieService,
-      OtpIpRateLimiter ipRateLimiter) {
+      OtpIpRateLimiter ipRateLimiter,
+      @Value("${queup.otp.dev-code:}") String devCode,
+      @Value("${spring.profiles.active:}") String activeProfiles) {
     this.otpVerificationRepository = otpVerificationRepository;
     this.customerProfileRepository = customerProfileRepository;
     this.passwordEncoder = passwordEncoder;
@@ -81,6 +97,8 @@ public class OtpService {
     this.jwtService = jwtService;
     this.sessionCookieService = sessionCookieService;
     this.ipRateLimiter = ipRateLimiter;
+    this.devCode = devCode;
+    this.activeProfiles = activeProfiles;
   }
 
   /**
@@ -94,7 +112,7 @@ public class OtpService {
   public void requestOtp(String phone, String clientIp) {
     enforcePhoneRateLimit(phone);
     ipRateLimiter.check(clientIp);
-    String code = generateCode();
+    String code = usesDevCode() ? devCode : generateCode();
     OtpVerification verification = new OtpVerification();
     verification.setPhone(phone);
     verification.setOtpHash(passwordEncoder.encode(code));
@@ -155,6 +173,16 @@ public class OtpService {
         jwtService.issueCustomerToken(customer.getId(), customer.getPhone(), customer.getDisplayName());
     ResponseCookie sessionCookie = sessionCookieService.create(accessToken);
     return new OtpVerificationResult(accessToken, sessionCookie, customer);
+  }
+
+  /** Whether the fixed {@code queup.otp.dev-code} may be used for this run's active profiles. */
+  private boolean usesDevCode() {
+    if (devCode == null || devCode.isBlank()) {
+      return false;
+    }
+    return Arrays.stream(activeProfiles.split(","))
+        .map(String::trim)
+        .anyMatch(DEV_CODE_PROFILES::contains);
   }
 
   private void enforcePhoneRateLimit(String phone) {

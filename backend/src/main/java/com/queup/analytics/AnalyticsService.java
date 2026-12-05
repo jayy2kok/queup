@@ -1,6 +1,7 @@
 package com.queup.analytics;
 
 import com.queup.api.model.AnalyticsDaily;
+import com.queup.api.model.AnalyticsDailyHourlyInner;
 import com.queup.api.model.AnalyticsDailyQueuesInner;
 import com.queup.api.model.AnalyticsDailyShop;
 import com.queup.queue.entity.Queue;
@@ -10,6 +11,7 @@ import com.queup.queue.entity.TokenStatus;
 import com.queup.queue.repository.QueueTokenRepository;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -56,9 +58,16 @@ public class AnalyticsService {
         queueTokenRepository.findByBusinessIdAndServiceDate(businessId, serviceDate);
 
     Metrics shop = new Metrics();
+    int[] servedByHour = new int[24];
+    int[] skippedByHour = new int[24];
     Map<UUID, QueueMetrics> perQueue = new LinkedHashMap<>();
     for (QueueToken token : tokens) {
       shop.accept(token);
+      if (token.getStatus() == TokenStatus.SERVED && token.getServedAt() != null) {
+        servedByHour[utcHour(token.getServedAt())]++;
+      } else if (token.getStatus() == TokenStatus.SKIPPED && token.getSkippedAt() != null) {
+        skippedByHour[utcHour(token.getSkippedAt())]++;
+      }
       Queue queue = token.getQueue();
       perQueue
           .computeIfAbsent(queue.getId(), id -> new QueueMetrics(id, queue.getName()))
@@ -71,7 +80,17 @@ public class AnalyticsService {
             .thenComparing(QueueMetrics::queueId))
         .forEach(metrics -> queueMetrics.add(metrics.toDto()));
 
-    return new AnalyticsDaily(serviceDate, shop.toShopDto(), queueMetrics);
+    List<AnalyticsDailyHourlyInner> hourly = new ArrayList<>(24);
+    for (int hour = 0; hour < 24; hour++) {
+      hourly.add(new AnalyticsDailyHourlyInner(hour, servedByHour[hour], skippedByHour[hour]));
+    }
+
+    return new AnalyticsDaily(serviceDate, shop.toShopDto(), queueMetrics, hourly);
+  }
+
+  /** Buckets a timestamp into its UTC hour, matching the UTC service-day interpretation. */
+  private static int utcHour(OffsetDateTime timestamp) {
+    return timestamp.withOffsetSameInstant(ZoneOffset.UTC).getHour();
   }
 
   /** Mutable accumulator shared by the shop and per-queue aggregations. */

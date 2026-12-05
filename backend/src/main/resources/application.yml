@@ -62,3 +62,12 @@ queup:
   notification:
     # Provider channel dispatched for outbound alerts (dev|sms|whatsapp).
     default-channel: ${QUEUP_NOTIFICATION_CHANNEL:dev}
+  otp:
+    # Per-IP OTP request budget inside the 10-minute sliding window. Relax in
+    # test/demo environments (QUEUP_OTP_MAX_REQUESTS_PER_IP) where many flows share
+    # one address; the per-phone limit in OtpService always stays authoritative.
+    max-requests-per-ip: ${QUEUP_OTP_MAX_REQUESTS_PER_IP:5}
+    # Fixed 6-digit code sent instead of a random one, when set. A test/demo knob —
+    # the code is hashed and verified exactly like a generated one, so production
+    # must leave QUEUP_OTP_DEV_CODE unset.
+    dev-code: ${QUEUP_OTP_DEV_CODE:}

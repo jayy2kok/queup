@@ -1,0 +1,64 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hero {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+
+.dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background-color: var(--pill-dot, currentColor);
+  flex-shrink: 0;
+}
+
+/* WAITING / SKIPPED use the vermilion-soft error token (Stitch mockups). */
+.waiting {
+  background-color: var(--accent-signal-soft);
+  color: var(--accent-signal-ink);
+  --pill-dot: var(--accent-signal);
+}
+
+.called {
+  background-color: var(--accent-ready-soft);
+  color: var(--accent-ready-ink);
+  --pill-dot: var(--accent-ready);
+}
+
+.serving {
+  background-color: var(--accent-ready-soft);
+  color: var(--accent-ready-ink);
+  --pill-dot: var(--accent-ready);
+}
+
+.served {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.skipped {
+  background-color: var(--accent-signal-soft);
+  color: var(--accent-signal-ink);
+  --pill-dot: var(--accent-signal);
+}
+
+.cancelled {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  text-decoration: line-through;
+}

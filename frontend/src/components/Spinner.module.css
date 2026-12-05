@@ -1,0 +1,36 @@
+.spinner {
+  --size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.325rem;
+  height: var(--size);
+}
+
+.dot {
+  width: calc(var(--size) / 4);
+  height: calc(var(--size) / 4);
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  animation: bounce 1.2s ease-in-out infinite;
+}
+
+.dot:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.dot:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.55;
+  }
+  30% {
+    transform: translateY(-45%);
+    opacity: 1;
+  }
+}

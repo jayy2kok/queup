@@ -1,0 +1,664 @@
+/*
+ * TV Display Board — fullscreen, always-dark waiting-room surface.
+ * Explicit palette values (not inherited from the app theme) keep the board
+ * dark; the local `.daylight` class swaps the same surfaces to the light tokens.
+ */
+.board {
+  /* Dark board palette (design-system dark surfaces) */
+  --tv-canvas: #0d1014;
+  --tv-surface: #171b22;
+  --tv-subtle: #202630;
+  --tv-text: #f9f8f4;
+  --tv-muted: #9ca3af;
+  --tv-outline: #3e4654;
+  --tv-hairline: #2b323d;
+  --tv-signal: #ff5c38;
+  --tv-signal-soft: #3b1209;
+  --tv-signal-ink: #ffb4a3;
+  --tv-wait-highlight: #ff8b70;
+  --tv-ready: #22c55e;
+  --tv-ready-soft: #052e16;
+  --tv-ready-ink: #86efac;
+  --tv-amber: #fcd34d;
+  --tv-amber-soft: #3b2506;
+
+  /* Keep shared children (spinner, icons, buttons) on the board palette. */
+  --bg-canvas: var(--tv-canvas);
+  --bg-surface: var(--tv-surface);
+  --bg-subtle: var(--tv-subtle);
+  --text-primary: var(--tv-text);
+  --text-muted: var(--tv-muted);
+  --border-outline: var(--tv-outline);
+  --border-hairline: var(--tv-hairline);
+  --accent-signal: var(--tv-signal);
+  --accent-signal-soft: var(--tv-signal-soft);
+  --accent-signal-ink: var(--tv-signal-ink);
+  --accent-ready: var(--tv-ready);
+
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 1.4vh, 1.5rem);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: clamp(1rem, 2.2vh, 1.75rem) clamp(1rem, 2.4vw, 2.5rem);
+  overflow: hidden;
+  background-color: var(--tv-canvas);
+  color: var(--tv-text);
+  color-scheme: dark;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.daylight {
+  --tv-canvas: #f9f8f4;
+  --tv-surface: #ffffff;
+  --tv-subtle: #efece6;
+  --tv-text: #111315;
+  --tv-muted: #5a6068;
+  --tv-outline: #c7c7c3;
+  --tv-hairline: #dcd8ce;
+  --tv-signal: #e84a27;
+  --tv-signal-soft: #ffede9;
+  --tv-signal-ink: #8b1900;
+  --tv-wait-highlight: #8b1900;
+  --tv-ready: #15803d;
+  --tv-ready-soft: #dcfce7;
+  --tv-ready-ink: #005323;
+  --tv-amber: #92400e;
+  --tv-amber-soft: #fef3c7;
+
+  color-scheme: light;
+}
+
+/* ------------------------------------------------------------------ */
+/* Top bar                                                             */
+/* ------------------------------------------------------------------ */
+
+.topBar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-bottom: clamp(0.75rem, 1.4vh, 1rem);
+  border-bottom: 1px solid var(--tv-hairline);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 1.2vw, 1.25rem);
+  min-width: 0;
+}
+
+.brandBadge {
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.5rem;
+  background-color: #e84a27;
+  color: #111315;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.95rem, 1.35vw, 1.375rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.businessName {
+  min-width: 0;
+  overflow: hidden;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topControls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 1vw, 0.9rem);
+}
+
+.chimeToggle,
+.themeToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--tv-hairline);
+  border-radius: 999px;
+  background-color: var(--tv-surface);
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.chimeToggle:hover,
+.themeToggle:hover {
+  color: var(--tv-text);
+}
+
+.chimeIcon {
+  font-size: 1.125rem;
+  color: var(--tv-ready);
+}
+
+.chimeToggle[aria-pressed='false'] .chimeIcon {
+  color: var(--tv-muted);
+}
+
+.themeIcon {
+  font-size: 1.05rem;
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  background-color: var(--tv-ready-soft);
+  color: var(--tv-ready-ink);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.livePill::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background-color: var(--tv-ready);
+}
+
+.livePill[data-state='connecting'],
+.livePill[data-state='reconnecting'] {
+  background-color: var(--tv-amber-soft);
+  color: var(--tv-amber);
+}
+
+.livePill[data-state='connecting']::before,
+.livePill[data-state='reconnecting']::before {
+  background-color: var(--tv-amber);
+}
+
+.clock {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* Main split: now serving (7/12) + rail (5/12)                        */
+/* ------------------------------------------------------------------ */
+
+.layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(1rem, 1.8vw, 2rem);
+}
+
+.servingSection {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 1.2vh, 1rem);
+}
+
+.sectionHead {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sectionTitleWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.liveDot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background-color: var(--tv-ready);
+}
+
+.sectionTitle,
+.railTitle {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sectionHint,
+.railHint {
+  overflow: hidden;
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6rem, 0.85vw, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.servingList {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 1.3vh, 1rem);
+}
+
+.servingCard {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(1rem, 2vw, 2rem);
+  overflow: hidden;
+  padding: clamp(1rem, 2.2vw, 2rem);
+  border: 1px solid var(--tv-hairline);
+  border-radius: 1rem;
+  background-color: var(--tv-surface);
+}
+
+.servingCard[data-highlighted] {
+  border: 2px solid var(--tv-signal);
+}
+
+.servingInfo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.35rem, 1vh, 0.6rem);
+}
+
+.servingMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.justCalled {
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--tv-signal);
+  color: #111315;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6rem, 0.8vw, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.servingContext {
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6rem, 0.85vw, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.servingInitials {
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6875rem, 0.9vw, 0.8125rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.servingInitials::before {
+  content: '· ';
+}
+
+.servingTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.servingToken {
+  flex: 0 0 auto;
+  margin: 0;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(5rem, 6.6vw, 5.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.emptyServing {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 1px dashed var(--tv-outline);
+  border-radius: 1rem;
+  background-color: var(--tv-surface);
+  text-align: center;
+}
+
+.emptyToken {
+  margin: 0;
+  color: var(--tv-outline);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(4rem, 8vw, 6rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.emptyText {
+  margin: 0;
+  color: var(--tv-muted);
+  font-size: clamp(0.85rem, 1.3vw, 1.05rem);
+}
+
+/* ------------------------------------------------------------------ */
+/* Right rail: next in line + QR check-in                              */
+/* ------------------------------------------------------------------ */
+
+.rail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: clamp(0.75rem, 1.4vh, 1.25rem);
+}
+
+.nextLineCard,
+.qrCard {
+  min-height: 0;
+  border: 1px solid var(--tv-hairline);
+  border-radius: 1rem;
+  background-color: var(--tv-surface);
+}
+
+.nextLineCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding: clamp(1rem, 1.6vw, 1.5rem);
+}
+
+.railHead {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--tv-hairline);
+}
+
+.nextList {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.nextRow {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 1vw, 0.85rem);
+  padding: clamp(0.35rem, 0.8vh, 0.55rem) 0;
+  border-bottom: 1px solid var(--tv-hairline);
+}
+
+.nextRow:last-child {
+  border-bottom: none;
+}
+
+.nextToken {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(1.05rem, 1.6vw, 1.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.nextQueue {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.375rem;
+  background-color: var(--tv-subtle);
+  color: var(--tv-muted);
+  font-size: clamp(0.65rem, 0.9vw, 0.8rem);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nextInitials {
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6875rem, 0.9vw, 0.8125rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nextWait {
+  margin-left: auto;
+  color: var(--tv-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.9rem, 1.4vw, 1.125rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nextRow:first-child .nextWait {
+  color: var(--tv-wait-highlight);
+}
+
+.qrCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(1rem, 2vw, 2rem);
+  overflow: hidden;
+  padding: clamp(1rem, 2vw, 2rem);
+}
+
+.qrTile {
+  flex: 0 0 auto;
+  padding: 1rem;
+  border: 2px solid var(--tv-signal);
+  border-radius: 0.75rem;
+}
+
+.qrTile svg {
+  width: clamp(6rem, 13vw, 15rem);
+  height: auto;
+}
+
+.qrCopy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.qrBadge {
+  align-self: flex-start;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--tv-signal-soft);
+  color: var(--tv-signal-ink);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: clamp(0.6rem, 0.8vw, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.qrTitle {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: clamp(1.1rem, 1.9vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.qrBody {
+  color: var(--tv-muted);
+  font-size: clamp(0.75rem, 1vw, 0.95rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading / error states                                              */
+/* ------------------------------------------------------------------ */
+
+.statePanel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 0;
+  text-align: center;
+}
+
+.stateTitle {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  font-weight: 700;
+}
+
+.stateText {
+  color: var(--tv-muted);
+  font-size: clamp(0.85rem, 1.1vw, 1rem);
+}
+
+/* ------------------------------------------------------------------ */
+/* Scale-down for narrower screens                                     */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1100px) {
+  .sectionHint {
+    display: none;
+  }
+
+  .qrCard {
+    gap: 0.9rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .board {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .topBar {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .topControls {
+    flex-wrap: wrap;
+  }
+
+  .layout {
+    flex: initial;
+    grid-template-columns: 1fr;
+  }
+
+  .servingCard {
+    flex: 0 0 auto;
+    padding: 1.25rem;
+  }
+
+  .rail {
+    grid-template-rows: auto auto;
+  }
+}
+
+@media (max-width: 860px) {
+  .livePill {
+    display: none;
+  }
+
+  .chimeToggle > span:last-child,
+  .themeToggle > span:last-child {
+    display: none;
+  }
+
+  .qrCard {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .servingToken {
+    font-size: 2rem;
+    line-height: 2.25rem;
+    letter-spacing: -1px;
+  }
+
+  .qrTile svg {
+    width: 10rem;
+  }
+}

@@ -1,0 +1,406 @@
+/* Appointment booking & confirmed check-in pass — Civic Swiss Ticket. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 2rem;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 0;
+}
+
+.title {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.875rem;
+  letter-spacing: -0.5px;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.modeTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.modeTab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  border-radius: 0.25rem;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  text-decoration: none;
+  transition: color 120ms ease-out;
+}
+
+.modeTab:not(.modeTabActive):hover {
+  color: var(--text-primary);
+}
+
+.modeTabActive {
+  background-color: var(--bg-surface);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.bookingSection {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fieldLabel {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  color: var(--text-primary);
+}
+
+/* Five-day horizontal date strip. */
+.dateStrip {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+
+.dateStrip::-webkit-scrollbar {
+  display: none;
+}
+
+.datePill {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.datePill:not(.datePillSelected):hover {
+  border-color: var(--text-primary);
+}
+
+.datePillSelected {
+  border-color: var(--text-primary);
+  background-color: var(--text-primary);
+  color: var(--bg-surface);
+}
+
+:global(.dark) .datePillSelected {
+  color: var(--bg-canvas);
+}
+
+.dateWeekday {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.datePillSelected .dateWeekday {
+  color: inherit;
+}
+
+.dateDay {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  letter-spacing: 0.6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Queue / service dropdown. */
+.select {
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  cursor: pointer;
+}
+
+/* Two-across slot pills. */
+.slotGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.slotPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.slotPill:not(.slotPillSelected):not(:disabled):hover {
+  border-color: var(--text-primary);
+}
+
+.slotPillSelected {
+  border-color: var(--accent-signal);
+  background-color: var(--accent-signal-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-signal);
+  color: var(--accent-signal-ink);
+}
+
+.slotPill:disabled {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* Primary vermilion CTA. */
+.cta {
+  margin-top: 0.25rem;
+}
+
+.cta.ctaIdle {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--accent-signal);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+/* Confirmed appointment pass. */
+.passWrap {
+  margin: 0;
+}
+
+.passFace {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.passHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.passKicker {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.statusPill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--accent-ready-soft);
+  color: var(--accent-ready-ink);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.statusNeutral {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.statusDot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background-color: var(--accent-ready);
+  flex-shrink: 0;
+}
+
+.statusNeutral .statusDot {
+  background-color: var(--text-muted);
+}
+
+.passCodeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.passField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.passFieldEnd {
+  flex-shrink: 0;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.passLabel {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.passCode {
+  margin: 0;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 2.25rem;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.passWindow {
+  margin: 0;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+@media (max-width: 440px) {
+  .passCodeRow {
+    gap: 0.5rem;
+  }
+
+  .passCode {
+    font-size: 1.5rem;
+    line-height: 1.875rem;
+  }
+
+  .passWindow {
+    font-size: 0.6875rem;
+    letter-spacing: 0.3px;
+  }
+}
+
+.passStub {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background-color: var(--bg-surface);
+}
+
+.checkInBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.checkInButton.checkInButton {
+  background-color: var(--accent-ready);
+  border-color: transparent;
+  color: var(--on-primary);
+}
+
+:global(.dark) .checkInButton.checkInButton {
+  color: var(--bg-canvas);
+}
+
+.checkInButton.checkInButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.checkInHint {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted);
+  text-align: center;
+  text-wrap: balance;
+}

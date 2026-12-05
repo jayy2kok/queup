@@ -50,6 +50,8 @@ class AppointmentIntegrationTest {
   private static final LocalDate SLOT_DATE = LocalDate.now(ZoneOffset.UTC).plusDays(1);
   private static final OffsetDateTime FIRST_SLOT =
       SLOT_DATE.atTime(LocalTime.of(9, 0)).atOffset(ZoneOffset.UTC);
+  private static final OffsetDateTime SECOND_SLOT =
+      SLOT_DATE.atTime(LocalTime.of(9, 30)).atOffset(ZoneOffset.UTC);
 
   @Container
   static final PostgreSQLContainer<?> POSTGRES =
@@ -203,6 +205,32 @@ class AppointmentIntegrationTest {
   }
 
   @Test
+  void staffListingIsScopedToTheBusinessAndOrderedBySlotStart() {
+    Appointment first =
+        appointmentService.bookAppointment("+60111112222", bookingRequest(FIRST_SLOT));
+    Appointment second =
+        appointmentService.bookAppointment("+60111113333", bookingRequest(SECOND_SLOT));
+    Queue otherQueue = queueForNewBusiness();
+    Appointment otherBusinessAppointment =
+        appointmentService.bookAppointment(
+            "+60111114444", new BookAppointmentRequest()
+                .queueId(otherQueue.getId())
+                .slotStart(FIRST_SLOT));
+
+    List<Appointment> listed = appointmentService.listMyAppointments(businessId, SLOT_DATE);
+
+    assertThat(listed)
+        .extracting(Appointment::getId)
+        .containsExactly(first.getId(), second.getId());
+    assertThat(listed)
+        .extracting(Appointment::getBusinessId)
+        .containsOnly(businessId);
+    assertThat(otherBusinessAppointment.getBusinessId()).isNotEqualTo(businessId);
+    assertThat(appointmentService.listMyAppointments(businessId, SLOT_DATE.plusDays(1)))
+        .isEmpty();
+  }
+
+  @Test
   void aSlotOutsideTheGeneratedGridIsRejected() {
     assertThatThrownBy(
             () ->
@@ -210,6 +238,32 @@ class AppointmentIntegrationTest {
                     "+60177777777",
                     bookingRequest(FIRST_SLOT.plusMinutes(7))))
         .isInstanceOf(com.queup.common.error.BadRequestException.class);
+  }
+
+  private Queue queueForNewBusiness() {
+    Business other = new Business();
+    other.setOwnerEmail("owner-" + UUID.randomUUID() + "@test.example");
+    other.setPasswordHash("$2a$10$abcdefghijklmnopqrstuv");
+    other.setName("Other Clinic");
+    other.setCategory("clinic");
+    other.setSlug("other-clinic-" + UUID.randomUUID());
+    other.setAddress("2 Other Street");
+    businessRepository.saveAndFlush(other);
+
+    Queue otherQueue = new Queue();
+    otherQueue.setBusiness(other);
+    otherQueue.setName("Other Consultation");
+    otherQueue.setPrefix("O");
+    otherQueue.setCurrentServiceDate(LocalDate.now(ZoneOffset.UTC));
+    otherQueue.setLastSeqNumber(0);
+    otherQueue.setAvgServiceSec(120);
+    otherQueue.setNotifyAheadCount(2);
+    otherQueue.setOpen(true);
+    otherQueue.setAppointmentSlotMinutes(30);
+    otherQueue.setAppointmentOpenTime(LocalTime.of(9, 0));
+    otherQueue.setAppointmentCloseTime(LocalTime.of(10, 0));
+    otherQueue.setAppointmentCapacity(1);
+    return queueRepository.saveAndFlush(otherQueue);
   }
 
   private Appointment raceBooking(String phone, CountDownLatch ready, CountDownLatch start)

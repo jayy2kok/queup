@@ -41,7 +41,9 @@ class JwtServiceTest {
   @Test
   void tamperedTokenIsRejected() {
     String token = jwtService.issueCustomerToken(UUID.randomUUID(), "+601234567890", null);
-    String tampered = token.substring(0, token.length() - 2) + "xx";
+    char last = token.charAt(token.length() - 1);
+    // Flip the final signature character; replacing it with a fixed suffix could be a no-op.
+    String tampered = token.substring(0, token.length() - 1) + (last == 'A' ? 'B' : 'A');
 
     assertThatThrownBy(() -> jwtService.parse(tampered))
         .isInstanceOf(InvalidCredentialsException.class);

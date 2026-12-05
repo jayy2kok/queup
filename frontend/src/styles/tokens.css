@@ -5,6 +5,8 @@
  */
 :root {
   /* Light Mode */
+  --primary: #b52603;
+  --on-primary: #ffffff;
   --bg-canvas: #f9f8f4; /* Warm paper / ivory */
   --bg-surface: #ffffff; /* Crisp ticket card */
   --bg-subtle: #efece6; /* Perforation / secondary strip */
@@ -27,6 +29,8 @@
 
 .dark {
   /* Dark Mode */
+  --primary: #ff8b70;
+  --on-primary: #3d0600;
   --bg-canvas: #0d1014; /* Obsidian board / slate ground */
   --bg-surface: #171b22; /* Elevated ticket / panel surface */
   --bg-subtle: #202630; /* Perforation / secondary strip */

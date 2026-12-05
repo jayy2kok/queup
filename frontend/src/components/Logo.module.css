@@ -1,0 +1,19 @@
+.link {
+  text-decoration: none;
+}
+
+.logo {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.dot {
+  color: var(--accent-signal);
+}
+
+.dark {
+  color: #f9f8f4;
+}
