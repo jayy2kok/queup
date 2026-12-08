@@ -88,8 +88,8 @@ describe('useCustomerAuth — cross-origin bearer fallback', () => {
   });
 });
 
-describe('useCustomerAuth — same-origin cookie flow', () => {
-  it('never touches the customer token in localStorage', async () => {
+describe('useCustomerAuth — same-origin client token caching', () => {
+  it('caches the access token in localStorage on login and clears it on logout', async () => {
     mocks.isCrossOriginApi.mockReturnValue(false);
     mocks.fetchMe.mockRejectedValue(new Error('401'));
     mocks.verifyOtp.mockResolvedValue(AUTH_RESPONSE);
@@ -101,10 +101,11 @@ describe('useCustomerAuth — same-origin cookie flow', () => {
     await act(async () => {
       await result.current.login('+15555550100', '123456');
     });
+    expect(mocks.setCustomerToken).toHaveBeenCalledWith('customer-jwt');
+
     await act(async () => {
       await result.current.logout();
     });
-
-    expect(mocks.setCustomerToken).not.toHaveBeenCalled();
+    expect(mocks.setCustomerToken).toHaveBeenCalledWith(null);
   });
 });

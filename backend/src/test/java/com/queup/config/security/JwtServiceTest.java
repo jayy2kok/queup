@@ -41,11 +41,13 @@ class JwtServiceTest {
   void businessTokenRoundTripsIntoBusinessPrincipalClaims() {
     UUID businessId = UUID.randomUUID();
 
-    String token = jwtService.issueBusinessToken(businessId, "owner@cafe.example");
+    String token =
+        jwtService.issueBusinessToken(businessId, "+601234567890", "owner@cafe.example");
 
     JwtService.DecodedToken decoded = jwtService.parse(token);
     assertThat(decoded.subjectId()).isEqualTo(businessId);
     assertThat(decoded.isBusiness()).isTrue();
+    assertThat(decoded.phone()).isEqualTo("+601234567890");
     assertThat(decoded.email()).isEqualTo("owner@cafe.example");
   }
 

@@ -29,17 +29,31 @@ export function fetchMe(): Promise<Schemas['CustomerProfile']> {
   return apiFetch<Schemas['CustomerProfile']>('/auth/me');
 }
 
-/** Revoke the current session and clear the cookie. */
+/** Revoke the current customer session and clear the cookie. */
 export function logout(): Promise<void> {
   return apiFetch<void>('/auth/logout', { method: 'POST' });
 }
 
-/** Register a business owner account (201). */
-export function registerBusiness(
-  body: Schemas['BusinessRegisterRequest'],
+/** Revoke the current business session (best-effort). */
+export function logoutBusiness(): Promise<void> {
+  return apiFetchAuthenticated<void>('/auth/logout', { method: 'POST' });
+}
+
+/** Request a passwordless OTP for business owner login or registration. 202, no body. */
+export function requestBusinessOtp(body: Schemas['OtpRequest']): Promise<void> {
+  return apiFetch<void>(
+    '/auth/business/otp/request',
+    { method: 'POST', body: JSON.stringify(body) },
+    { auth: 'none' },
+  );
+}
+
+/** Verify a business owner OTP and issue a Bearer JWT (200). */
+export function verifyBusinessOtp(
+  body: Schemas['BusinessOtpVerifyRequest'],
 ): Promise<Schemas['BusinessAuthResponse']> {
   return apiFetch<Schemas['BusinessAuthResponse']>(
-    '/auth/business/register',
+    '/auth/business/otp/verify',
     {
       method: 'POST',
       body: JSON.stringify(body),
@@ -48,12 +62,12 @@ export function registerBusiness(
   );
 }
 
-/** Log in as a business owner. */
-export function loginBusiness(
-  body: Schemas['LoginRequest'],
+/** Register a new business owner account with verified phone OTP (201). */
+export function registerBusiness(
+  body: Schemas['BusinessRegisterRequest'],
 ): Promise<Schemas['BusinessAuthResponse']> {
   return apiFetch<Schemas['BusinessAuthResponse']>(
-    '/auth/business/login',
+    '/auth/business/register',
     {
       method: 'POST',
       body: JSON.stringify(body),

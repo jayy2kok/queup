@@ -14,7 +14,7 @@ test.describe('Daily analytics', () => {
     await staffAction(shop.ownerToken, token.id, 'serve');
     await staffAction(shop.ownerToken, token.id, 'complete');
 
-    await signInBusiness(page, shop.ownerEmail, shop.password);
+    await signInBusiness(page, shop.ownerPhone);
     await page.getByRole('tab', { name: 'Appointments & Analytics' }).click();
 
     // Pin the service day to the API's UTC calendar day to avoid a midnight skew.

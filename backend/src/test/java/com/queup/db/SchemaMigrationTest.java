@@ -89,10 +89,10 @@ class SchemaMigrationTest {
 
   private static UUID insertBusiness(Connection connection) throws SQLException {
     try (PreparedStatement ps = connection.prepareStatement(
-        "insert into business (owner_email, password_hash, name, category, slug, address) "
+        "insert into business (owner_phone, owner_email, name, category, slug, address) "
             + "values (?, ?, ?, ?, ?, ?) returning id")) {
-      ps.setString(1, "owner-" + System.nanoTime() + "@test.example");
-      ps.setString(2, "$2a$10$abcdefghijklmnopqrstuv");
+      ps.setString(1, "+6012" + String.format("%07d", System.nanoTime() % 10_000_000));
+      ps.setString(2, "owner-" + System.nanoTime() + "@test.example");
       ps.setString(3, "Test Cafe");
       ps.setString(4, "cafe");
       ps.setString(5, "test-cafe-" + System.nanoTime());

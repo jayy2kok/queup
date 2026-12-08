@@ -4,7 +4,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '@/lib/api/schema';
 import * as posterPdf from '@/lib/posterPdf';
-import { PosterContent, QueueCreateForm, QueueSettingsForm, SettingsPanel } from './DashboardPage';
+import DashboardPage, {
+  PosterContent,
+  QueueCreateForm,
+  QueueSettingsForm,
+  SettingsPanel,
+} from './DashboardPage';
 
 type Business = components['schemas']['Business'];
 type Queue = components['schemas']['Queue'];
@@ -13,6 +18,13 @@ const apiMocks = vi.hoisted(() => ({
   createQueue: vi.fn(),
   updateQueue: vi.fn(),
   updateMyBusiness: vi.fn(),
+  requestBusinessOtp: vi.fn(),
+  verifyBusinessOtp: vi.fn(),
+  registerBusiness: vi.fn(),
+  fetchMyBusiness: vi.fn(),
+  logoutBusiness: vi.fn(),
+  fetchDailyAnalytics: vi.fn(),
+  listMyAppointments: vi.fn(),
 }));
 
 vi.mock('@/lib/api/endpoints', async (importOriginal) => {
@@ -22,6 +34,13 @@ vi.mock('@/lib/api/endpoints', async (importOriginal) => {
     createQueue: apiMocks.createQueue,
     updateQueue: apiMocks.updateQueue,
     updateMyBusiness: apiMocks.updateMyBusiness,
+    requestBusinessOtp: apiMocks.requestBusinessOtp,
+    verifyBusinessOtp: apiMocks.verifyBusinessOtp,
+    registerBusiness: apiMocks.registerBusiness,
+    fetchMyBusiness: apiMocks.fetchMyBusiness,
+    logoutBusiness: apiMocks.logoutBusiness,
+    fetchDailyAnalytics: apiMocks.fetchDailyAnalytics,
+    listMyAppointments: apiMocks.listMyAppointments,
   };
 });
 
@@ -43,6 +62,7 @@ function makeQueue(overrides: Partial<Queue>): Queue {
 function makeBusiness(queues: Queue[]): Business {
   return {
     id: 'biz-1',
+    ownerPhone: '+919876543210',
     ownerEmail: 'owner@citydental.test',
     name: 'City Dental Clinic',
     category: 'Clinics',
@@ -209,5 +229,61 @@ describe('Queue appointment settings', () => {
       ),
     ).toBeInTheDocument();
     expect(apiMocks.updateMyBusiness).not.toHaveBeenCalled();
+  });
+});
+
+describe('DashboardPage passwordless OTP auth & sign out', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    apiMocks.logoutBusiness.mockResolvedValue(undefined);
+    apiMocks.fetchDailyAnalytics.mockResolvedValue({
+      date: '2026-12-08',
+      shop: { served: 0, skipped: 0, avgWaitSec: 0, walkIns: 0, online: 0, totalTokens: 0 },
+      queues: [],
+      hourly: [],
+    });
+    apiMocks.listMyAppointments.mockResolvedValue([]);
+  });
+
+  it('signs in with phone OTP, caches the business token, and signs out cleanly', async () => {
+    const business = makeBusiness([]);
+    apiMocks.requestBusinessOtp.mockResolvedValue(undefined);
+    apiMocks.verifyBusinessOtp.mockResolvedValue({
+      accessToken: 'biz-jwt-123',
+      tokenType: 'Bearer',
+      expiresIn: 86400,
+      business,
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Sign in to your business' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Password/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Country code')).toHaveTextContent('+91');
+
+    await user.type(screen.getByLabelText('Owner phone'), '9876543210');
+    await user.click(screen.getByRole('button', { name: 'Send OTP' }));
+    expect(apiMocks.requestBusinessOtp).toHaveBeenCalledWith({ phone: '+919876543210' });
+
+    await user.type(screen.getByLabelText('Verification Code'), '000000');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(apiMocks.verifyBusinessOtp).toHaveBeenCalledWith({
+      phone: '+919876543210',
+      code: '000000',
+    });
+    expect(await screen.findByRole('heading', { name: 'City Dental Clinic' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('queup.businessToken')).toBe('biz-jwt-123');
+
+    await user.click(screen.getByRole('button', { name: 'Sign Out' }));
+
+    expect(await screen.findByText('You have been signed out.')).toBeInTheDocument();
+    expect(window.localStorage.getItem('queup.businessToken')).toBeNull();
   });
 });

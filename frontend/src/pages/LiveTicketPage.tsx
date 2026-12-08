@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { fetchToken, leaveQueue, rejoinQueue } from '@/lib/api/endpoints';
-import { buildApiUrl, getCustomerToken, isCrossOriginApi } from '@/lib/api/client';
+import { buildApiUrl, getCustomerToken } from '@/lib/api/client';
 import { connectSse, type SseConnectionState } from '@/lib/sse';
 import { useQueueStream } from '@/hooks/useQueueStream';
 import { formatWait, readStorage, writeStorage, type TokenStatus } from '@/lib/format';
@@ -192,10 +192,9 @@ function LiveTicket({ token, snapshot }: LiveTicketProps) {
     const handle = connectSse({
       url: buildApiUrl(`/queues/${encodeURIComponent(token.queueId)}/stream`),
       eventName: 'token.status',
-      // Cross-origin builds fall back to the stored customer bearer token so
-      // live status (and chimes) keep working when third-party cookies are
-      // blocked. Same-origin keeps the HttpOnly cookie transport.
-      token: isCrossOriginApi() ? getCustomerToken() : undefined,
+      // Prefer the cached customer bearer token so live status keeps working
+      // regardless of cookie policies; fall back to cookie transport if absent.
+      token: getCustomerToken() ?? undefined,
       onEvent: (payload) => {
         const event = parseTokenStatusEvent(payload);
         if (!event) {
@@ -404,7 +403,7 @@ export default function LiveTicketPage() {
   const [error, setError] = useState<string | null>(null);
   const { snapshot, connectionState } = useQueueStream(
     token?.queueId ?? null,
-    isCrossOriginApi() ? getCustomerToken() : undefined,
+    getCustomerToken() ?? undefined,
   );
 
   useEffect(() => {

@@ -80,8 +80,8 @@ class AppointmentIntegrationTest {
         "truncate table notification_log, appointment, queue_token, queue, business cascade");
 
     Business business = new Business();
+    business.setOwnerPhone("+6012" + String.format("%07d", System.nanoTime() % 10_000_000));
     business.setOwnerEmail("owner-" + UUID.randomUUID() + "@test.example");
-    business.setPasswordHash("$2a$10$abcdefghijklmnopqrstuv");
     business.setName("Test Clinic");
     business.setCategory("clinic");
     slug = "test-clinic-" + UUID.randomUUID();
@@ -242,8 +242,8 @@ class AppointmentIntegrationTest {
 
   private Queue queueForNewBusiness() {
     Business other = new Business();
+    other.setOwnerPhone("+6013" + String.format("%07d", System.nanoTime() % 10_000_000));
     other.setOwnerEmail("owner-" + UUID.randomUUID() + "@test.example");
-    other.setPasswordHash("$2a$10$abcdefghijklmnopqrstuv");
     other.setName("Other Clinic");
     other.setCategory("clinic");
     other.setSlug("other-clinic-" + UUID.randomUUID());

@@ -252,12 +252,12 @@ describe('LiveTicketPage — token.status transitions', () => {
   });
 });
 
-describe('LiveTicketPage — cross-origin token.status stream', () => {
-  it('passes the stored customer token so live status survives blocked cookies', async () => {
+describe('LiveTicketPage — cached customer token.status stream', () => {
+  it('passes the cached customer token so live status works across cookie policies', async () => {
     mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
     mockStream('connected', SNAPSHOT);
     registerSse();
-    mocks.isCrossOriginApi.mockReturnValue(true);
+    mocks.isCrossOriginApi.mockReturnValue(false);
     mocks.getCustomerToken.mockReturnValue('customer-jwt');
 
     renderTicket(WAITING_TOKEN);

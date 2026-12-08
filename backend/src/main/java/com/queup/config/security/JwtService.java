@@ -117,8 +117,15 @@ public class JwtService {
   }
 
   /** Issues a business-owner JWT with {@code businessTtl} lifetime. */
-  public String issueBusinessToken(UUID businessId, String ownerEmail) {
-    return issue(businessId, BUSINESS_TYPE, businessTtl, Map.of("email", ownerEmail));
+  public String issueBusinessToken(UUID businessId, String ownerPhone, String ownerEmail) {
+    Map<String, String> claims = new java.util.HashMap<>();
+    if (ownerPhone != null && !ownerPhone.isBlank()) {
+      claims.put("phone", ownerPhone);
+    }
+    if (ownerEmail != null && !ownerEmail.isBlank()) {
+      claims.put("email", ownerEmail);
+    }
+    return issue(businessId, BUSINESS_TYPE, businessTtl, claims);
   }
 
   private String issue(UUID subject, String type, Duration ttl, Map<String, String> claims) {
@@ -186,8 +193,8 @@ public class JwtService {
    *
    * @param subjectId the principal id ({@code customer_profile.id} or {@code business.id}).
    * @param type one of {@link #CUSTOMER_TYPE} / {@link #BUSINESS_TYPE}.
-   * @param phone customer phone, present only for customer tokens.
-   * @param email owner email, present only for business tokens.
+   * @param phone verified phone number (customer or business owner).
+   * @param email optional owner email, present only for business tokens.
    * @param displayName customer display name, present only for customer tokens.
    */
   public record DecodedToken(

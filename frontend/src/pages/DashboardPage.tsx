@@ -4,11 +4,19 @@ import AppHeader from '@/components/layout/AppHeader';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Modal from '@/components/Modal';
+import OtpInput from '@/components/OtpInput';
 import QrCode from '@/components/QrCode';
 import SegmentedTabs, { type SegmentOption } from '@/components/SegmentedTabs';
 import Spinner from '@/components/Spinner';
 import StatusPill from '@/components/StatusPill';
 import Switch from '@/components/Switch';
+import {
+  INDIA_COUNTRY_CODE,
+  OTP_RESEND_SECONDS,
+  formatOtpCountdown,
+  hasUnsupportedCountryPrefix,
+  parseIndiaPhone,
+} from '@/lib/otp';
 import { apiFetchAuthenticated, getBusinessToken } from '@/lib/api/client';
 import {
   addWalkIn,
@@ -295,13 +303,29 @@ function TextField({
   );
 }
 
-function AuthView({ auth }: { auth: BusinessAuth }) {
-  const { login, register, error } = auth;
+function AuthView({
+  auth,
+  signedOutNotice,
+  onClearNotice,
+}: {
+  auth: BusinessAuth;
+  signedOutNotice: boolean;
+  onClearNotice: () => void;
+}) {
+  const { sendOtp, verifyOtp, register, error, clearError } = auth;
+  const otpInputRef = useRef<HTMLInputElement>(null);
+  const sendOtpPromiseRef = useRef<Promise<{ ok: boolean; error?: string }> | null>(null);
   const [mode, setMode] = useState<AuthMode>('login');
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [localError, setLocalError] = useState<string | null>(null);
+
   const [ownerEmail, setOwnerEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<string>(BUSINESS_CATEGORIES[0]);
   const [slug, setSlug] = useState('');
@@ -312,19 +336,145 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
   const [geofenceRadiusM, setGeofenceRadiusM] = useState('');
   const [directoryListed, setDirectoryListed] = useState(true);
 
+  const requestPhone = parseIndiaPhone(phone);
+  const unsupportedPrefix = hasUnsupportedCountryPrefix(phone);
+  const activeError =
+    localError ??
+    error ??
+    (unsupportedPrefix ? 'Only +91 (10-digit) phone numbers are supported.' : null);
+
+  useEffect(() => {
+    if (!sent || secondsLeft === 0) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setSecondsLeft((previous) => previous - 1);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [sent, secondsLeft]);
+
+  const handleModeChange = (nextMode: AuthMode) => {
+    setMode(nextMode);
+    setCode('');
+    setSent(false);
+    setSecondsLeft(0);
+    setLocalError(null);
+    clearError();
+    onClearNotice();
+  };
+
+  const handleSendOtp = async () => {
+    if (!requestPhone) {
+      return;
+    }
+    onClearNotice();
+    setLocalError(null);
+    clearError();
+    setCode('');
+    setSendingOtp(true);
+    const pending = sendOtp(requestPhone);
+    sendOtpPromiseRef.current = pending;
+    const result = await pending;
+    if (sendOtpPromiseRef.current === pending) {
+      sendOtpPromiseRef.current = null;
+    }
+    setSendingOtp(false);
+    if (result.ok) {
+      setSent(true);
+      setSecondsLeft(OTP_RESEND_SECONDS);
+      window.setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) {
+          otpInputRef.current?.focus();
+        }
+      }, 0);
+    } else {
+      setLocalError(result.error);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!requestPhone) {
+      return;
+    }
+    setLocalError(null);
+    clearError();
+    setCode('');
+    setResending(true);
+    const pending = sendOtp(requestPhone);
+    sendOtpPromiseRef.current = pending;
+    const result = await pending;
+    if (sendOtpPromiseRef.current === pending) {
+      sendOtpPromiseRef.current = null;
+    }
+    setResending(false);
+    if (result.ok) {
+      setSecondsLeft(OTP_RESEND_SECONDS);
+      window.setTimeout(() => otpInputRef.current?.focus(), 0);
+    } else {
+      setLocalError(result.error);
+    }
+  };
+
+  const awaitPendingOtp = async (): Promise<boolean> => {
+    if (!sendOtpPromiseRef.current) {
+      return true;
+    }
+    const otpResult = await sendOtpPromiseRef.current;
+    if (!otpResult.ok) {
+      setLocalError(otpResult.error ?? 'Failed to send verification code');
+      return false;
+    }
+    return true;
+  };
+
   const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
-    await login({ ownerEmail: loginEmail.trim(), password: loginPassword });
+    if (!requestPhone) {
+      return;
+    }
+    if (code.length !== 6) {
+      if (!sent && !sendingOtp) {
+        await handleSendOtp();
+      }
+      return;
+    }
+    onClearNotice();
+    setLocalError(null);
+    setSubmitting(true);
+    const ready = await awaitPendingOtp();
+    if (!ready) {
+      setSubmitting(false);
+      return;
+    }
+    await verifyOtp(requestPhone, code);
+    setSubmitting(false);
   };
 
   const handleRegister = async (event: FormEvent) => {
     event.preventDefault();
+    if (!requestPhone) {
+      return;
+    }
+    if (code.length !== 6) {
+      if (!sent && !sendingOtp) {
+        await handleSendOtp();
+      }
+      return;
+    }
     if (geofenceEnabled && geofenceRadiusM.trim() === '') {
       return;
     }
+    onClearNotice();
+    setLocalError(null);
+    setSubmitting(true);
+    const ready = await awaitPendingOtp();
+    if (!ready) {
+      setSubmitting(false);
+      return;
+    }
     const body: BusinessRegisterRequest = {
-      ownerEmail: ownerEmail.trim(),
-      password,
+      ownerPhone: requestPhone,
+      code,
       name: name.trim(),
       category,
       slug: slug.trim(),
@@ -332,6 +482,9 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
       geofenceEnabled,
       directoryListed,
     };
+    if (ownerEmail.trim() !== '') {
+      body.ownerEmail = ownerEmail.trim();
+    }
     if (latitude.trim() !== '') {
       body.latitude = Number(latitude);
     }
@@ -342,22 +495,94 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
       body.geofenceRadiusM = Number(geofenceRadiusM);
     }
     await register(body);
+    setSubmitting(false);
   };
 
-  const loginDisabled = loginEmail.trim() === '' || loginPassword === '';
+  const loginDisabled = !requestPhone || code.length !== 6 || submitting;
   const registerDisabled =
-    ownerEmail.trim() === '' ||
-    password === '' ||
+    !requestPhone ||
+    code.length !== 6 ||
     name.trim() === '' ||
     slug.trim() === '' ||
     address.trim() === '' ||
-    (geofenceEnabled && geofenceRadiusM.trim() === '');
+    (geofenceEnabled && geofenceRadiusM.trim() === '') ||
+    submitting;
+
+  const phoneAndOtpFields = (
+    <>
+      <div className={styles.field}>
+        <span id="owner-phone-label" className={styles.label}>
+          Owner phone
+        </span>
+        <div className={styles.phoneRow}>
+          <span id="owner-country-code" className={styles.countryCode} aria-label="Country code">
+            {INDIA_COUNTRY_CODE}
+          </span>
+          <input
+            id={mode === 'login' ? 'login-phone' : 'register-phone'}
+            className={styles.phoneInput}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel-national"
+            aria-labelledby="owner-phone-label"
+            placeholder="98765 43210"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+          <button
+            type="button"
+            className={styles.sendOtpButton}
+            onClick={handleSendOtp}
+            disabled={!requestPhone || sendingOtp || submitting}
+          >
+            {sendingOtp ? 'Sending…' : 'Send OTP'}
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.field}>
+        <div className={styles.otpHeader}>
+          <span id="owner-otp-label" className={styles.label}>
+            Verification Code
+          </span>
+          {sent && secondsLeft > 0 ? (
+            <span className={styles.otpTimer}>
+              Resend code in {formatOtpCountdown(secondsLeft)}
+            </span>
+          ) : null}
+          {sent && secondsLeft === 0 ? (
+            <button
+              type="button"
+              className={styles.resendOtpButton}
+              onClick={handleResend}
+              disabled={resending || sendingOtp}
+            >
+              {resending ? 'Sending…' : 'Resend code'}
+            </button>
+          ) : null}
+        </div>
+        <OtpInput
+          id={mode === 'login' ? 'login-otp-code' : 'register-otp-code'}
+          labelledBy="owner-otp-label"
+          inputRef={otpInputRef}
+          value={code}
+          onChange={setCode}
+          disabled={submitting}
+        />
+      </div>
+    </>
+  );
 
   return (
     <div className={styles.authCard}>
+      {signedOutNotice ? (
+        <p className={styles.success} role="status">
+          You have been signed out.
+        </p>
+      ) : null}
       <SegmentedTabs
         value={mode}
-        onChange={setMode}
+        onChange={handleModeChange}
         options={authModeOptions}
         aria-label="Account access"
       />
@@ -365,58 +590,27 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
         <form className={styles.form} onSubmit={handleLogin}>
           <h1>Sign in to your business</h1>
           <p className={styles.meta}>
-            Manage live queues, walk-ins, appointments and daily analytics.
+            Verify your owner phone with a one-time code to manage queues, appointments and daily
+            analytics.
           </p>
-          <TextField
-            id="login-email"
-            label="Owner email"
-            type="email"
-            autoComplete="email"
-            value={loginEmail}
-            onChange={setLoginEmail}
-            required
-          />
-          <TextField
-            id="login-password"
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={loginPassword}
-            onChange={setLoginPassword}
-            required
-          />
-          {error ? (
+          {phoneAndOtpFields}
+          {activeError ? (
             <p className={styles.error} role="alert">
-              {error}
+              {activeError}
             </p>
           ) : null}
-          <Button type="submit" block disabled={loginDisabled}>
+          <Button type="submit" block loading={submitting} disabled={loginDisabled}>
             Sign in
           </Button>
         </form>
       ) : (
         <form className={styles.form} onSubmit={handleRegister}>
           <h1>Create a business account</h1>
-          <p className={styles.meta}>Set up your shop, its queues and geo-fence location.</p>
+          <p className={styles.meta}>
+            Verify your owner phone with OTP and set up your shop, queues and geo-fence location.
+          </p>
+          {phoneAndOtpFields}
           <div className={styles.formGrid}>
-            <TextField
-              id="register-email"
-              label="Owner email"
-              type="email"
-              autoComplete="email"
-              value={ownerEmail}
-              onChange={setOwnerEmail}
-              required
-            />
-            <TextField
-              id="register-password"
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={setPassword}
-              required
-            />
             <TextField
               id="register-name"
               label="Business name"
@@ -453,6 +647,14 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
               value={address}
               onChange={setAddress}
               required
+            />
+            <TextField
+              id="register-email"
+              label="Owner email (optional)"
+              type="email"
+              autoComplete="email"
+              value={ownerEmail}
+              onChange={setOwnerEmail}
             />
             <TextField
               id="register-latitude"
@@ -500,12 +702,12 @@ function AuthView({ auth }: { auth: BusinessAuth }) {
             />
             <span>List this shop in the public directory</span>
           </label>
-          {error ? (
+          {activeError ? (
             <p className={styles.error} role="alert">
-              {error}
+              {activeError}
             </p>
           ) : null}
-          <Button type="submit" block disabled={registerDisabled}>
+          <Button type="submit" block loading={submitting} disabled={registerDisabled}>
             Create account
           </Button>
         </form>
@@ -2495,7 +2697,8 @@ function OperatorConsole({ initialBusiness, onLogout }: OperatorConsoleProps) {
         <span>Download QR Poster</span>
       </button>
       <button type="button" className={styles.signOut} onClick={onLogout}>
-        Sign Out
+        <Icon name="logout" size="1rem" />
+        <span>Sign Out</span>
       </button>
     </div>
   );
@@ -2559,22 +2762,32 @@ function OperatorConsole({ initialBusiness, onLogout }: OperatorConsoleProps) {
 
 function DashboardBody({ auth }: { auth: BusinessAuth }) {
   const { business, loading, logout } = auth;
+  const [signedOutNotice, setSignedOutNotice] = useState(false);
 
-  if (loading) {
+  const handleLogout = useCallback(() => {
+    setSignedOutNotice(true);
+    logout();
+  }, [logout]);
+
+  if (loading && !business) {
     return <Spinner label="Signing in…" />;
   }
 
   if (business) {
-    return <OperatorConsole initialBusiness={business} onLogout={logout} />;
+    return <OperatorConsole initialBusiness={business} onLogout={handleLogout} />;
   }
 
   return (
     <div className={styles.operatorShell}>
       <div className={styles.operatorHeader}>
-        <AppHeader variant="operator" />
+        <AppHeader variant="operator" backTo="/" />
       </div>
       <main className={styles.authMain}>
-        <AuthView auth={auth} />
+        <AuthView
+          auth={auth}
+          signedOutNotice={signedOutNotice}
+          onClearNotice={() => setSignedOutNotice(false)}
+        />
       </main>
     </div>
   );

@@ -7,6 +7,7 @@ import java.util.UUID;
  * business bearer JWTs.
  *
  * @param id the {@code business.id}.
- * @param ownerEmail the owner email address.
+ * @param ownerPhone the verified owner phone number.
+ * @param ownerEmail the optional owner contact email address.
  */
-public record BusinessPrincipal(UUID id, String ownerEmail) {}
+public record BusinessPrincipal(UUID id, String ownerPhone, String ownerEmail) {}

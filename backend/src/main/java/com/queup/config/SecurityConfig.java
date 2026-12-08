@@ -143,11 +143,12 @@ public class SecurityConfig {
               // The error dispatch used for unhandled paths, so anonymous callers to
               // non-existent endpoints get a clean 404 rather than a misleading 403.
               .requestMatchers("/error").permitAll()
-              // Public auth entry points: OTP login and business credentials. /auth/me and
+              // Public auth entry points: customer and business OTP flows. /auth/me and
               // /auth/logout are authenticated (they carry no matcher) and stay protected.
               .requestMatchers(org.springframework.http.HttpMethod.POST,
                   "/auth/otp/request", "/auth/otp/verify",
-                  "/auth/business/register", "/auth/business/login").permitAll()
+                  "/auth/business/otp/request", "/auth/business/otp/verify",
+                  "/auth/business/register").permitAll()
               // Owner-only business endpoints. Kept ahead of the public /businesses wildcard
               // so /businesses/me and /businesses/me/analytics/daily are never served publicly.
               .requestMatchers("/businesses/me", "/businesses/me/**").authenticated()

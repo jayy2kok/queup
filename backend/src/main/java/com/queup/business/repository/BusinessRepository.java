@@ -12,11 +12,17 @@ public interface BusinessRepository extends JpaRepository<Business, UUID> {
   /** Finds a business by its public URL slug. */
   Optional<Business> findBySlug(String slug);
 
+  /** Finds a business by its owner's phone number. */
+  Optional<Business> findByOwnerPhone(String ownerPhone);
+
   /** Finds a business by its owner's login email. */
   Optional<Business> findByOwnerEmail(String ownerEmail);
 
   /** Reports whether a business already uses the given slug. */
   boolean existsBySlug(String slug);
+
+  /** Reports whether a business already uses the given owner phone. */
+  boolean existsByOwnerPhone(String ownerPhone);
 
   /** Reports whether a business already uses the given owner email. */
   boolean existsByOwnerEmail(String ownerEmail);
@@ -24,6 +30,6 @@ public interface BusinessRepository extends JpaRepository<Business, UUID> {
   /** Public directory base feed: listed businesses, alphabetical. */
   List<Business> findByDirectoryListedTrueOrderByNameAsc();
 
-  /** Finds one of the owner's businesses, scoped by id and owner email. */
-  Optional<Business> findByIdAndOwnerEmail(UUID id, String ownerEmail);
+  /** Finds one of the owner's businesses, scoped by id and owner phone. */
+  Optional<Business> findByIdAndOwnerPhone(UUID id, String ownerPhone);
 }

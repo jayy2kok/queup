@@ -27,6 +27,7 @@ public final class BusinessMapper {
   static com.queup.api.model.Business toOwnerDto(Business business, List<Queue> queues) {
     return new com.queup.api.model.Business()
         .id(business.getId())
+        .ownerPhone(business.getOwnerPhone())
         .ownerEmail(business.getOwnerEmail())
         .name(business.getName())
         .category(business.getCategory())

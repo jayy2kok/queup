@@ -19,7 +19,7 @@ test.describe('Appointment check-in', () => {
     );
     expect(appointment.status).toBe('BOOKED');
 
-    await signInBusiness(page, shop.ownerEmail, shop.password);
+    await signInBusiness(page, shop.ownerPhone);
 
     // The Appointments & Analytics tab lists the booked appointment for the day.
     await page.getByRole('tab', { name: 'Appointments & Analytics' }).click();

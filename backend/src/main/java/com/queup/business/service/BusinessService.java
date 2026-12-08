@@ -146,13 +146,13 @@ public class BusinessService {
    * Returns the authenticated owner's business including its queues.
    *
    * @param businessId the authenticated business id.
-   * @param ownerEmail the authenticated owner email.
+   * @param ownerPhone the authenticated owner phone.
    * @return the owner business DTO with queues ordered by creation time.
    * @throws NotFoundException when the business does not belong to the owner.
    */
   @Transactional(readOnly = true)
-  public com.queup.api.model.Business getMyBusiness(UUID businessId, String ownerEmail) {
-    Business business = requireOwnedBusiness(businessId, ownerEmail);
+  public com.queup.api.model.Business getMyBusiness(UUID businessId, String ownerPhone) {
+    Business business = requireOwnedBusiness(businessId, ownerPhone);
     return BusinessMapper.toOwnerDto(
         business, queueRepository.findByBusinessIdOrderByCreatedAtAsc(business.getId()));
   }
@@ -164,7 +164,7 @@ public class BusinessService {
    * the request is rejected before any entity is mutated otherwise.
    *
    * @param businessId the authenticated business id.
-   * @param ownerEmail the authenticated owner email.
+   * @param ownerPhone the authenticated owner phone.
    * @param request the partial profile update.
    * @return the updated owner business DTO.
    * @throws NotFoundException when the business does not belong to the owner.
@@ -172,8 +172,8 @@ public class BusinessService {
    */
   @Transactional
   public com.queup.api.model.Business updateMyBusiness(
-      UUID businessId, String ownerEmail, BusinessUpdateRequest request) {
-    Business business = requireOwnedBusiness(businessId, ownerEmail);
+      UUID businessId, String ownerPhone, BusinessUpdateRequest request) {
+    Business business = requireOwnedBusiness(businessId, ownerPhone);
     validateGeofence(business, request);
     applyUpdates(business, request);
     businessRepository.save(business);
@@ -181,8 +181,14 @@ public class BusinessService {
         business, queueRepository.findByBusinessIdOrderByCreatedAtAsc(business.getId()));
   }
 
-  private Business requireOwnedBusiness(UUID businessId, String ownerEmail) {
-    return businessRepository.findByIdAndOwnerEmail(businessId, ownerEmail)
+  private Business requireOwnedBusiness(UUID businessId, String ownerPhone) {
+    if (ownerPhone != null && !ownerPhone.isBlank()) {
+      return businessRepository
+          .findByIdAndOwnerPhone(businessId, ownerPhone)
+          .orElseThrow(() -> new NotFoundException("Business not found."));
+    }
+    return businessRepository
+        .findById(businessId)
         .orElseThrow(() -> new NotFoundException("Business not found."));
   }
 

@@ -61,10 +61,10 @@ class SecurityCorsBlankOriginsIntegrationTest {
 
   @Test
   void proxiedSameOriginPostWithOriginHeaderIsNotRejectedByCorsFilter() throws Exception {
-    mockMvc.perform(post(BASE_PATH + "/auth/business/login").contextPath(BASE_PATH)
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/verify").contextPath(BASE_PATH)
             .header(HttpHeaders.ORIGIN, "http://localhost:5173")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"ownerEmail\": \"owner@example.com\", \"password\": \"wrong-password\"}"))
+            .content("{\"phone\": \"+919999000011\", \"code\": \"000000\"}"))
         .andExpect(status().isUnauthorized())
         .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
   }

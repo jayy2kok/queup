@@ -1,29 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
-import { fetchMyBusiness, loginBusiness, registerBusiness } from '@/lib/api/endpoints';
+import {
+  fetchMyBusiness,
+  logoutBusiness,
+  registerBusiness,
+  requestBusinessOtp,
+  verifyBusinessOtp,
+} from '@/lib/api/endpoints';
 import { getBusinessToken, setBusinessToken } from '@/lib/api/client';
 
 type Business = components['schemas']['Business'];
 type BusinessAuthResponse = components['schemas']['BusinessAuthResponse'];
-type LoginRequest = components['schemas']['LoginRequest'];
 type BusinessRegisterRequest = components['schemas']['BusinessRegisterRequest'];
 
 export interface BusinessAuthState {
-  /** Authenticated business (+ its queues), null until login/register succeeds. */
+  /** Authenticated business (+ its queues), null until OTP login/register succeeds. */
   business: Business | null;
-  /** True while the initial token check or a login/register request is in flight. */
+  /** True only while the initial cached-token check is in flight. */
   loading: boolean;
-  /** Machine-readable reason for the last auth failure, null on success. */
+  /** Human-readable reason for the last auth failure, null on success. */
   error: string | null;
 }
 
 /**
- * Business owner auth for the operator dashboard.
+ * Passwordless OTP auth for business owners on the operator dashboard.
  *
- * Unlike the customer OTP flow (HttpOnly cookie), business login/registration
- * returns a bearer JWT that the dashboard persists in localStorage (see
- * `client.getBusinessToken`). Every owner-only API call attaches it via
- * `apiFetchAuthenticated`.
+ * OTP verification or registration issues a bearer JWT cached client-side in
+ * `localStorage` (`queup.businessToken`). Every owner-only API call attaches
+ * it via `apiFetchAuthenticated`.
  */
 export function useBusinessAuth() {
   const [state, setState] = useState<BusinessAuthState>({
@@ -32,7 +36,7 @@ export function useBusinessAuth() {
     error: null,
   });
 
-  // Bootstrap: if a stored token exists, re-validate it and hydrate the business.
+  // Bootstrap: if a cached token exists, re-validate it and hydrate the business.
   useEffect(() => {
     let cancelled = false;
 
@@ -56,26 +60,47 @@ export function useBusinessAuth() {
       }
     }
 
-    // bootstrap is internally exception-safe; no .catch needed.
     bootstrap();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const login = useCallback(
-    async (
-      credentials: LoginRequest,
-    ): Promise<{ ok: true; auth: BusinessAuthResponse } | { ok: false; error: string }> => {
-      setState((prev) => ({ ...prev, loading: true, error: null }));
+  const clearError = useCallback(() => {
+    setState((prev) => (prev.error === null ? prev : { ...prev, error: null }));
+  }, []);
+
+  /** Request a one-time OTP for a business owner phone number. */
+  const sendOtp = useCallback(
+    async (phone: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+      setState((prev) => ({ ...prev, error: null }));
       try {
-        const auth = await loginBusiness(credentials);
+        await requestBusinessOtp({ phone });
+        return { ok: true };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Could not send the code';
+        setState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
+    },
+    [],
+  );
+
+  /** Verify the owner OTP and establish the business session. */
+  const verifyOtp = useCallback(
+    async (
+      phone: string,
+      code: string,
+    ): Promise<{ ok: true; auth: BusinessAuthResponse } | { ok: false; error: string }> => {
+      setState((prev) => ({ ...prev, error: null }));
+      try {
+        const auth = await verifyBusinessOtp({ phone, code });
         setBusinessToken(auth.accessToken);
         setState({ business: auth.business, loading: false, error: null });
         return { ok: true, auth };
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Invalid email or password';
-        setState((prev) => ({ ...prev, loading: false, error: message }));
+        const message = err instanceof Error ? err.message : 'Could not verify the code';
+        setState((prev) => ({ ...prev, error: message }));
         return { ok: false, error: message };
       }
     },
@@ -86,7 +111,7 @@ export function useBusinessAuth() {
     async (
       body: BusinessRegisterRequest,
     ): Promise<{ ok: true; auth: BusinessAuthResponse } | { ok: false; error: string }> => {
-      setState((prev) => ({ ...prev, loading: true, error: null }));
+      setState((prev) => ({ ...prev, error: null }));
       try {
         const auth = await registerBusiness(body);
         setBusinessToken(auth.accessToken);
@@ -94,7 +119,7 @@ export function useBusinessAuth() {
         return { ok: true, auth };
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Could not create the account';
-        setState((prev) => ({ ...prev, loading: false, error: message }));
+        setState((prev) => ({ ...prev, error: message }));
         return { ok: false, error: message };
       }
     },
@@ -102,9 +127,10 @@ export function useBusinessAuth() {
   );
 
   const logout = useCallback(() => {
+    logoutBusiness().catch(() => undefined);
     setBusinessToken(null);
     setState({ business: null, loading: false, error: null });
   }, []);
 
-  return { ...state, login, register, logout };
+  return { ...state, sendOtp, verifyOtp, register, logout, clearError };
 }

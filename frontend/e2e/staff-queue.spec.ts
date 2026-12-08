@@ -11,7 +11,7 @@ test.describe('Staff queue control deck', () => {
     const customerToken = await customerSession(phoneFor(stamp), 'Lena Doe');
     const token = await joinQueue(customerToken, queue.id, 'Lena Doe');
 
-    await signInBusiness(page, shop.ownerEmail, shop.password);
+    await signInBusiness(page, shop.ownerPhone);
 
     // Waiting token is on the board; the call-next hero is enabled.
     await expect(page.getByRole('tab', { name: /Waiting List \(1\)/ })).toBeVisible();

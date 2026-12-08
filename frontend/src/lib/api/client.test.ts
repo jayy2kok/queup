@@ -92,7 +92,7 @@ describe('customer token storage', () => {
 });
 
 describe('apiFetch credentials and authorization', () => {
-  it('uses same-origin credentials and no bearer token when the API is same-origin', async () => {
+  it('uses same-origin credentials and attaches the cached customer bearer token', async () => {
     const client = await loadClient('');
     client.setCustomerToken('stored-token');
     const fetchMock = installFetch();
@@ -101,6 +101,18 @@ describe('apiFetch credentials and authorization', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/auth/me');
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.credentials).toBe('same-origin');
+    expect(requestHeaders(fetchMock).get('Authorization')).toBe('Bearer stored-token');
+  });
+
+  it('uses same-origin credentials with no Authorization header when no token is cached', async () => {
+    const client = await loadClient('');
+    const fetchMock = installFetch();
+
+    await client.apiFetch('/auth/me');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.credentials).toBe('same-origin');
     expect(requestHeaders(fetchMock).get('Authorization')).toBeNull();
@@ -144,8 +156,8 @@ describe('apiFetch credentials and authorization', () => {
     expect(requestHeaders(fetchMock).get('Authorization')).toBeNull();
   });
 
-  it('clears the stored customer token on a cross-origin 401', async () => {
-    const client = await loadClient('https://api.example.com');
+  it('clears the cached customer token on a 401', async () => {
+    const client = await loadClient('');
     client.setCustomerToken('stale-jwt');
     const fetchMock = vi
       .fn()

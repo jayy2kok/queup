@@ -28,7 +28,7 @@ servers:
     description: QueUp API v1 base path (behind the nginx /api proxy)
 tags:
   - name: auth
-    description: Customer OTP login and business owner authentication.
+    description: Passwordless OTP authentication for customers and business owners.
   - name: businesses
     description: Public business directory, shop profiles, and business self-management.
   - name: queues
@@ -118,8 +118,8 @@ paths:
     post:
       tags: [auth]
       operationId: logout
-      summary: Log out the current customer
-      description: Revokes the current session and clears the queup_session cookie.
+      summary: Log out the current authenticated session
+      description: Revokes the current customer or business session and clears the queup_session cookie.
       security:
         - sessionCookie: []
         - bearerAuth: []
@@ -128,11 +128,60 @@ paths:
           description: Session revoked and the queup_session cookie cleared.
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /auth/business/otp/request:
+    post:
+      tags: [auth]
+      operationId: requestBusinessOtp
+      summary: Request a one-time password for business owner login or registration
+      description: >-
+        Sends a 6-digit OTP to the business owner's phone via the configured SMS/WhatsApp gateway.
+        Rate-limited per phone and IP address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequest'
+      responses:
+        '202':
+          description: OTP accepted and dispatched. No response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/business/otp/verify:
+    post:
+      tags: [auth]
+      operationId: verifyBusinessOtp
+      summary: Verify an OTP and log in as a business owner
+      description: >-
+        Validates the 6-digit OTP for an existing business owner phone and returns a Bearer JWT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessOtpVerifyRequest'
+      responses:
+        '200':
+          description: OTP verified and business access token issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessAuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidOtp'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/OtpLocked'
   /auth/business/register:
     post:
       tags: [auth]
       operationId: registerBusiness
-      summary: Register a new business owner account
+      summary: Register a new business owner account with phone OTP
       requestBody:
         required: true
         content:
@@ -148,28 +197,10 @@ paths:
                 $ref: '#/components/schemas/BusinessAuthResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-  /auth/business/login:
-    post:
-      tags: [auth]
-      operationId: loginBusiness
-      summary: Log in as a business owner
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LoginRequest'
-      responses:
-        '200':
-          description: Credentials accepted and an access token issued.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BusinessAuthResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/InvalidCredentials'
+          $ref: '#/components/responses/InvalidOtp'
+        '429':
+          $ref: '#/components/responses/OtpLocked'
   /businesses:
     get:
       tags: [businesses]
@@ -1061,14 +1092,18 @@ components:
     Business:
       type: object
       description: A business (shop) entity, including owner-only fields.
-      required: [id, ownerEmail, name, category, slug, address, geofenceEnabled, directoryListed, createdAt, updatedAt]
+      required: [id, ownerPhone, name, category, slug, address, geofenceEnabled, directoryListed, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-        ownerEmail:
+        ownerPhone:
           type: string
+          description: Verified owner phone number in E.164 format.
+        ownerEmail:
+          type: [string, 'null']
           format: email
+          description: Optional owner contact email.
         name:
           type: string
         category:
@@ -1185,15 +1220,20 @@ components:
           format: int32
     BusinessRegisterRequest:
       type: object
-      required: [ownerEmail, password, name, category, slug, address]
+      required: [ownerPhone, code, name, category, slug, address]
       properties:
+        ownerPhone:
+          type: string
+          pattern: '^\+91\d{10}$'
+          description: Owner phone number in +91 E.164 format.
+        code:
+          type: string
+          pattern: '^\d{6}$'
+          description: The 6-digit OTP sent to ownerPhone.
         ownerEmail:
           type: string
           format: email
-        password:
-          type: string
-          minLength: 8
-          writeOnly: true
+          description: Optional owner contact email.
         name:
           type: string
         category:
@@ -1241,16 +1281,18 @@ components:
           format: int32
         directoryListed:
           type: boolean
-    LoginRequest:
+    BusinessOtpVerifyRequest:
       type: object
-      required: [ownerEmail, password]
+      required: [phone, code]
       properties:
-        ownerEmail:
+        phone:
           type: string
-          format: email
-        password:
+          pattern: '^\+91\d{10}$'
+          description: Owner phone number in +91 E.164 format.
+        code:
           type: string
-          format: password
+          pattern: '^\d{6}$'
+          description: The 6-digit OTP.
     Queue:
       type: object
       required: [id, businessId, name, prefix, isOpen, avgServiceSec, notifyAheadCount, createdAt, updatedAt]
@@ -1576,15 +1618,15 @@ components:
       properties:
         phone:
           type: string
-          pattern: '^\+[1-9]\d{1,14}$'
-          description: Customer phone number in E.164 format.
+          pattern: '^\+91\d{10}$'
+          description: Customer phone number in +91 E.164 format.
     OtpVerifyRequest:
       type: object
       required: [phone, code]
       properties:
         phone:
           type: string
-          pattern: '^\+[1-9]\d{1,14}$'
+          pattern: '^\+91\d{10}$'
         code:
           type: string
           pattern: '^\d{6}$'
