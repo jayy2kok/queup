@@ -36,4 +36,5 @@ COPY --from=builder /workspace/backend/target/queup-api-*.jar /app/app.jar
 USER queup
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+# Honor the container cgroup memory limit (Coolify) and allow JAVA_OPTS overrides.
+ENTRYPOINT ["sh", "-c", "exec java -XX:MaxRAMPercentage=75.0 ${JAVA_OPTS:-} -jar /app/app.jar"]

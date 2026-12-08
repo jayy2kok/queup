@@ -5,9 +5,13 @@ import com.queup.config.security.QueUpAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -17,6 +21,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -26,6 +33,10 @@ import tools.jackson.databind.ObjectMapper;
  * patterns below are relative to the API root. The permit list mirrors the operations the
  * {@code openapi.yaml} contract declares unauthenticated; everything else requires a session
  * cookie or bearer JWT installed by {@link QueUpAuthenticationFilter}.
+ *
+ * <p>Cross-origin browsers are admitted only for the origins configured in
+ * {@code queup.cors.allowed-origins}; the API-docs surface is only public while
+ * {@code queup.api-docs.enabled} is true (disabled by the prod profile).
  */
 @Configuration
 @EnableWebSecurity
@@ -34,18 +45,59 @@ public class SecurityConfig {
 
   private final QueUpAuthenticationFilter queUpAuthenticationFilter;
   private final ObjectMapper objectMapper;
+  private final List<String> allowedOrigins;
+  private final boolean apiDocsEnabled;
 
-  /** Creates the security configuration with its JWT filter and JSON error mapper. */
+  /**
+   * Creates the security configuration with its JWT filter and cross-origin/API-docs tunables.
+   *
+   * @param queUpAuthenticationFilter installs the session/bearer principal before authorization.
+   * @param objectMapper serializes the contract's JSON error responses.
+   * @param allowedOrigins comma-separated allowed CORS origins (blank disables cross-origin).
+   * @param apiDocsEnabled whether the Swagger UI / OpenAPI endpoints are publicly reachable.
+   */
   public SecurityConfig(
-      QueUpAuthenticationFilter queUpAuthenticationFilter, ObjectMapper objectMapper) {
+      QueUpAuthenticationFilter queUpAuthenticationFilter,
+      ObjectMapper objectMapper,
+      @Value("${queup.cors.allowed-origins:}") String allowedOrigins,
+      @Value("${queup.api-docs.enabled:true}") boolean apiDocsEnabled) {
     this.queUpAuthenticationFilter = queUpAuthenticationFilter;
     this.objectMapper = objectMapper;
+    this.allowedOrigins = parseOrigins(allowedOrigins);
+    this.apiDocsEnabled = apiDocsEnabled;
   }
 
   /** BCrypt hashes business owner passwords and the OTP codes stored by the auth module. */
   @Bean
   PasswordEncoder passwordEncoder() {
     return new BCryptPasswordEncoder();
+  }
+
+  /**
+   * Builds the cross-origin policy for the API.
+   *
+   * <p>When {@code queup.cors.allowed-origins} is blank the configuration registers no allowed
+   * origins, which keeps the same-origin reverse-proxy deployments unaffected and rejects every
+   * cross-origin request. When origins are configured, credentials (the session cookie) are
+   * allowed so a cross-site frontend can authenticate.
+   *
+   * @return the servlet CORS configuration source consumed by Spring Security.
+   */
+  @Bean
+  CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration configuration = new CorsConfiguration();
+    if (!allowedOrigins.isEmpty()) {
+      configuration.setAllowedOriginPatterns(allowedOrigins);
+      configuration.setAllowCredentials(true);
+      configuration.setAllowedMethods(
+          List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
+      configuration.setAllowedHeaders(
+          List.of("Authorization", "Content-Type", "Accept", "Last-Event-ID"));
+      configuration.setMaxAge(3600L);
+    }
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", configuration);
+    return source;
   }
 
   /**
@@ -63,35 +115,44 @@ public class SecurityConfig {
     http
         // CSRF protection is unnecessary for a stateless, token-based API.
         .csrf(AbstractHttpConfigurer::disable)
+        // Apply the CORS policy above to every request before authorization.
+        .cors(Customizer.withDefaults())
         .sessionManagement(session ->
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(requests -> requests
-            // Liveness and readiness probes used by Docker health checks, plus the
-            // interactive API documentation surface (dev/pilot; revisit in production).
-            .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-            .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
-                "/openapi.yaml").permitAll()
-            // The error dispatch used for unhandled paths, so anonymous callers to
-            // non-existent endpoints get a clean 404 rather than a misleading 403.
-            .requestMatchers("/error").permitAll()
-            // Public auth entry points: OTP login and business credentials. /auth/me and
-            // /auth/logout are authenticated (they carry no matcher) and stay protected.
-            .requestMatchers(org.springframework.http.HttpMethod.POST,
-                "/auth/otp/request", "/auth/otp/verify",
-                "/auth/business/register", "/auth/business/login").permitAll()
-            // Owner-only business endpoints. Kept ahead of the public /businesses wildcard
-            // so /businesses/me and /businesses/me/analytics/daily are never served publicly.
-            .requestMatchers("/businesses/me", "/businesses/me/**").authenticated()
-            // Public shop directory, public shop profile by slug, and appointment slot
-            // availability (GET only, matching the contract's read-only intent).
-            .requestMatchers(org.springframework.http.HttpMethod.GET,
-                "/businesses", "/businesses/*", "/businesses/*/slots").permitAll()
-            // Public, PII-masked Now Serving TV board. The customer queue stream
-            // (/queues/*/stream) requires a session per the contract and is not listed here.
-            .requestMatchers(org.springframework.http.HttpMethod.GET, "/tv/*/stream").permitAll()
-            // Everything else (business self-service, queues, tokens, appointments,
-            // analytics, customer SSE stream) needs a session or bearer token.
-            .anyRequest().authenticated())
+        .authorizeHttpRequests(requests -> {
+          // Liveness and readiness probes used by Docker health checks.
+          requests.requestMatchers("/actuator/health", "/actuator/info").permitAll();
+          // The interactive API documentation surface is only public when enabled; the
+          // prod profile turns it off so the contract is never exposed to the internet.
+          if (apiDocsEnabled) {
+            requests
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
+                    "/openapi.yaml")
+                .permitAll();
+          }
+          requests
+              // The error dispatch used for unhandled paths, so anonymous callers to
+              // non-existent endpoints get a clean 404 rather than a misleading 403.
+              .requestMatchers("/error").permitAll()
+              // Public auth entry points: OTP login and business credentials. /auth/me and
+              // /auth/logout are authenticated (they carry no matcher) and stay protected.
+              .requestMatchers(org.springframework.http.HttpMethod.POST,
+                  "/auth/otp/request", "/auth/otp/verify",
+                  "/auth/business/register", "/auth/business/login").permitAll()
+              // Owner-only business endpoints. Kept ahead of the public /businesses wildcard
+              // so /businesses/me and /businesses/me/analytics/daily are never served publicly.
+              .requestMatchers("/businesses/me", "/businesses/me/**").authenticated()
+              // Public shop directory, public shop profile by slug, and appointment slot
+              // availability (GET only, matching the contract's read-only intent).
+              .requestMatchers(org.springframework.http.HttpMethod.GET,
+                  "/businesses", "/businesses/*", "/businesses/*/slots").permitAll()
+              // Public, PII-masked Now Serving TV board. The customer queue stream
+              // (/queues/*/stream) requires a session per the contract and is not listed here.
+              .requestMatchers(org.springframework.http.HttpMethod.GET, "/tv/*/stream").permitAll()
+              // Everything else (business self-service, queues, tokens, appointments,
+              // analytics, customer SSE stream) needs a session or bearer token.
+              .anyRequest().authenticated();
+        })
         // Emit the contract's JSON ErrorResponse instead of Spring's default HTML 403.
         .exceptionHandling(exceptions -> exceptions
             .authenticationEntryPoint((request, response, authFailure) ->
@@ -103,6 +164,16 @@ public class SecurityConfig {
         // Install the JWT/session reader ahead of the standard authentication entry point.
         .addFilterBefore(queUpAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
     return http.build();
+  }
+
+  private static List<String> parseOrigins(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return List.of();
+    }
+    return Arrays.stream(raw.split(","))
+        .map(String::trim)
+        .filter(origin -> !origin.isEmpty())
+        .toList();
   }
 
   private void writeError(

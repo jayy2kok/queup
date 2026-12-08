@@ -1,0 +1,21 @@
+# Production profile overrides (activate with SPRING_PROFILES_ACTIVE=prod).
+#
+# The deployment target is a cross-site frontend (Vercel) talking to this API
+# (Coolify), so the session cookie must be SameSite=None; Secure. API docs are
+# disabled so the contract surface is never reachable from the public internet.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+queup:
+  api-docs:
+    enabled: false
+  session-cookie:
+    secure: true
+    same-site: ${QUEUP_COOKIE_SAME_SITE:None}
+
+logging:
+  level:
+    com.queup: INFO
