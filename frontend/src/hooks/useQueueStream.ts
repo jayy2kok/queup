@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
+import { buildApiUrl } from '@/lib/api/client';
 import { connectSse, type SseConnectionState } from '@/lib/sse';
 
 type QueueSnapshot = components['schemas']['QueueSnapshot'];
@@ -39,7 +40,7 @@ export function useQueueStream(queueId: string | null, token?: string | null): Q
     }
 
     const handle = connectSse({
-      url: `/api/v1/queues/${encodeURIComponent(queueId)}/stream`,
+      url: buildApiUrl(`/queues/${encodeURIComponent(queueId)}/stream`),
       eventName: 'queue.snapshot',
       token,
       onEvent: (payload) => {

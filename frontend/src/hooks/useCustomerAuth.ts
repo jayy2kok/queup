@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
 import { fetchMe, logout, requestOtp, verifyOtp } from '@/lib/api/endpoints';
+import { isCrossOriginApi, setCustomerToken } from '@/lib/api/client';
 
 type CustomerProfile = components['schemas']['CustomerProfile'];
 type AuthResponse = components['schemas']['AuthResponse'];
@@ -21,9 +22,12 @@ export interface CustomerAuthState {
 /**
  * Customer OTP auth — the queup one-time-login flow.
  *
- * Auth is HttpOnly-cookie based (see `endpoints.requestOtp`/`verifyOtp`); the
- * access token never touches localStorage. The remembered name for one-tap
- * joins is the only customer data kept in localStorage.
+ * Auth is HttpOnly-cookie based (see `endpoints.requestOtp`/`verifyOtp`). In a
+ * same-origin build the access token never touches localStorage. Cross-origin
+ * builds (Vercel -> Coolify) additionally mirror the access token to
+ * localStorage (`queup.customerToken`) as a bearer fallback for browsers that
+ * block third-party cookies. The remembered name for one-tap joins is the only
+ * other customer data kept in localStorage.
  */
 export function useCustomerAuth() {
   const [state, setState] = useState<CustomerAuthState>({
@@ -55,6 +59,9 @@ export function useCustomerAuth() {
         }
       } catch {
         if (!cancelled) {
+          if (isCrossOriginApi()) {
+            setCustomerToken(null);
+          }
           setState((prev) => ({ ...prev, customer: null, loading: false }));
         }
       }
@@ -103,6 +110,9 @@ export function useCustomerAuth() {
           displayName: displayName || undefined,
         };
         const auth = await verifyOtp(body);
+        if (isCrossOriginApi()) {
+          setCustomerToken(auth.accessToken);
+        }
         setState((prev) => ({
           ...prev,
           customer: auth.customer,
@@ -132,6 +142,9 @@ export function useCustomerAuth() {
       await logout();
     } catch {
       // Best-effort: clear local state even if the server call fails.
+    }
+    if (isCrossOriginApi()) {
+      setCustomerToken(null);
     }
     try {
       // Forget the remembered name too — a shared device shouldn't offer the

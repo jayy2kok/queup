@@ -10,6 +10,7 @@
  *    send (no header support). Implements reconnect with backoff and replays
  *    `Last-Event-ID` the same way the contract expects.
  */
+import { isCrossOriginApi } from './api/client';
 
 export type SseConnectionState = 'connected' | 'connecting' | 'reconnecting';
 
@@ -20,6 +21,8 @@ export interface ConnectSseOptions {
   eventName: string;
   /** Business bearer token; when present the stream is opened with fetch + header. */
   token?: string | null;
+  /** Send cookies on the `EventSource` transport (implied when cross-origin). */
+  withCredentials?: boolean;
   /** Callback for every parsed payload of `eventName`. */
   onEvent: (payload: unknown) => void;
   /** Optional connection-state observer (for "LIVE" / "reconnecting…" pills). */
@@ -38,7 +41,10 @@ const MAX_BACKOFF_MS = 8000;
 /* ------------------------------------------------------------------ */
 
 function openEventSourceStream(options: ConnectSseOptions): SseHandle {
-  const source = new EventSource(options.url);
+  const source =
+    options.withCredentials || isCrossOriginApi()
+      ? new EventSource(options.url, { withCredentials: true })
+      : new EventSource(options.url);
 
   source.onopen = () => options.onStateChange?.('connected');
   source.onerror = () => options.onStateChange?.('reconnecting');
@@ -117,7 +123,7 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
     try {
       const response = await fetch(options.url, {
         headers,
-        credentials: 'same-origin',
+        credentials: isCrossOriginApi() ? 'include' : 'same-origin',
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
