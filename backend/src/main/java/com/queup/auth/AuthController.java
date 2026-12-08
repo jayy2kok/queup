@@ -6,6 +6,7 @@ import com.queup.api.model.BusinessAuthResponse;
 import com.queup.api.model.BusinessOtpVerifyRequest;
 import com.queup.api.model.BusinessRegisterRequest;
 import com.queup.api.model.CustomerProfile;
+import com.queup.api.model.CustomerProfileUpdateRequest;
 import com.queup.api.model.OtpRequest;
 import com.queup.api.model.OtpVerifyRequest;
 import com.queup.auth.repository.CustomerProfileRepository;
@@ -78,15 +79,7 @@ public class AuthController implements AuthApi {
             otpVerifyRequest.getPhone(),
             otpVerifyRequest.getCode(),
             otpVerifyRequest.getDisplayName());
-    AuthResponse body =
-        new AuthResponse()
-            .accessToken(result.accessToken())
-            .tokenType(AuthResponse.TokenTypeEnum.BEARER)
-            .expiresIn(jwtService.getCustomerTtl().toSeconds())
-            .customer(AuthMappers.customerProfile(result.customer()));
-    return ResponseEntity.ok()
-        .header(HttpHeaders.SET_COOKIE, result.sessionCookie().toString())
-        .body(body);
+    return toCustomerAuthResponse(result);
   }
 
   @Override
@@ -97,6 +90,29 @@ public class AuthController implements AuthApi {
             .findById(principal.id())
             .orElseThrow(() -> new NotFoundException("Customer profile not found."));
     return ResponseEntity.ok(AuthMappers.customerProfile(customer));
+  }
+
+  @Override
+  public ResponseEntity<AuthResponse> updateMe(
+      @Valid @RequestBody CustomerProfileUpdateRequest customerProfileUpdateRequest) {
+    CustomerPrincipal principal = Principals.customer();
+    OtpService.OtpVerificationResult result =
+        otpService.updateDisplayName(
+            principal.id(), customerProfileUpdateRequest.getDisplayName());
+    return toCustomerAuthResponse(result);
+  }
+
+  private ResponseEntity<AuthResponse> toCustomerAuthResponse(
+      OtpService.OtpVerificationResult result) {
+    AuthResponse body =
+        new AuthResponse()
+            .accessToken(result.accessToken())
+            .tokenType(AuthResponse.TokenTypeEnum.BEARER)
+            .expiresIn(jwtService.getCustomerTtl().toSeconds())
+            .customer(AuthMappers.customerProfile(result.customer()));
+    return ResponseEntity.ok()
+        .header(HttpHeaders.SET_COOKIE, result.sessionCookie().toString())
+        .body(body);
   }
 
   @Override

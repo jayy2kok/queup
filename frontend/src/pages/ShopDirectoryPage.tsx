@@ -98,7 +98,7 @@ export function parseQueUpQrRoute(rawValue: string): string | null {
  */
 export default function ShopDirectoryPage() {
   const navigate = useNavigate();
-  const { customer, loading: authLoading, logout } = useCustomerAuth();
+  const { customer, loading: authLoading, logout, updateDisplayName } = useCustomerAuth();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -277,6 +277,8 @@ export default function ShopDirectoryPage() {
     <div className={styles.screen}>
       <AppHeader
         identity={identityLabel ? `Hi, ${identityLabel}` : null}
+        currentName={customer?.displayName ?? ''}
+        onUpdateName={customer ? updateDisplayName : undefined}
         onSignOut={customer ? handleSignOut : undefined}
         signInTo={!authLoading && !customer ? '/login?returnTo=/' : undefined}
       />

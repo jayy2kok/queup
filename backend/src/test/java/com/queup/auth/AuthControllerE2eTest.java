@@ -113,8 +113,43 @@ class AuthControllerE2eTest {
         .andExpect(jsonPath("$.phone").value(phone))
         .andExpect(jsonPath("$.displayName").value("Rina"));
 
+    MvcResult updatedResult =
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put(BASE_PATH + "/auth/me").contextPath(BASE_PATH)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(APPLICATION_JSON)
+                .content("{\"displayName\":\"Rina Sharma\"}"))
+            .andExpect(status().isOk())
+            .andExpect(header().exists(HttpHeaders.SET_COOKIE))
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.customer.displayName").value("Rina Sharma"))
+            .andReturn();
+    String updatedToken = JsonPath.read(
+        updatedResult.getResponse().getContentAsString(), "$.accessToken");
+
+    mockMvc.perform(get(BASE_PATH + "/auth/me").contextPath(BASE_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + updatedToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.displayName").value("Rina Sharma"));
+
+    mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .put(BASE_PATH + "/auth/me").contextPath(BASE_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + updatedToken)
+            .contentType(APPLICATION_JSON)
+            .content("{\"displayName\":\"12345\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+    mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .put(BASE_PATH + "/auth/me").contextPath(BASE_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + updatedToken)
+            .contentType(APPLICATION_JSON)
+            .content("{\"displayName\":\"Maya@Patel\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
     mockMvc.perform(post(BASE_PATH + "/auth/logout").contextPath(BASE_PATH)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + updatedToken))
         .andExpect(status().isNoContent())
         .andExpect(header().exists(HttpHeaders.SET_COOKIE));
   }

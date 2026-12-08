@@ -4,7 +4,9 @@ import com.queup.auth.entity.CustomerProfile;
 import com.queup.auth.entity.OtpVerification;
 import com.queup.auth.repository.CustomerProfileRepository;
 import com.queup.auth.repository.OtpVerificationRepository;
+import com.queup.common.error.BadRequestException;
 import com.queup.common.error.InvalidOtpException;
+import com.queup.common.error.NotFoundException;
 import com.queup.common.error.OtpLockedException;
 import com.queup.common.error.RateLimitException;
 import com.queup.config.security.JwtService;
@@ -18,6 +20,8 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,6 +51,12 @@ public class OtpService {
 
   /** Sliding window over which the phone request budget applies. */
   public static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(10);
+
+  /** Maximum length of a customer display name. */
+  public static final int MAX_DISPLAY_NAME_LENGTH = 35;
+
+  private static final Pattern VALID_DISPLAY_NAME = Pattern.compile("^[A-Za-z0-9 ]+$");
+  private static final Pattern DIGITS_AND_SPACES_ONLY = Pattern.compile("^[0-9 ]+$");
 
   /** Profiles allowed to use the fixed {@code queup.otp.dev-code} test/demo code. */
   private static final Set<String> DEV_CODE_PROFILES = Set.of("dev", "e2e");
@@ -141,8 +151,55 @@ public class OtpService {
    */
   @Transactional(noRollbackFor = {InvalidOtpException.class, OtpLockedException.class})
   public OtpVerificationResult verifyOtp(String phone, String code, String displayName) {
+    String validatedName =
+        displayName == null || displayName.isBlank()
+            ? null
+            : validateRequiredDisplayName(displayName);
     verifyCode(phone, code);
-    CustomerProfile customer = upsertCustomer(phone, displayName);
+    CustomerProfile customer = upsertCustomer(phone, validatedName);
+    return issueCustomerSession(customer);
+  }
+
+  /**
+   * Updates the authenticated customer's display name and re-issues their session JWT/cookie so
+   * subsequent joins reflect the updated name.
+   *
+   * @param customerId the authenticated customer id.
+   * @param displayName the mandatory new display name (1-35 letters/numbers/spaces, not digits).
+   * @return the refreshed access token, session cookie, and saved customer profile.
+   * @throws BadRequestException when {@code displayName} violates the name rules.
+   * @throws NotFoundException when the customer profile no longer exists.
+   */
+  @Transactional
+  public OtpVerificationResult updateDisplayName(UUID customerId, String displayName) {
+    String validated = validateRequiredDisplayName(displayName);
+    CustomerProfile customer =
+        customerProfileRepository
+            .findById(customerId)
+            .orElseThrow(() -> new NotFoundException("Customer profile not found."));
+    customer.setDisplayName(validated);
+    CustomerProfile saved = customerProfileRepository.save(customer);
+    return issueCustomerSession(saved);
+  }
+
+  private static String validateRequiredDisplayName(String displayName) {
+    String trimmed = displayName == null ? "" : displayName.trim();
+    if (trimmed.isEmpty()) {
+      throw new BadRequestException("Please enter your name.");
+    }
+    if (trimmed.length() > MAX_DISPLAY_NAME_LENGTH) {
+      throw new BadRequestException("Name cannot be longer than 35 characters.");
+    }
+    if (!VALID_DISPLAY_NAME.matcher(trimmed).matches()) {
+      throw new BadRequestException("Name can only contain letters, numbers, and spaces.");
+    }
+    if (DIGITS_AND_SPACES_ONLY.matcher(trimmed).matches()) {
+      throw new BadRequestException("Name cannot contain only numbers.");
+    }
+    return trimmed;
+  }
+
+  private OtpVerificationResult issueCustomerSession(CustomerProfile customer) {
     String accessToken =
         jwtService.issueCustomerToken(
             customer.getId(), customer.getPhone(), customer.getDisplayName());

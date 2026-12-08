@@ -13,6 +13,7 @@ import com.queup.auth.entity.CustomerProfile;
 import com.queup.auth.entity.OtpVerification;
 import com.queup.auth.repository.CustomerProfileRepository;
 import com.queup.auth.repository.OtpVerificationRepository;
+import com.queup.common.error.BadRequestException;
 import com.queup.common.error.InvalidOtpException;
 import com.queup.common.error.OtpLockedException;
 import com.queup.common.error.RateLimitException;
@@ -230,6 +231,43 @@ class OtpServiceTest {
     e2eService.requestOtp(PHONE, "1.2.3.4");
 
     assertThat(dispatchedOutbound().params().get("code")).isEqualTo(DEV_CODE);
+  }
+
+  @Test
+  void updateDisplayNameTrimsSavesAndReissuesSessionToken() {
+    UUID customerId = UUID.randomUUID();
+    CustomerProfile existing = new CustomerProfile();
+    existing.setId(customerId);
+    existing.setPhone(PHONE);
+    existing.setDisplayName("Old Name");
+
+    when(customerProfileRepository.findById(customerId)).thenReturn(Optional.of(existing));
+    when(customerProfileRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(jwtService.issueCustomerToken(customerId, PHONE, "Maya Patel")).thenReturn("fresh-jwt");
+    when(sessionCookieService.create("fresh-jwt"))
+        .thenReturn(ResponseCookie.from("queup_session", "fresh-jwt").build());
+
+    OtpService.OtpVerificationResult result =
+        otpService.updateDisplayName(customerId, "  Maya Patel  ");
+
+    assertThat(result.customer().getDisplayName()).isEqualTo("Maya Patel");
+    assertThat(result.accessToken()).isEqualTo("fresh-jwt");
+    verify(jwtService).issueCustomerToken(customerId, PHONE, "Maya Patel");
+  }
+
+  @Test
+  void updateDisplayNameRejectsBlankDigitsOnlySpecialCharsAndTooLongNames() {
+    UUID customerId = UUID.randomUUID();
+
+    assertThatThrownBy(() -> otpService.updateDisplayName(customerId, "   "))
+        .isInstanceOf(BadRequestException.class);
+    assertThatThrownBy(() -> otpService.updateDisplayName(customerId, "123456"))
+        .isInstanceOf(BadRequestException.class);
+    assertThatThrownBy(() -> otpService.updateDisplayName(customerId, "Maya@Patel"))
+        .isInstanceOf(BadRequestException.class);
+    assertThatThrownBy(() -> otpService.updateDisplayName(customerId, "A".repeat(36)))
+        .isInstanceOf(BadRequestException.class);
+    verify(customerProfileRepository, never()).save(any());
   }
 
   private void allowRequests() {

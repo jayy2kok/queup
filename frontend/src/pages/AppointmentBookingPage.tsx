@@ -109,7 +109,13 @@ function isUpcomingSlot(slot: AppointmentSlot): boolean {
  */
 export default function AppointmentBookingPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { rememberedName, customer, loading: authLoading, logout } = useCustomerAuth();
+  const {
+    rememberedName,
+    customer,
+    loading: authLoading,
+    logout,
+    updateDisplayName,
+  } = useCustomerAuth();
   const initialDateRef = useRef<string>(toLocalIsoDate(new Date()));
   const userSelectedServiceRef = useRef(false);
   const [dateOptions] = useState(buildDateOptions);
@@ -336,6 +342,8 @@ export default function AppointmentBookingPage() {
       <AppHeader
         backTo={shopBackLink}
         identity={customer ? `Hi, ${customer.displayName || 'Verified'}` : null}
+        currentName={customer?.displayName ?? ''}
+        onUpdateName={customer ? updateDisplayName : undefined}
         onSignOut={
           customer && logout
             ? () => {
