@@ -234,12 +234,25 @@ function formatCoordinates(
   return `${Math.abs(latitude).toFixed(4)}° ${latDir}, ${Math.abs(longitude).toFixed(4)}° ${lngDir}`;
 }
 
+/** Parse a coordinate input, returning null when blank, non-numeric or out of range. */
+function parseCoordinate(value: string, min: number, max: number): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    return null;
+  }
+  return parsed;
+}
+
 interface TextFieldProps {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'tel';
+  type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'tel' | 'time';
   placeholder?: string;
   required?: boolean;
   inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email';
@@ -506,15 +519,31 @@ interface QueueSettingsFormProps {
   onSaved: () => Promise<unknown>;
 }
 
-function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
+export function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
   const [name, setName] = useState(queue.name);
   const [prefix, setPrefix] = useState(queue.prefix);
   const [isOpen, setIsOpen] = useState(queue.isOpen);
   const [avgServiceSec, setAvgServiceSec] = useState(String(queue.avgServiceSec));
   const [notifyAheadCount, setNotifyAheadCount] = useState(String(queue.notifyAheadCount));
+  const [appointmentSlotMinutes, setAppointmentSlotMinutes] = useState(
+    queue.appointmentSlotMinutes && queue.appointmentSlotMinutes > 0
+      ? String(queue.appointmentSlotMinutes)
+      : '',
+  );
+  const [appointmentOpenTime, setAppointmentOpenTime] = useState(
+    queue.appointmentOpenTime ?? '09:00',
+  );
+  const [appointmentCloseTime, setAppointmentCloseTime] = useState(
+    queue.appointmentCloseTime ?? '18:00',
+  );
+  const [appointmentCapacity, setAppointmentCapacity] = useState(
+    String(queue.appointmentCapacity ?? 1),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+
+  const appointmentsEnabled = Number(appointmentSlotMinutes) > 0;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -522,14 +551,30 @@ function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
     event.stopPropagation();
     const avg = Number(avgServiceSec);
     const notify = Number(notifyAheadCount);
+    const slotMinutes =
+      appointmentSlotMinutes.trim() === '' ? 0 : Math.round(Number(appointmentSlotMinutes));
+    const capacity =
+      appointmentCapacity.trim() === '' ? 1 : Math.round(Number(appointmentCapacity));
     if (
       name.trim() === '' ||
       prefix.trim() === '' ||
       !Number.isFinite(avg) ||
-      !Number.isFinite(notify)
+      !Number.isFinite(notify) ||
+      !Number.isFinite(slotMinutes) ||
+      slotMinutes < 0
     ) {
       setError('Enter a name, a prefix and valid timing values.');
       return;
+    }
+    if (slotMinutes > 0) {
+      if (!Number.isFinite(capacity) || capacity < 1) {
+        setError('Bookings per slot must be at least 1.');
+        return;
+      }
+      if (appointmentOpenTime >= appointmentCloseTime) {
+        setError('Appointment open time must be before close time.');
+        return;
+      }
     }
     setSaving(true);
     setError(null);
@@ -541,6 +586,14 @@ function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
         isOpen,
         avgServiceSec: Math.round(avg),
         notifyAheadCount: Math.round(notify),
+        appointmentSlotMinutes: slotMinutes,
+        ...(slotMinutes > 0
+          ? {
+              appointmentOpenTime,
+              appointmentCloseTime,
+              appointmentCapacity: capacity,
+            }
+          : {}),
       });
       await onSaved();
       setSaved(true);
@@ -584,6 +637,41 @@ function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
           value={notifyAheadCount}
           onChange={setNotifyAheadCount}
         />
+        <TextField
+          id={`queue-appt-slot-${queue.id}`}
+          label="Appointment slot (min)"
+          type="number"
+          min={0}
+          value={appointmentSlotMinutes}
+          onChange={setAppointmentSlotMinutes}
+          placeholder="0 = off"
+        />
+        {appointmentsEnabled ? (
+          <>
+            <TextField
+              id={`queue-appt-open-${queue.id}`}
+              label="Open time"
+              type="time"
+              value={appointmentOpenTime}
+              onChange={setAppointmentOpenTime}
+            />
+            <TextField
+              id={`queue-appt-close-${queue.id}`}
+              label="Close time"
+              type="time"
+              value={appointmentCloseTime}
+              onChange={setAppointmentCloseTime}
+            />
+            <TextField
+              id={`queue-appt-capacity-${queue.id}`}
+              label="Bookings / slot"
+              type="number"
+              min={1}
+              value={appointmentCapacity}
+              onChange={setAppointmentCapacity}
+            />
+          </>
+        ) : null}
       </div>
       <label className={styles.checkboxRow} htmlFor={`queue-open-${queue.id}`}>
         <input
@@ -611,13 +699,19 @@ function QueueSettingsForm({ queue, onSaved }: QueueSettingsFormProps) {
   );
 }
 
-function QueueCreateForm({ onCreated }: { onCreated: (queue: Queue) => Promise<void> }) {
+export function QueueCreateForm({ onCreated }: { onCreated: (queue: Queue) => Promise<void> }) {
   const [name, setName] = useState('');
   const [prefix, setPrefix] = useState('');
   const [avg, setAvg] = useState('');
   const [notify, setNotify] = useState('');
+  const [appointmentSlotMinutes, setAppointmentSlotMinutes] = useState('');
+  const [appointmentOpenTime, setAppointmentOpenTime] = useState('09:00');
+  const [appointmentCloseTime, setAppointmentCloseTime] = useState('18:00');
+  const [appointmentCapacity, setAppointmentCapacity] = useState('1');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const appointmentsEnabled = Number(appointmentSlotMinutes) > 0;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -625,6 +719,24 @@ function QueueCreateForm({ onCreated }: { onCreated: (queue: Queue) => Promise<v
     event.stopPropagation();
     if (name.trim() === '' || prefix.trim() === '') {
       return;
+    }
+    const slotMinutes =
+      appointmentSlotMinutes.trim() === '' ? null : Math.round(Number(appointmentSlotMinutes));
+    const capacity =
+      appointmentCapacity.trim() === '' ? 1 : Math.round(Number(appointmentCapacity));
+    if (slotMinutes !== null && (!Number.isFinite(slotMinutes) || slotMinutes < 0)) {
+      setError('Appointment slot minutes must be zero or greater.');
+      return;
+    }
+    if (slotMinutes !== null && slotMinutes > 0) {
+      if (!Number.isFinite(capacity) || capacity < 1) {
+        setError('Bookings per slot must be at least 1.');
+        return;
+      }
+      if (appointmentOpenTime >= appointmentCloseTime) {
+        setError('Appointment open time must be before close time.');
+        return;
+      }
     }
     setCreating(true);
     setError(null);
@@ -634,6 +746,14 @@ function QueueCreateForm({ onCreated }: { onCreated: (queue: Queue) => Promise<v
         prefix: prefix.trim().toUpperCase(),
         ...(avg.trim() !== '' ? { avgServiceSec: Math.round(Number(avg)) } : {}),
         ...(notify.trim() !== '' ? { notifyAheadCount: Math.round(Number(notify)) } : {}),
+        ...(slotMinutes !== null ? { appointmentSlotMinutes: slotMinutes } : {}),
+        ...(slotMinutes !== null && slotMinutes > 0
+          ? {
+              appointmentOpenTime,
+              appointmentCloseTime,
+              appointmentCapacity: capacity,
+            }
+          : {}),
       });
       await onCreated(created);
     } catch (err) {
@@ -677,6 +797,41 @@ function QueueCreateForm({ onCreated }: { onCreated: (queue: Queue) => Promise<v
           value={notify}
           onChange={setNotify}
         />
+        <TextField
+          id="new-queue-appt-slot"
+          label="Appointment slot (min)"
+          type="number"
+          min={0}
+          value={appointmentSlotMinutes}
+          onChange={setAppointmentSlotMinutes}
+          placeholder="0 = off"
+        />
+        {appointmentsEnabled ? (
+          <>
+            <TextField
+              id="new-queue-appt-open"
+              label="Open time"
+              type="time"
+              value={appointmentOpenTime}
+              onChange={setAppointmentOpenTime}
+            />
+            <TextField
+              id="new-queue-appt-close"
+              label="Close time"
+              type="time"
+              value={appointmentCloseTime}
+              onChange={setAppointmentCloseTime}
+            />
+            <TextField
+              id="new-queue-appt-capacity"
+              label="Bookings / slot"
+              type="number"
+              min={1}
+              value={appointmentCapacity}
+              onChange={setAppointmentCapacity}
+            />
+          </>
+        ) : null}
       </div>
       {error ? (
         <p className={styles.error} role="alert">
@@ -866,7 +1021,7 @@ function ServingCard({ token, now, busyAction, onMarkServed, onSkip }: ServingCa
           loading={busy}
         >
           <Icon name="check_circle" size="1.125rem" />
-          Mark Served
+          {isCalled ? 'Mark Served' : 'Complete Service'}
         </Button>
         <Button
           variant="secondary"
@@ -1653,10 +1808,10 @@ function AppointmentsAnalyticsPanel({ business }: AppointmentsAnalyticsPanelProp
           <article className={styles.card} aria-labelledby="heading-hourly">
             <div className={[styles.cardHeadDivider, styles.chartHeader].join(' ')}>
               <h3 id="heading-hourly" className={styles.cardTitle}>
-                Hourly Flow
+                Hourly Flow (UTC)
               </h3>
               <span className={styles.peakLabel}>
-                {hasActivity ? `PEAK ${String(peakHour).padStart(2, '0')}:00` : 'NO ACTIVITY'}
+                {hasActivity ? `PEAK ${String(peakHour).padStart(2, '0')}:00 UTC` : 'NO ACTIVITY'}
               </span>
             </div>
             {analytics === null ? (
@@ -1666,7 +1821,7 @@ function AppointmentsAnalyticsPanel({ business }: AppointmentsAnalyticsPanelProp
                 className={styles.chart}
                 style={{ gridTemplateColumns: `repeat(${chartHours.length}, minmax(0, 1fr))` }}
                 role="img"
-                aria-label={`Hourly served tokens bar chart from ${firstChartHour}:00 to ${lastChartHour}:00`}
+                aria-label={`Hourly served tokens bar chart (UTC) from ${firstChartHour}:00 to ${lastChartHour}:00`}
               >
                 {chartHours.map((hour) => {
                   const point = hourlyByHour.get(hour);
@@ -1836,7 +1991,7 @@ interface SettingsPanelProps {
   onQueuesChanged: () => Promise<Business>;
 }
 
-function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsPanelProps) {
+export function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsPanelProps) {
   const [name, setName] = useState(business.name);
   const [category, setCategory] = useState(business.category);
   const [address, setAddress] = useState(business.address);
@@ -1845,6 +2000,16 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
   const [geofenceRadiusM, setGeofenceRadiusM] = useState(
     business.geofenceRadiusM && business.geofenceRadiusM > 0 ? business.geofenceRadiusM : 250,
   );
+  const [latitude, setLatitude] = useState(
+    business.latitude !== null && business.latitude !== undefined ? String(business.latitude) : '',
+  );
+  const [longitude, setLongitude] = useState(
+    business.longitude !== null && business.longitude !== undefined
+      ? String(business.longitude)
+      : '',
+  );
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -1859,7 +2024,10 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
     ? [...BUSINESS_CATEGORIES]
     : [business.category, ...BUSINESS_CATEGORIES];
 
-  const coordinates = formatCoordinates(business.latitude, business.longitude);
+  const coordinates = formatCoordinates(
+    parseCoordinate(latitude, -90, 90),
+    parseCoordinate(longitude, -180, 180),
+  );
 
   const handleDirectoryToggle = async (next: boolean) => {
     const previous = directoryListed;
@@ -1876,17 +2044,60 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
 
   const handleGeofenceToggle = async (next: boolean) => {
     const previous = geofenceEnabled;
-    setGeofenceEnabled(next);
     setError(null);
+    if (next) {
+      const lat = parseCoordinate(latitude, -90, 90);
+      const lng = parseCoordinate(longitude, -180, 180);
+      if (lat === null || lng === null) {
+        setError(
+          'Enter shop latitude and longitude (or use current location) before enabling geo-fencing.',
+        );
+        return;
+      }
+      setGeofenceEnabled(true);
+      try {
+        const updated = await updateMyBusiness({
+          geofenceEnabled: true,
+          geofenceRadiusM,
+          latitude: lat,
+          longitude: lng,
+        });
+        onBusinessSaved(updated);
+      } catch (err) {
+        setGeofenceEnabled(previous);
+        setError(errorMessage(err, 'Could not update geo-fencing.'));
+      }
+      return;
+    }
+    setGeofenceEnabled(false);
     try {
-      const updated = await updateMyBusiness(
-        next ? { geofenceEnabled: true, geofenceRadiusM } : { geofenceEnabled: false },
-      );
+      const updated = await updateMyBusiness({ geofenceEnabled: false });
       onBusinessSaved(updated);
     } catch (err) {
       setGeofenceEnabled(previous);
       setError(errorMessage(err, 'Could not update geo-fencing.'));
     }
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('Location is not available in this browser.');
+      return;
+    }
+    setLocating(true);
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude.toFixed(6));
+        setLongitude(position.coords.longitude.toFixed(6));
+        setLocating(false);
+      },
+      () => {
+        setLocationError('Could not get your location. Enter coordinates manually.');
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
   };
 
   const handleRadiusSelect = async (value: number) => {
@@ -1908,6 +2119,20 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
       setError('Enter a shop name and address.');
       return;
     }
+    const lat = parseCoordinate(latitude, -90, 90);
+    const lng = parseCoordinate(longitude, -180, 180);
+    if (latitude.trim() !== '' && lat === null) {
+      setError('Latitude must be a number between -90 and 90.');
+      return;
+    }
+    if (longitude.trim() !== '' && lng === null) {
+      setError('Longitude must be a number between -180 and 180.');
+      return;
+    }
+    if (geofenceEnabled && (lat === null || lng === null)) {
+      setError('Enter shop latitude and longitude before enabling geo-fencing.');
+      return;
+    }
     const body: BusinessUpdateRequest = {
       name: name.trim(),
       category,
@@ -1915,6 +2140,12 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
       directoryListed,
       geofenceEnabled,
     };
+    if (lat !== null) {
+      body.latitude = lat;
+    }
+    if (lng !== null) {
+      body.longitude = lng;
+    }
     if (geofenceEnabled) {
       body.geofenceRadiusM = geofenceRadiusM;
     }
@@ -2058,6 +2289,44 @@ function SettingsPanel({ business, onBusinessSaved, onQueuesChanged }: SettingsP
                 label="Require customers to be near shop to join online"
               />
             </div>
+
+            <div className={styles.formGrid}>
+              <TextField
+                id="settings-latitude"
+                label="Latitude"
+                type="number"
+                step={0.000001}
+                value={latitude}
+                onChange={setLatitude}
+                placeholder="37.7749"
+              />
+              <TextField
+                id="settings-longitude"
+                label="Longitude"
+                type="number"
+                step={0.000001}
+                value={longitude}
+                onChange={setLongitude}
+                placeholder="-122.4194"
+              />
+            </div>
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={handleUseCurrentLocation}
+                loading={locating}
+              >
+                <Icon name="my_location" size="1rem" />
+                Use current location
+              </Button>
+            </div>
+            {locationError ? (
+              <p className={styles.error} role="alert">
+                {locationError}
+              </p>
+            ) : null}
 
             <div className={styles.coordsCard}>
               <div className={styles.coordsLeft}>

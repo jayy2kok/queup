@@ -95,6 +95,11 @@ function slotLengthMinutes(slots: AppointmentSlot[]): number | null {
   return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
 }
 
+/** A slot is bookable only while its start is still in the future. */
+function isUpcomingSlot(slot: AppointmentSlot): boolean {
+  return new Date(slot.slotStart).getTime() > Date.now();
+}
+
 /**
  * Customer PWA — appointment booking and confirmed check-in pass.
  *
@@ -227,7 +232,7 @@ export default function AppointmentBookingPage() {
       .then((result) => {
         if (!cancelled) {
           setSlots(result);
-          setSelectedSlot(result.find((slot) => slot.available > 0) ?? null);
+          setSelectedSlot(result.filter(isUpcomingSlot).find((slot) => slot.available > 0) ?? null);
           const minutes = slotLengthMinutes(result);
           if (minutes !== null) {
             setSlotMinutesByQueue((prev) =>
@@ -269,7 +274,7 @@ export default function AppointmentBookingPage() {
   };
 
   const handleBook = async () => {
-    if (!selectedQueueId || !selectedSlot) {
+    if (!selectedQueueId || !selectedSlot || !isUpcomingSlot(selectedSlot)) {
       return;
     }
     setBooking(true);
@@ -316,6 +321,7 @@ export default function AppointmentBookingPage() {
   };
 
   const openQueues: QueueSummary[] = shop ? shop.queues.filter((queue) => queue.isOpen) : [];
+  const upcomingSlots = slots.filter(isUpcomingSlot);
   const selectedSlotClock = selectedSlot ? formatSlotClock(selectedSlot.slotStart) : '';
   const shopBackLink = `/s/${slug ?? ''}`;
   const headingName = shop?.name ?? 'Book an appointment';
@@ -484,9 +490,9 @@ export default function AppointmentBookingPage() {
                 </p>
               ) : null}
 
-              {!slotsLoading && !slotsError && slots.length > 0 ? (
+              {!slotsLoading && !slotsError && upcomingSlots.length > 0 ? (
                 <div className={styles.slotGrid} role="radiogroup" aria-labelledby="slots-label">
-                  {slots.map((slot) => {
+                  {upcomingSlots.map((slot) => {
                     const isSelected = selectedSlot?.slotStart === slot.slotStart;
                     const isFull = slot.available === 0;
                     return (
@@ -509,7 +515,20 @@ export default function AppointmentBookingPage() {
                 </div>
               ) : null}
 
-              {!slotsLoading && !slotsError && slots.length === 0 ? (
+              {!slotsLoading && !slotsError && upcomingSlots.length === 0 && slots.length > 0 ? (
+                <EmptyState
+                  icon={<Icon name="schedule" size="1.75rem" />}
+                  title="No upcoming slots left for today"
+                  description="Pick another day above, or head back to the shop."
+                  action={
+                    <Button to={shopBackLink} variant="secondary">
+                      Back to shop
+                    </Button>
+                  }
+                />
+              ) : null}
+
+              {!slotsLoading && !slotsError && upcomingSlots.length === 0 && slots.length === 0 ? (
                 <EmptyState
                   icon={<Icon name="event_busy" size="1.75rem" />}
                   title="No appointment slots configured for this date"
@@ -527,7 +546,7 @@ export default function AppointmentBookingPage() {
               block
               size="lg"
               className={[styles.cta, selectedSlot ? '' : styles.ctaIdle].filter(Boolean).join(' ')}
-              disabled={!selectedSlot || booking}
+              disabled={!selectedSlot || !isUpcomingSlot(selectedSlot) || booking}
               loading={booking}
               onClick={handleBook}
             >
