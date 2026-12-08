@@ -85,7 +85,7 @@
 - [x] Backend prod hardening: configurable CORS (`QUEUP_CORS_ALLOWED_ORIGINS`), `prod` profile disabling Swagger/OpenAPI, `SameSite` cookie config, fail-fast JWT secret validation, SSE `X-Accel-Buffering: no`, JVM container memory limits, `docker-compose.yml` `QUEUP_JWT_SECRET` mapping
 - [x] Generic `SmsTransport` seam + hidden Tailscale-only `AndroidSmsGatewayTransport` (`QUEUP_SMS_PROVIDER=android-gateway`)
 - [x] Frontend cross-origin `VITE_API_BASE_URL` + customer Bearer fallback + `vercel.json` + `frontend/.env.example`
-- [ ] Verify local Docker Compose dev+e2e stack, Playwright E2E, Antigravity code review, and Orca computer-use visual UI verification
+- [x] Verify local Docker Compose dev+e2e stack, Playwright E2E, Antigravity code review, and Orca computer-use visual UI verification
 
 ---
 
