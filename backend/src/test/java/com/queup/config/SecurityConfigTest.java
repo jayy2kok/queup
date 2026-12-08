@@ -1,6 +1,7 @@
 package com.queup.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.queup.config.security.QueUpAuthenticationFilter;
@@ -60,5 +61,30 @@ class SecurityConfigTest {
 
     assertThat(corsFor(config, "/x").getAllowedOriginPatterns())
         .containsExactly("https://one.example.com", "https://two.example.com");
+  }
+
+  @Test
+  void bareWildcardOriginIsRejected() {
+    assertThatThrownBy(() -> configWithOrigins("*"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("wildcard");
+  }
+
+  @Test
+  void schemeWildcardOriginsAreRejected() {
+    assertThatThrownBy(() -> configWithOrigins("http://*"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("http://*");
+    assertThatThrownBy(() -> configWithOrigins("https://*"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("https://*");
+  }
+
+  @Test
+  void wildcardAmongExplicitOriginsIsRejected() {
+    assertThatThrownBy(() ->
+            configWithOrigins("https://app.example.com, https://*"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("wildcard");
   }
 }

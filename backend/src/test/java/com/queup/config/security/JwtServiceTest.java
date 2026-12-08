@@ -13,6 +13,8 @@ class JwtServiceTest {
   private static final String SECRET = "queup-test-secret-0123456789abcdefghijklmnopqrstuv";
   private static final String DEV_DEFAULT_SECRET =
       "queup-dev-secret-0123456789abcdefghijklmnopqrstuv";
+  private static final String LOCAL_DEV_DEFAULT_SECRET =
+      "queup-local-dev-secret-0123456789abcdef";
 
   private final JwtService jwtService = new JwtService(SECRET, 30, 24);
 
@@ -87,6 +89,26 @@ class JwtServiceTest {
     MockEnvironment prod = productionEnvironment();
 
     assertThatThrownBy(() -> new JwtService("dev-only-secret-change-me", 30, 24, prod))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("production");
+  }
+
+  @Test
+  void prodProfileRejectsLocalDevEnvExampleDefaultSecret() {
+    // The .env.example default must never boot a prod-profile API unchanged.
+    MockEnvironment prod = productionEnvironment();
+
+    assertThatThrownBy(() -> new JwtService(LOCAL_DEV_DEFAULT_SECRET, 30, 24, prod))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("production");
+  }
+
+  @Test
+  void prodProfileRejectsTrimmedLocalDevEnvExampleDefaultSecret() {
+    // Whitespace around the value must not smuggle the default past the production guard.
+    MockEnvironment prod = productionEnvironment();
+
+    assertThatThrownBy(() -> new JwtService("  " + LOCAL_DEV_DEFAULT_SECRET + "\n", 30, 24, prod))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("production");
   }

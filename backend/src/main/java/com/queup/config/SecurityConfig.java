@@ -131,6 +131,13 @@ public class SecurityConfig {
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
                     "/openapi.yaml")
                 .permitAll();
+          } else {
+            // Deny explicitly (instead of falling through to anyRequest().authenticated())
+            // so even an authenticated session can never fetch the API contract in prod.
+            requests
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
+                    "/openapi.yaml")
+                .denyAll();
           }
           requests
               // The error dispatch used for unhandled paths, so anonymous callers to
@@ -172,10 +179,20 @@ public class SecurityConfig {
     if (raw == null || raw.isBlank()) {
       return List.of();
     }
-    return Arrays.stream(raw.split(","))
+    List<String> origins = Arrays.stream(raw.split(","))
         .map(String::trim)
         .filter(origin -> !origin.isEmpty())
         .toList();
+    // With credentials enabled a wildcard origin reflects any attacker-controlled Origin header,
+    // so a bare "*" or scheme wildcard must fail startup rather than weaken the policy silently.
+    for (String origin : origins) {
+      if (origin.equals("*") || origin.equals("http://*") || origin.equals("https://*")) {
+        throw new IllegalStateException(
+            "queup.cors.allowed-origins must not contain wildcard origins ('" + origin
+                + "') because credentials are allowed; list explicit origins instead.");
+      }
+    }
+    return origins;
   }
 
   private void writeError(

@@ -136,6 +136,68 @@ class AndroidSmsGatewayTransportTest {
   }
 
   @Test
+  void constructorRejectsBlankUsername() {
+    assertThatThrownBy(() -> new AndroidSmsGatewayTransport(
+        "http://100.64.0.1:8080", " ", "pass", MAPPER, HttpClient.newHttpClient(),
+        url -> { }))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("username");
+  }
+
+  @Test
+  void constructorRejectsBlankPassword() {
+    assertThatThrownBy(() -> new AndroidSmsGatewayTransport(
+        "http://100.64.0.1:8080", "user", "", MAPPER, HttpClient.newHttpClient(),
+        url -> { }))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("password");
+  }
+
+  @Test
+  void constructorRejectsNullCredentials() {
+    assertThatThrownBy(() -> new AndroidSmsGatewayTransport(
+        "http://100.64.0.1:8080", null, "pass", MAPPER, HttpClient.newHttpClient(),
+        url -> { }))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> new AndroidSmsGatewayTransport(
+        "http://100.64.0.1:8080", "user", null, MAPPER, HttpClient.newHttpClient(),
+        url -> { }))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  // ---------- base-url injection hardening ----------
+
+  @Test
+  void rejectsEmbeddedUserInfoInBaseUrl() {
+    assertRejected("http://user:pass@100.64.0.1:8080", NO_LOOKUP);
+    assertRejected("http://admin@100.64.0.1:8080", NO_LOOKUP);
+  }
+
+  @Test
+  void embeddedCredentialsAreNeverEchoedInRejectionMessage() {
+    // The credential substring must not leak into the exception text.
+    assertThatThrownBy(() -> AndroidSmsGatewayTransport.validateTailscaleTarget(
+        "http://hunter2:sup3rsecret@100.64.0.1:8080", NO_LOOKUP))
+        .isInstanceOf(IllegalStateException.class)
+        .satisfies(error -> {
+          String message = error.getMessage();
+          assertThat(message).doesNotContain("hunter2").doesNotContain("sup3rsecret");
+        });
+  }
+
+  @Test
+  void rejectsQueryInBaseUrl() {
+    assertRejected("http://100.64.0.1:8080?next=1", NO_LOOKUP);
+    assertRejected("https://phone.ts.net?x=y", resolverReturning("100.64.0.5"));
+  }
+
+  @Test
+  void rejectsFragmentInBaseUrl() {
+    assertRejected("http://100.64.0.1:8080#anchor", NO_LOOKUP);
+    assertRejected("https://phone.ts.net#frag", resolverReturning("100.64.0.5"));
+  }
+
+  @Test
   void constructorAcceptsTailscaleTargetAndRevalidatesBeforeEachSend() throws IOException {
     AtomicReference<Captured> captured = new AtomicReference<>();
     HttpServer server = startGateway(201, "{\"id\":\"msg-1\"}", captured);
@@ -207,6 +269,21 @@ class AndroidSmsGatewayTransportTest {
       assertThatThrownBy(() -> transport.sendSms("+601234567890", "hello"))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("message id");
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void nonJson200ResponseIsReportedAsFailure() throws IOException {
+    AtomicReference<Captured> captured = new AtomicReference<>();
+    HttpServer server = startGateway(200, "<html>gateway oops</html>", captured);
+    try {
+      AndroidSmsGatewayTransport transport = transportFor(server);
+
+      assertThatThrownBy(() -> transport.sendSms("+601234567890", "hello"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("non-JSON");
     } finally {
       server.stop(0);
     }

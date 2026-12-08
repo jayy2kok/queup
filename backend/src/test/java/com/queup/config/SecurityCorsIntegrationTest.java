@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.queup.config.security.JwtService;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,9 @@ class SecurityCorsIntegrationTest {
   @Autowired
   private WebApplicationContext context;
 
+  @Autowired
+  private JwtService jwtService;
+
   private MockMvc mockMvc;
 
   @BeforeEach
@@ -69,6 +74,16 @@ class SecurityCorsIntegrationTest {
   void swaggerUiIsNotPublicWhenDisabled() throws Exception {
     mockMvc.perform(get(BASE_PATH + "/swagger-ui/index.html").contextPath(BASE_PATH))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void openApiYamlIsDeniedEvenForAuthenticatedCallersWhenDisabled() throws Exception {
+    // denyAll, not anyRequest().authenticated(): a logged-in caller must get 403, not the contract.
+    String jwt = jwtService.issueCustomerToken(UUID.randomUUID(), "+601234567890", "Rina");
+
+    mockMvc.perform(get(BASE_PATH + "/openapi.yaml").contextPath(BASE_PATH)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt))
+        .andExpect(status().isForbidden());
   }
 
   @Test

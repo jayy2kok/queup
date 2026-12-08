@@ -46,6 +46,7 @@ public class JwtService {
   /** Local-only defaults that must never be used when the {@code prod} profile is active. */
   private static final Set<String> DEV_DEFAULT_SECRETS = Set.of(
       "queup-dev-secret-0123456789abcdefghijklmnopqrstuv",
+      "queup-local-dev-secret-0123456789abcdef",
       "dev-only-secret-change-me");
 
   private final SecretKey key;
@@ -86,20 +87,23 @@ public class JwtService {
       @Value("${queup.security.jwt-business-expiry-hours:24}") long businessExpiryHours,
       Environment environment) {
     validateSecret(jwtSecret, environment);
+    String trimmedSecret = jwtSecret.trim();
     this.key =
-        new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM);
+        new SecretKeySpec(trimmedSecret.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM);
     this.customerTtl = Duration.ofDays(customerExpiryDays);
     this.businessTtl = Duration.ofHours(businessExpiryHours);
   }
 
   private static void validateSecret(String jwtSecret, Environment environment) {
     boolean production = environment != null && environment.matchesProfiles("prod");
-    boolean blank = jwtSecret == null || jwtSecret.isBlank();
-    if (production && (blank || DEV_DEFAULT_SECRETS.contains(jwtSecret))) {
+    // Trim first so a stray newline in an environment variable cannot smuggle a dev default in.
+    String trimmed = jwtSecret == null ? "" : jwtSecret.trim();
+    if (production && (trimmed.isEmpty() || DEV_DEFAULT_SECRETS.contains(trimmed))) {
       throw new IllegalStateException(
           "queup.security.jwt-secret must be set to a strong, non-default value in production.");
     }
-    if (blank || jwtSecret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+    if (trimmed.isEmpty()
+        || trimmed.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
       throw new IllegalStateException(
           "queup.security.jwt-secret must be at least " + MIN_SECRET_BYTES + " bytes.");
     }

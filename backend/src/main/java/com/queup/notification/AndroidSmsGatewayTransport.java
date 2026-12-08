@@ -15,10 +15,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,6 +44,7 @@ class AndroidSmsGatewayTransport implements SmsTransport {
   private static final String PROVIDER_ID = "android-gateway";
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+  private static final Logger log = LoggerFactory.getLogger(AndroidSmsGatewayTransport.class);
 
   private final String baseUrl;
   private final URI messagesEndpoint;
@@ -64,7 +68,12 @@ class AndroidSmsGatewayTransport implements SmsTransport {
       @Value("${queup.notification.android-sms-gateway.password:}") String password,
       ObjectMapper objectMapper) {
     this(baseUrl, username, password, objectMapper,
-        HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build(),
+        HttpClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            // Never follow redirects: a gateway 3xx could bounce the send to a non-Tailscale host
+            // that the validated base URL never sanctioned.
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build(),
         url -> validateTailscaleTarget(url, AndroidSmsGatewayTransport::resolveAll));
   }
 
@@ -77,6 +86,7 @@ class AndroidSmsGatewayTransport implements SmsTransport {
       HttpClient httpClient,
       Consumer<String> targetValidator) {
     this.baseUrl = normalize(baseUrl);
+    requireCredentials(username, password);
     this.messagesEndpoint = URI.create(this.baseUrl + "/messages");
     this.authorizationHeader = basicAuth(username, password);
     this.objectMapper = objectMapper;
@@ -84,6 +94,27 @@ class AndroidSmsGatewayTransport implements SmsTransport {
     this.targetValidator = targetValidator;
     // Fail fast: an invalid or non-Tailscale target must abort startup, not the first alert.
     targetValidator.accept(this.baseUrl);
+    log.info("android-sms-gateway transport targeting {}", describeTarget(this.baseUrl));
+  }
+
+  private static void requireCredentials(String username, String password) {
+    if (username == null || username.isBlank() || password == null || password.isBlank()) {
+      throw new IllegalStateException(
+          "queup.notification.android-sms-gateway.username and .password must both be set "
+              + "to non-blank values.");
+    }
+  }
+
+  /** Credentials-free scheme://host:port form safe for logs. */
+  private static String describeTarget(String rawBaseUrl) {
+    try {
+      URI uri = URI.create(rawBaseUrl);
+      int port = uri.getPort();
+      String authority = uri.getHost() + (port >= 0 ? ":" + port : "");
+      return uri.getScheme() + "://" + authority;
+    } catch (IllegalArgumentException e) {
+      return "<unparseable>";
+    }
   }
 
   @Override
@@ -95,11 +126,7 @@ class AndroidSmsGatewayTransport implements SmsTransport {
   public String sendSms(String recipientPhone, String messageBody) {
     // Re-resolve before every send so a DNS change cannot redirect the phone away from the tailnet.
     targetValidator.accept(baseUrl);
-    String payload =
-        objectMapper.writeValueAsString(
-            Map.of(
-                "textMessage", Map.of("text", messageBody),
-                "phoneNumbers", List.of(recipientPhone)));
+    String payload = serializePayload(recipientPhone, messageBody);
     HttpRequest request =
         HttpRequest.newBuilder(messagesEndpoint)
             .timeout(REQUEST_TIMEOUT)
@@ -115,6 +142,21 @@ class AndroidSmsGatewayTransport implements SmsTransport {
     return parseMessageId(response.body());
   }
 
+  /**
+   * Per {@link SmsTransport#sendSms}, transport failures surface as {@link IllegalStateException}.
+   */
+  private String serializePayload(String recipientPhone, String messageBody) {
+    try {
+      return objectMapper.writeValueAsString(
+          Map.of(
+              "textMessage", Map.of("text", messageBody),
+              "phoneNumbers", List.of(recipientPhone)));
+    } catch (JacksonException e) {
+      throw new IllegalStateException(
+          "Unable to encode the SMS payload for android-sms-gateway.", e);
+    }
+  }
+
   private HttpResponse<String> send(HttpRequest request) {
     try {
       return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -128,7 +170,13 @@ class AndroidSmsGatewayTransport implements SmsTransport {
   }
 
   private String parseMessageId(String responseBody) {
-    JsonNode root = objectMapper.readTree(responseBody);
+    JsonNode root;
+    try {
+      root = objectMapper.readTree(responseBody);
+    } catch (JacksonException e) {
+      throw new IllegalStateException(
+          "android-sms-gateway returned a non-JSON response body.", e);
+    }
     JsonNode id = root == null ? null : root.get("id");
     if (id == null || id.isNull() || id.asText().isBlank()) {
       throw new IllegalStateException(
@@ -184,18 +232,33 @@ class AndroidSmsGatewayTransport implements SmsTransport {
       uri = URI.create(rawBaseUrl.trim());
     } catch (IllegalArgumentException e) {
       throw new IllegalStateException(
-          "queup.notification.android-sms-gateway.base-url is not a valid URL: " + rawBaseUrl, e);
+          "queup.notification.android-sms-gateway.base-url is not a valid URL: "
+              + describeTarget(rawBaseUrl.trim()),
+          e);
+    }
+    // Credentials embedded in the URL would bypass the Basic-auth header path and leak into
+    // logs via exception messages; the config's username/password fields are the only source.
+    if (uri.getRawUserInfo() != null) {
+      throw new IllegalStateException(
+          "android-sms-gateway base-url must not embed credentials (user:info@host); "
+              + "configure queup.notification.android-sms-gateway.username and .password instead.");
+    }
+    if (uri.getRawQuery() != null || uri.getRawFragment() != null) {
+      throw new IllegalStateException(
+          "android-sms-gateway base-url must not contain a query string or fragment.");
     }
     String scheme = uri.getScheme();
     if (scheme == null
         || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
       throw new IllegalStateException(
-          "android-sms-gateway base-url must use http or https, was: " + rawBaseUrl);
+          "android-sms-gateway base-url must use http or https, was: "
+              + describeTarget(rawBaseUrl.trim()));
     }
     String host = uri.getHost();
     if (host == null || host.isBlank()) {
       throw new IllegalStateException(
-          "android-sms-gateway base-url must include a host: " + rawBaseUrl);
+          "android-sms-gateway base-url must include a host: "
+              + describeTarget(rawBaseUrl.trim()));
     }
     host = stripBrackets(host);
     if (isIpLiteral(host)) {
@@ -255,7 +318,9 @@ class AndroidSmsGatewayTransport implements SmsTransport {
       return InetAddress.getByName(host);
     } catch (UnknownHostException e) {
       throw new IllegalStateException(
-          "android-sms-gateway base-url has an invalid IP address: " + rawBaseUrl, e);
+          "android-sms-gateway base-url has an invalid IP address: "
+              + describeTarget(rawBaseUrl.trim()),
+          e);
     }
   }
 
