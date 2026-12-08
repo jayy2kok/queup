@@ -192,6 +192,10 @@ function LiveTicket({ token, snapshot }: LiveTicketProps) {
     const handle = connectSse({
       url: buildApiUrl(`/queues/${encodeURIComponent(token.queueId)}/stream`),
       eventName: 'token.status',
+      // Cross-origin builds fall back to the stored customer bearer token so
+      // live status (and chimes) keep working when third-party cookies are
+      // blocked. Same-origin keeps the HttpOnly cookie transport.
+      token: isCrossOriginApi() ? getCustomerToken() : undefined,
       onEvent: (payload) => {
         const event = parseTokenStatusEvent(payload);
         if (!event) {

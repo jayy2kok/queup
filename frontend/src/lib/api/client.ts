@@ -98,6 +98,19 @@ export function setCustomerToken(token: string | null): void {
 }
 
 /**
+ * Authorization mode for `apiFetch`.
+ *
+ * - `customer` (default): attach the cross-origin customer bearer fallback and
+ *   clear it on a cross-origin `401`. Use for customer-authenticated endpoints.
+ * - `none`: never attach a customer token. Use for public endpoints and for
+ *   business-auth endpoints, which authenticate with the explicit business
+ *   bearer supplied by `apiFetchAuthenticated`.
+ */
+export interface ApiFetchOptions {
+  auth?: 'customer' | 'none';
+}
+
+/**
  * Sends a request to the QueUp API and parses the JSON response.
  *
  * @throws {ApiError} when the API responds with a non-2xx status. The backend's own
@@ -107,7 +120,9 @@ export function setCustomerToken(token: string | null): void {
 export async function apiFetch<TResponse>(
   path: string,
   init: RequestInit = {},
+  options: ApiFetchOptions = {},
 ): Promise<TResponse> {
+  const auth = options.auth ?? 'customer';
   const headers = new Headers(init.headers);
 
   if (!headers.has('Accept')) {
@@ -122,7 +137,7 @@ export async function apiFetch<TResponse>(
   // HttpOnly cookie is often blocked (Safari/iOS ITP, incognito), so attach the
   // stored customer token unless a caller already set Authorization (business
   // requests use `apiFetchAuthenticated`, which sets it before delegating here).
-  if (isCrossOriginApi() && !headers.has('Authorization')) {
+  if (auth === 'customer' && isCrossOriginApi() && !headers.has('Authorization')) {
     const customerToken = getCustomerToken();
     if (customerToken) {
       headers.set('Authorization', `Bearer ${customerToken}`);
@@ -136,6 +151,12 @@ export async function apiFetch<TResponse>(
   });
 
   if (!response.ok) {
+    // The stored customer token is stale (expired/revoked) — drop it so the app
+    // does not keep replaying an invalid bearer to a cross-origin API.
+    if (auth === 'customer' && isCrossOriginApi() && response.status === 401) {
+      setCustomerToken(null);
+    }
+
     const payload = (await response.json().catch(() => ({}))) as Partial<ErrorResponse>;
 
     throw new ApiError(
@@ -203,6 +224,10 @@ export function setBusinessToken(token: string | null): void {
 /**
  * `apiFetch` variant that attaches the stored business bearer token, used by the
  * owner-only business endpoints (those secured with `bearerAuth` in OpenAPI).
+ *
+ * Uses `auth: 'none'` so the customer bearer fallback is never attached: a
+ * business request must never silently authenticate as a customer when the
+ * business token is missing.
  */
 export async function apiFetchAuthenticated<TResponse>(
   path: string,
@@ -213,5 +238,5 @@ export async function apiFetchAuthenticated<TResponse>(
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  return apiFetch<TResponse>(path, { ...init, headers });
+  return apiFetch<TResponse>(path, { ...init, headers }, { auth: 'none' });
 }
