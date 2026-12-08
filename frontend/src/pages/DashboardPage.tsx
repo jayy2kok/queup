@@ -14,8 +14,8 @@ import {
   INDIA_COUNTRY_CODE,
   OTP_RESEND_SECONDS,
   formatOtpCountdown,
-  hasUnsupportedCountryPrefix,
   parseIndiaPhone,
+  sanitizeIndiaDigits,
 } from '@/lib/otp';
 import { apiFetchAuthenticated, getBusinessToken } from '@/lib/api/client';
 import {
@@ -337,11 +337,7 @@ function AuthView({
   const [directoryListed, setDirectoryListed] = useState(true);
 
   const requestPhone = parseIndiaPhone(phone);
-  const unsupportedPrefix = hasUnsupportedCountryPrefix(phone);
-  const activeError =
-    localError ??
-    error ??
-    (unsupportedPrefix ? 'Only +91 (10-digit) phone numbers are supported.' : null);
+  const activeError = localError ?? error;
 
   useEffect(() => {
     if (!sent || secondsLeft === 0) {
@@ -522,12 +518,13 @@ function AuthView({
             id={mode === 'login' ? 'login-phone' : 'register-phone'}
             className={styles.phoneInput}
             type="tel"
-            inputMode="tel"
+            inputMode="numeric"
+            pattern="\d{10}"
             autoComplete="tel-national"
             aria-labelledby="owner-phone-label"
-            placeholder="98765 43210"
+            placeholder="9876543210"
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
+            onChange={(event) => setPhone(sanitizeIndiaDigits(event.target.value, phone))}
           />
           <button
             type="button"

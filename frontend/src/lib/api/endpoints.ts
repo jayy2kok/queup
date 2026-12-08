@@ -29,6 +29,16 @@ export function fetchMe(): Promise<Schemas['CustomerProfile']> {
   return apiFetch<Schemas['CustomerProfile']>('/auth/me');
 }
 
+/** Update the authenticated customer's display name and refresh session evidence. */
+export function updateMe(
+  body: Schemas['CustomerProfileUpdateRequest'],
+): Promise<Schemas['AuthResponse']> {
+  return apiFetch<Schemas['AuthResponse']>('/auth/me', {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
 /** Revoke the current customer session and clear the cookie. */
 export function logout(): Promise<void> {
   return apiFetch<void>('/auth/logout', { method: 'POST' });

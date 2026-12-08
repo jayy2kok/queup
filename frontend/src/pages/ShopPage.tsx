@@ -269,7 +269,13 @@ function GeofenceStrip({ shop }: { shop: BusinessPublic }) {
 export default function ShopPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { customer, loading: authLoading, rememberedName, logout } = useCustomerAuth();
+  const {
+    customer,
+    loading: authLoading,
+    rememberedName,
+    logout,
+    updateDisplayName,
+  } = useCustomerAuth();
   const [shop, setShop] = useState<BusinessPublic | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -322,6 +328,8 @@ export default function ShopPage() {
       <AppHeader
         backTo="/"
         identity={headerIdentity}
+        currentName={customer?.displayName ?? ''}
+        onUpdateName={customer ? updateDisplayName : undefined}
         onSignOut={
           customer && logout
             ? () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
-import { fetchMe, logout, requestOtp, verifyOtp } from '@/lib/api/endpoints';
+import { fetchMe, logout, requestOtp, updateMe, verifyOtp } from '@/lib/api/endpoints';
 import { setCustomerToken } from '@/lib/api/client';
 
 type CustomerProfile = components['schemas']['CustomerProfile'];
@@ -131,6 +131,39 @@ export function useCustomerAuth() {
     [],
   );
 
+  const updateDisplayName = useCallback(
+    async (
+      displayName: string,
+    ): Promise<{ ok: true; auth: AuthResponse } | { ok: false; error: string }> => {
+      try {
+        const trimmed = displayName.trim();
+        const auth = await updateMe({ displayName: trimmed });
+        setCustomerToken(auth.accessToken);
+        const resolvedName = auth.customer.displayName ?? '';
+        setState((prev) => ({
+          ...prev,
+          customer: auth.customer,
+          error: null,
+          rememberedName: resolvedName,
+        }));
+        try {
+          if (resolvedName) {
+            window.localStorage.setItem(REMEMBERED_NAME_KEY, resolvedName);
+          } else {
+            window.localStorage.removeItem(REMEMBERED_NAME_KEY);
+          }
+        } catch {
+          // Storage unavailable — in-memory state is already updated.
+        }
+        return { ok: true, auth };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Could not update your name';
+        return { ok: false, error: message };
+      }
+    },
+    [],
+  );
+
   const logoutNow = useCallback(async () => {
     try {
       await logout();
@@ -148,5 +181,5 @@ export function useCustomerAuth() {
     setState({ customer: null, loading: false, error: null, rememberedName: '' });
   }, []);
 
-  return { ...state, login, sendOtp, logout: logoutNow, setRememberedName };
+  return { ...state, login, sendOtp, updateDisplayName, logout: logoutNow, setRememberedName };
 }

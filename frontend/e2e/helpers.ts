@@ -42,16 +42,19 @@ export async function signInBusiness(page: Page, ownerPhone: string): Promise<vo
   await expect(page.getByRole('tab', { name: 'Live Deck' })).toBeVisible();
 }
 
-/** Customer OTP login: phone -> fixed code -> optional remembered name. */
+/** Customer OTP login: phone -> fixed code -> conditional step-2 name capture. */
 export async function customerOtpLogin(page: Page, phone: string, name?: string): Promise<void> {
   await page.locator('#phone').fill(phone);
   await page.getByRole('button', { name: 'Send OTP' }).click();
   await expect(page.locator('#otp-code')).toBeVisible();
   await page.locator('#otp-code').fill(OTP_CODE);
+  await page.getByRole('button', { name: 'Verify OTP' }).click();
   if (name) {
+    await expect(page.locator('#display-name')).toBeVisible();
+    await expect(page.locator('#display-name')).toHaveValue('');
     await page.locator('#display-name').fill(name);
+    await page.getByRole('button', { name: 'Save & Continue' }).click();
   }
-  await page.getByRole('button', { name: 'Verify & Save Profile' }).click();
 }
 
 /** Opens a shop page and one-tap joins its walk-in queue; lands on the live ticket. */

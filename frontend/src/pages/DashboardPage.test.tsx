@@ -267,7 +267,9 @@ describe('DashboardPage passwordless OTP auth & sign out', () => {
     expect(screen.queryByLabelText(/Password/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Country code')).toHaveTextContent('+91');
 
-    await user.type(screen.getByLabelText('Owner phone'), '9876543210');
+    const ownerPhoneInput = screen.getByLabelText('Owner phone');
+    await user.type(ownerPhoneInput, '987654321099');
+    expect(ownerPhoneInput).toHaveValue('9876543210');
     await user.click(screen.getByRole('button', { name: 'Send OTP' }));
     expect(apiMocks.requestBusinessOtp).toHaveBeenCalledWith({ phone: '+919876543210' });
 

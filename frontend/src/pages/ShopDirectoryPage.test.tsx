@@ -183,6 +183,7 @@ describe('ShopDirectoryPage customer auth header', () => {
       loading: false,
       rememberedName: 'Maya',
       logout: logoutMock,
+      updateDisplayName: vi.fn(),
     });
 
     const user = userEvent.setup();
@@ -193,5 +194,37 @@ describe('ShopDirectoryPage customer auth header', () => {
 
     expect(logoutMock).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('status')).toHaveTextContent('Signed out on this device.');
+  });
+
+  it('opens the edit-name modal when clicking the header identity and saves the updated name', async () => {
+    const updateDisplayName = vi.fn().mockResolvedValue({ ok: true });
+    mocks.useCustomerAuth.mockReturnValue({
+      customer: { id: 'cust-1', phone: '+919876543210', displayName: 'Maya' },
+      loading: false,
+      rememberedName: 'Maya',
+      logout: vi.fn(),
+      updateDisplayName,
+    });
+
+    const user = userEvent.setup();
+    renderDirectory();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit display name' }));
+    const input = await screen.findByLabelText('Your Name');
+    expect(input).toHaveValue('Maya');
+
+    await user.clear(input);
+    await user.type(input, 'Maya@Sharma');
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Name can only contain letters, numbers, and spaces.',
+    );
+    expect(updateDisplayName).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, 'Maya Sharma');
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+
+    expect(updateDisplayName).toHaveBeenCalledWith('Maya Sharma');
   });
 });
