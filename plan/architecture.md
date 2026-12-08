@@ -164,3 +164,28 @@ Following [AGENTS.md](../AGENTS.md), testing focuses on high-signal domain logic
 | **D6** | PostgreSQL row-lock (`SELECT ... FOR UPDATE`) for daily token sequences | Redis atomic counters | Avoids adding Redis to the v1 stack while guaranteeing zero duplicate token numbers. |
 | **D7** | Keep skipped tokens `SKIPPED`; allow skipped customers to re-join with a fresh token | Re-open old token in place | Preserves accurate daily skip metrics while giving late customers a frictionless path back into the queue. |
 | **D8** | OTP once at customer login; 30-day `HttpOnly` cookie + Bearer JWT + client-remembered Name | OTP on every queue join | Eliminates repetitive OTP friction on repeat joins while preserving verified phone identity and Flutter Bearer portability. |
+| **D9** | Direct Vercel UI (`VITE_API_BASE_URL`) -> Coolify API/DB with dual Cookie + Bearer fallback | Vercel edge proxy rewrites | Avoids Vercel proxy timeouts on long-lived SSE streams and ensures Safari/iOS compatibility across `*.vercel.app` -> Coolify domain. |
+| **D10** | Generic `SmsTransport` interface + hidden Tailscale-only `android-sms-gateway` test transport | Hardcoded vendor SDK | Keeps main application decoupled from SMS vendors (`QUEUP_SMS_PROVIDER=android-gateway` during phone testing on Tailnet, swappable to any future provider via env/bean). |
+
+---
+
+## 7. Production Deployment Topology (Vercel + Coolify + Tailscale Test Gateway)
+
+```mermaid
+flowchart LR
+    PWA["Customer PWA & Dashboard\n(Vercel *.vercel.app)"]
+    TV["TV Display /tv/:slug\n(Vercel *.vercel.app)"]
+    PROXY["Coolify Reverse Proxy\n(TLS + SSE No-Buffer)"]
+    API["queup-api (Spring Boot 4.x / Java 25)\nprofile: prod · :8080/api/v1"]
+    DB[("Coolify Managed PostgreSQL 17\nPrivate Network + Flyway")]
+    PHONE["Tailscale Phone SMS Gateway\ncapcom6/android-sms-gateway\n(100.64.0.0/10 / *.ts.net only)"]
+    FUTURE["Future SMS Provider\n(Any SmsTransport bean)"]
+
+    PWA & TV -->|"Direct HTTPS REST + SSE\n(CORS + Bearer + Cookie)"| PROXY
+    PROXY --> API
+    API --> DB
+    API -.->|"QUEUP_SMS_PROVIDER=android-gateway"| PHONE
+    API -.->|"QUEUP_SMS_PROVIDER=<vendor>"| FUTURE
+```
+
+See [docs/plans/prod-deployment-plan.md](../docs/plans/prod-deployment-plan.md) for environment variables, CORS/cookie configuration, and Coolify/Vercel setup steps. Local development remains isolated on Docker Compose (`docker-compose.yml` + `.env`).

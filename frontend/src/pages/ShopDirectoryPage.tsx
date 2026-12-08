@@ -98,7 +98,7 @@ export function parseQueUpQrRoute(rawValue: string): string | null {
  */
 export default function ShopDirectoryPage() {
   const navigate = useNavigate();
-  const { customer, rememberedName } = useCustomerAuth();
+  const { customer, loading: authLoading, logout } = useCustomerAuth();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -107,11 +107,17 @@ export default function ShopDirectoryPage() {
   const [items, setItems] = useState<BusinessDirectoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [signedOutNotice, setSignedOutNotice] = useState(false);
   const [qrModalMode, setQrModalMode] = useState<'closed' | 'camera' | 'fallback'>('closed');
   const [requestingCamera, setRequestingCamera] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
 
-  const customerName = customer?.displayName || rememberedName;
+  const identityLabel = customer ? customer.displayName || 'Verified' : null;
+
+  const handleSignOut = async () => {
+    await logout();
+    setSignedOutNotice(true);
+  };
 
   const stopCameraStream = useCallback(() => {
     const activeStream = streamRef.current;
@@ -269,9 +275,26 @@ export default function ShopDirectoryPage() {
 
   return (
     <div className={styles.screen}>
-      <AppHeader identity={customerName ? `Hi, ${customerName} • Verified` : null} />
+      <AppHeader
+        identity={identityLabel ? `Hi, ${identityLabel}` : null}
+        onSignOut={customer ? handleSignOut : undefined}
+        signInTo={!authLoading && !customer ? '/login?returnTo=/' : undefined}
+      />
 
       <main className={styles.page}>
+        {signedOutNotice ? (
+          <div className={styles.noticeBanner} role="status">
+            <span>Signed out on this device.</span>
+            <button
+              type="button"
+              className={styles.noticeDismiss}
+              onClick={() => setSignedOutNotice(false)}
+              aria-label="Dismiss notice"
+            >
+              <Icon name="close" size="0.875rem" />
+            </button>
+          </div>
+        ) : null}
         <section className={styles.intro} aria-label="Find a queue">
           <div className={styles.introCopy}>
             <h1 className={styles.title}>Nearby Queues</h1>
@@ -390,6 +413,14 @@ export default function ShopDirectoryPage() {
             );
           })}
         </ul>
+
+        <footer className={styles.portalFooter}>
+          <span>Running a business?</span>
+          <Link to="/dashboard" className={styles.portalLink}>
+            Business Owner Console
+            <Icon name="arrow_forward" size="0.875rem" />
+          </Link>
+        </footer>
       </main>
 
       <Modal open={qrModalMode !== 'closed'} onClose={closeQrModal} title="Scan Lobby QR Code">

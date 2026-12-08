@@ -269,7 +269,7 @@ function GeofenceStrip({ shop }: { shop: BusinessPublic }) {
 export default function ShopPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { customer, loading: authLoading, rememberedName } = useCustomerAuth();
+  const { customer, loading: authLoading, rememberedName, logout } = useCustomerAuth();
   const [shop, setShop] = useState<BusinessPublic | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -277,6 +277,7 @@ export default function ShopPage() {
   const [tab, setTab] = useState<ServiceTab>('live');
 
   const customerName = customer?.displayName || rememberedName;
+  const headerIdentity = customer ? `Hi, ${customer.displayName || 'Verified'}` : null;
 
   useEffect(() => {
     if (!slug) {
@@ -318,7 +319,18 @@ export default function ShopPage() {
 
   return (
     <div className={styles.screen}>
-      <AppHeader backTo="/" />
+      <AppHeader
+        backTo="/"
+        identity={headerIdentity}
+        onSignOut={
+          customer && logout
+            ? () => {
+                logout().catch(() => undefined);
+              }
+            : undefined
+        }
+        signInTo={!authLoading && !customer && slug ? `/login?returnTo=/s/${slug}` : undefined}
+      />
 
       <main className={styles.page}>
         {loading ? (
@@ -350,7 +362,7 @@ export default function ShopPage() {
                   {shop.address} • {anyQueueOpen ? 'Open now' : 'Closed'}
                 </p>
               </div>
-              {customerName ? (
+              {customer && customerName ? (
                 <div className={styles.identityRow}>
                   <span className={styles.identityPill}>
                     <span className={styles.identityDot} aria-hidden="true" />

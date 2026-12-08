@@ -33,5 +33,13 @@ test.describe('Customer one-time OTP login + 1-tap repeat join', () => {
     await page.getByRole('button', { name: 'Join Queue in 1 Tap' }).click();
     await expect(page).toHaveURL(/\/t\/[0-9a-f-]+/);
     await expect(page.getByRole('button', { name: 'Leave Queue' })).toBeVisible();
+
+    // Sign out from the directory header: clears client token cache & switches to Sign in.
+    await page.getByRole('button', { name: 'Leave Queue' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByText('Hi, Maya Patel')).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByText('Signed out on this device.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   });
 });

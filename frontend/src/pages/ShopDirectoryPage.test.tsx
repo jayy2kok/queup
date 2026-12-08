@@ -65,7 +65,9 @@ describe('ShopDirectoryPage QR scanning', () => {
   beforeEach(() => {
     mocks.useCustomerAuth.mockReturnValue({
       customer: null,
-      rememberedName: null,
+      loading: false,
+      rememberedName: '',
+      logout: vi.fn().mockResolvedValue(undefined),
     });
     mocks.searchBusinesses.mockResolvedValue({ items: [], page: 0, total: 0 });
   });
@@ -145,5 +147,51 @@ describe('ShopDirectoryPage QR scanning', () => {
       expect(screen.getByTestId('path').textContent).toBe('/s/demo-shop');
     });
     expect(stopTrack).toHaveBeenCalled();
+  });
+});
+
+describe('ShopDirectoryPage customer auth header', () => {
+  beforeEach(() => {
+    mocks.searchBusinesses.mockResolvedValue({ items: [], page: 0, total: 0 });
+  });
+
+  it('shows a Sign in link when signed out and a Business Owner Console footer link', async () => {
+    mocks.useCustomerAuth.mockReturnValue({
+      customer: null,
+      loading: false,
+      rememberedName: '',
+      logout: vi.fn(),
+    });
+
+    renderDirectory();
+
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login?returnTo=/',
+    );
+    expect(screen.getByRole('link', { name: /Business Owner Console/i })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    );
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+  });
+
+  it('shows the verified customer identity and signs out when Sign out is clicked', async () => {
+    const logoutMock = vi.fn().mockResolvedValue(undefined);
+    mocks.useCustomerAuth.mockReturnValue({
+      customer: { id: 'cust-1', phone: '+15550192', displayName: 'Maya' },
+      loading: false,
+      rememberedName: 'Maya',
+      logout: logoutMock,
+    });
+
+    const user = userEvent.setup();
+    renderDirectory();
+
+    expect(await screen.findByText('Hi, Maya')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(logoutMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('status')).toHaveTextContent('Signed out on this device.');
   });
 });

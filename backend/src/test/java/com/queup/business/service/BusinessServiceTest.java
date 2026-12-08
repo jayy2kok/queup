@@ -38,6 +38,7 @@ import org.springframework.data.domain.Sort;
 @ExtendWith(MockitoExtension.class)
 class BusinessServiceTest {
 
+  private static final String OWNER_PHONE = "+601234567890";
   private static final String OWNER_EMAIL = "owner@example.com";
 
   @Mock private BusinessRepository businessRepository;
@@ -252,14 +253,15 @@ class BusinessServiceTest {
     Business business = business("downtown-clinic", true);
     Queue first = queue(business, true, 30);
     Queue second = queue(business, false, 45);
-    when(businessRepository.findByIdAndOwnerEmail(business.getId(), OWNER_EMAIL))
+    when(businessRepository.findByIdAndOwnerPhone(business.getId(), OWNER_PHONE))
         .thenReturn(Optional.of(business));
     when(queueRepository.findByBusinessIdOrderByCreatedAtAsc(business.getId()))
         .thenReturn(List.of(first, second));
 
     com.queup.api.model.Business profile =
-        businessService.getMyBusiness(business.getId(), OWNER_EMAIL);
+        businessService.getMyBusiness(business.getId(), OWNER_PHONE);
 
+    assertThat(profile.getOwnerPhone()).isEqualTo(OWNER_PHONE);
     assertThat(profile.getOwnerEmail()).isEqualTo(OWNER_EMAIL);
     assertThat(profile.getQueues())
         .extracting(com.queup.api.model.Queue::getId)
@@ -269,10 +271,10 @@ class BusinessServiceTest {
   @Test
   void getMyBusinessRejectsBusinessOwnedBySomeoneElse() {
     UUID businessId = UUID.randomUUID();
-    when(businessRepository.findByIdAndOwnerEmail(businessId, OWNER_EMAIL))
+    when(businessRepository.findByIdAndOwnerPhone(businessId, OWNER_PHONE))
         .thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> businessService.getMyBusiness(businessId, OWNER_EMAIL))
+    assertThatThrownBy(() -> businessService.getMyBusiness(businessId, OWNER_PHONE))
         .isInstanceOf(NotFoundException.class);
   }
 
@@ -280,7 +282,7 @@ class BusinessServiceTest {
   void updateMyBusinessAppliesOnlyProvidedFields() {
     Business business = business("downtown-clinic", true, 12.97, 77.59);
     business.setGeofenceRadiusM(250);
-    when(businessRepository.findByIdAndOwnerEmail(business.getId(), OWNER_EMAIL))
+    when(businessRepository.findByIdAndOwnerPhone(business.getId(), OWNER_PHONE))
         .thenReturn(Optional.of(business));
     when(queueRepository.findByBusinessIdOrderByCreatedAtAsc(business.getId()))
         .thenReturn(List.of());
@@ -288,7 +290,7 @@ class BusinessServiceTest {
         new BusinessUpdateRequest().name("Renamed Clinic").directoryListed(false);
 
     com.queup.api.model.Business updated =
-        businessService.updateMyBusiness(business.getId(), OWNER_EMAIL, request);
+        businessService.updateMyBusiness(business.getId(), OWNER_PHONE, request);
 
     assertThat(updated.getName()).isEqualTo("Renamed Clinic");
     assertThat(updated.getCategory()).isEqualTo("Clinic");
@@ -301,12 +303,12 @@ class BusinessServiceTest {
   @Test
   void updateMyBusinessRejectsEnabledGeofenceWithoutLocation() {
     Business business = business("unmapped-shop", true);
-    when(businessRepository.findByIdAndOwnerEmail(business.getId(), OWNER_EMAIL))
+    when(businessRepository.findByIdAndOwnerPhone(business.getId(), OWNER_PHONE))
         .thenReturn(Optional.of(business));
     BusinessUpdateRequest request = new BusinessUpdateRequest().geofenceEnabled(true);
 
     assertThatThrownBy(
-            () -> businessService.updateMyBusiness(business.getId(), OWNER_EMAIL, request))
+            () -> businessService.updateMyBusiness(business.getId(), OWNER_PHONE, request))
         .isInstanceOf(BadRequestException.class)
         .hasMessageContaining("geofenceEnabled requires");
 
@@ -318,14 +320,14 @@ class BusinessServiceTest {
   void updateMyBusinessEnablesGeofenceWhenLocationAlreadyPresent() {
     Business business = business("downtown-clinic", true, 12.97, 77.59);
     business.setGeofenceRadiusM(250);
-    when(businessRepository.findByIdAndOwnerEmail(business.getId(), OWNER_EMAIL))
+    when(businessRepository.findByIdAndOwnerPhone(business.getId(), OWNER_PHONE))
         .thenReturn(Optional.of(business));
     when(queueRepository.findByBusinessIdOrderByCreatedAtAsc(business.getId()))
         .thenReturn(List.of());
     BusinessUpdateRequest request = new BusinessUpdateRequest().geofenceEnabled(true);
 
     com.queup.api.model.Business updated =
-        businessService.updateMyBusiness(business.getId(), OWNER_EMAIL, request);
+        businessService.updateMyBusiness(business.getId(), OWNER_PHONE, request);
 
     assertThat(updated.getGeofenceEnabled()).isTrue();
     assertThat(updated.getGeofenceRadiusM()).isEqualTo(250);
@@ -334,7 +336,7 @@ class BusinessServiceTest {
   @Test
   void updateMyBusinessAppliesNewGeofenceLocation() {
     Business business = business("unmapped-shop", true);
-    when(businessRepository.findByIdAndOwnerEmail(business.getId(), OWNER_EMAIL))
+    when(businessRepository.findByIdAndOwnerPhone(business.getId(), OWNER_PHONE))
         .thenReturn(Optional.of(business));
     when(queueRepository.findByBusinessIdOrderByCreatedAtAsc(business.getId()))
         .thenReturn(List.of());
@@ -346,7 +348,7 @@ class BusinessServiceTest {
             .geofenceEnabled(true);
 
     com.queup.api.model.Business updated =
-        businessService.updateMyBusiness(business.getId(), OWNER_EMAIL, request);
+        businessService.updateMyBusiness(business.getId(), OWNER_PHONE, request);
 
     assertThat(updated.getLatitude()).isEqualTo(12.97);
     assertThat(updated.getLongitude()).isEqualTo(77.59);
@@ -362,8 +364,8 @@ class BusinessServiceTest {
       String slug, boolean listed, Double latitude, Double longitude) {
     Business business = new Business();
     business.setId(UUID.randomUUID());
+    business.setOwnerPhone(OWNER_PHONE);
     business.setOwnerEmail(OWNER_EMAIL);
-    business.setPasswordHash("bcrypt-hash");
     business.setName(slug.replace('-', ' '));
     business.setCategory("Clinic");
     business.setSlug(slug);

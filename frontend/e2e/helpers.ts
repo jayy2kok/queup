@@ -9,25 +9,35 @@ export function e2eStamp(): string {
   return Date.now().toString(36);
 }
 
-/** Deterministic, unique-per-stamp E.164 phone (customer OTP accounts). */
+/** Deterministic, unique-per-stamp +91 E.164 phone (customer OTP accounts). */
 export function phoneFor(stamp: string): string {
-  const number = [...stamp].reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 100_000, 0);
-  return `+1555${String(number).padStart(5, '0')}`;
+  const number = [...stamp].reduce(
+    (acc, char) => (acc * 31 + char.charCodeAt(0)) % 1_000_000_000,
+    0,
+  );
+  return `+919${String(number).padStart(9, '0')}`;
+}
+
+/** Deterministic, unique-per-stamp +91 E.164 phone for business owners. */
+export function ownerPhoneFor(stamp: string): string {
+  const number = [...stamp].reduce(
+    (acc, char) => (acc * 31 + char.charCodeAt(0)) % 1_000_000_000,
+    7,
+  );
+  return `+918${String(number).padStart(9, '0')}`;
 }
 
 /** The fixed OTP code pinned by the e2e compose overlay (QUEUP_OTP_DEV_CODE). */
 export const OTP_CODE = '000000';
 
-/** Owner sign-in through the dashboard auth gate. */
-export async function signInBusiness(
-  page: Page,
-  ownerEmail: string,
-  password: string,
-): Promise<void> {
+/** Owner passwordless OTP sign-in through the dashboard auth gate. */
+export async function signInBusiness(page: Page, ownerPhone: string): Promise<void> {
   await page.goto('/dashboard');
   await expect(page.getByRole('tab', { name: 'Sign in' })).toBeVisible();
-  await page.locator('#login-email').fill(ownerEmail);
-  await page.locator('#login-password').fill(password);
+  await page.locator('#login-phone').fill(ownerPhone);
+  await page.getByRole('button', { name: 'Send OTP' }).click();
+  await expect(page.locator('#login-otp-code')).toBeVisible();
+  await page.locator('#login-otp-code').fill(OTP_CODE);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Live Deck' })).toBeVisible();
 }

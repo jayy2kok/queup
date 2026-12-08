@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { fetchToken, leaveQueue, rejoinQueue } from '@/lib/api/endpoints';
+import { buildApiUrl, getCustomerToken } from '@/lib/api/client';
 import { connectSse, type SseConnectionState } from '@/lib/sse';
 import { useQueueStream } from '@/hooks/useQueueStream';
 import { formatWait, readStorage, writeStorage, type TokenStatus } from '@/lib/format';
@@ -189,8 +190,11 @@ function LiveTicket({ token, snapshot }: LiveTicketProps) {
   // Second subscription for the customer's own token transitions (audio alerts).
   useEffect(() => {
     const handle = connectSse({
-      url: `/api/v1/queues/${encodeURIComponent(token.queueId)}/stream`,
+      url: buildApiUrl(`/queues/${encodeURIComponent(token.queueId)}/stream`),
       eventName: 'token.status',
+      // Prefer the cached customer bearer token so live status keeps working
+      // regardless of cookie policies; fall back to cookie transport if absent.
+      token: getCustomerToken() ?? undefined,
       onEvent: (payload) => {
         const event = parseTokenStatusEvent(payload);
         if (!event) {
@@ -397,7 +401,10 @@ export default function LiveTicketPage() {
   const [token, setToken] = useState<QueueToken | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { snapshot, connectionState } = useQueueStream(token?.queueId ?? null);
+  const { snapshot, connectionState } = useQueueStream(
+    token?.queueId ?? null,
+    getCustomerToken() ?? undefined,
+  );
 
   useEffect(() => {
     if (!tokenId) {

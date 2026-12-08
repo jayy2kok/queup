@@ -80,6 +80,15 @@
 
 ---
 
+## Milestone 4.5: Production Deployment Prep (Vercel UI + Coolify API/DB + Tailscale SMS)
+- [x] Save approved plan to `docs/plans/prod-deployment-plan.md` and index in `docs/README.md`
+- [x] Backend prod hardening: configurable CORS (`QUEUP_CORS_ALLOWED_ORIGINS`), `prod` profile disabling Swagger/OpenAPI, `SameSite` cookie config, fail-fast JWT secret validation, SSE `X-Accel-Buffering: no`, JVM container memory limits, `docker-compose.yml` `QUEUP_JWT_SECRET` mapping
+- [x] Generic `SmsTransport` seam + hidden Tailscale-only `AndroidSmsGatewayTransport` (`QUEUP_SMS_PROVIDER=android-gateway`)
+- [x] Frontend cross-origin `VITE_API_BASE_URL` + customer Bearer fallback + `vercel.json` + `frontend/.env.example`
+- [x] Verify local Docker Compose dev+e2e stack, Playwright E2E, Antigravity code review, and Orca computer-use visual UI verification
+
+---
+
 ## Milestone 5: Future Mobile App (v2)
 - [ ] Generate OpenAPI Dart client from `openapi.yaml`
 - [ ] Scaffold Flutter mobile client (`flutter-expert`) and verify E2E on `Pixel_9a_jayraj`

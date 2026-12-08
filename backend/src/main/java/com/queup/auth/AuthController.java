@@ -3,9 +3,9 @@ package com.queup.auth;
 import com.queup.api.AuthApi;
 import com.queup.api.model.AuthResponse;
 import com.queup.api.model.BusinessAuthResponse;
+import com.queup.api.model.BusinessOtpVerifyRequest;
 import com.queup.api.model.BusinessRegisterRequest;
 import com.queup.api.model.CustomerProfile;
-import com.queup.api.model.LoginRequest;
 import com.queup.api.model.OtpRequest;
 import com.queup.api.model.OtpVerifyRequest;
 import com.queup.auth.repository.CustomerProfileRepository;
@@ -107,6 +107,26 @@ public class AuthController implements AuthApi {
   }
 
   @Override
+  public ResponseEntity<Void> requestBusinessOtp(@Valid @RequestBody OtpRequest otpRequest) {
+    otpService.requestOtp(otpRequest.getPhone(), clientIp());
+    return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+  }
+
+  @Override
+  public ResponseEntity<BusinessAuthResponse> verifyBusinessOtp(
+      @Valid @RequestBody BusinessOtpVerifyRequest businessOtpVerifyRequest) {
+    BusinessAuthService.BusinessAccountResult result =
+        businessAuthService.verifyOtp(businessOtpVerifyRequest);
+    BusinessAuthResponse body =
+        new BusinessAuthResponse()
+            .accessToken(result.accessToken())
+            .tokenType(BusinessAuthResponse.TokenTypeEnum.BEARER)
+            .expiresIn(jwtService.getBusinessTtl().toSeconds())
+            .business(businessDto(result.business()));
+    return ResponseEntity.ok(body);
+  }
+
+  @Override
   public ResponseEntity<BusinessAuthResponse> registerBusiness(
       @Valid @RequestBody BusinessRegisterRequest businessRegisterRequest) {
     BusinessAuthService.BusinessAccountResult result =
@@ -118,19 +138,6 @@ public class AuthController implements AuthApi {
             .expiresIn(jwtService.getBusinessTtl().toSeconds())
             .business(businessDto(result.business()));
     return ResponseEntity.status(HttpStatus.CREATED).body(body);
-  }
-
-  @Override
-  public ResponseEntity<BusinessAuthResponse> loginBusiness(
-      @Valid @RequestBody LoginRequest loginRequest) {
-    BusinessAuthService.BusinessAccountResult result = businessAuthService.login(loginRequest);
-    BusinessAuthResponse body =
-        new BusinessAuthResponse()
-            .accessToken(result.accessToken())
-            .tokenType(BusinessAuthResponse.TokenTypeEnum.BEARER)
-            .expiresIn(jwtService.getBusinessTtl().toSeconds())
-            .business(businessDto(result.business()));
-    return ResponseEntity.ok(body);
   }
 
   private com.queup.api.model.Business businessDto(com.queup.business.entity.Business business) {

@@ -19,8 +19,8 @@ import java.util.UUID;
 /**
  * A shop / business owner account ({@code business} table).
  *
- * <p>Owner-only identity fields live here (email + BCrypt password hash); every field that is
- * safe for the public directory is exposed through {@code BusinessPublic} /
+ * <p>Owner-only identity fields live here ({@code ownerPhone} and optional {@code ownerEmail});
+ * every field that is safe for the public directory is exposed through {@code BusinessPublic} /
  * {@code BusinessDirectoryItem} DTOs built by the business module.
  */
 @Entity
@@ -32,11 +32,11 @@ public class Business {
   @Column(name = "id", updatable = false, nullable = false)
   private UUID id;
 
-  @Column(name = "owner_email", nullable = false, unique = true)
-  private String ownerEmail;
+  @Column(name = "owner_phone", unique = true)
+  private String ownerPhone;
 
-  @Column(name = "password_hash", nullable = false)
-  private String passwordHash;
+  @Column(name = "owner_email", unique = true)
+  private String ownerEmail;
 
   @Column(name = "name", nullable = false)
   private String name;
@@ -100,20 +100,20 @@ public class Business {
     this.id = id;
   }
 
+  public String getOwnerPhone() {
+    return ownerPhone;
+  }
+
+  public void setOwnerPhone(String ownerPhone) {
+    this.ownerPhone = ownerPhone;
+  }
+
   public String getOwnerEmail() {
     return ownerEmail;
   }
 
   public void setOwnerEmail(String ownerEmail) {
     this.ownerEmail = ownerEmail;
-  }
-
-  public String getPasswordHash() {
-    return passwordHash;
-  }
-
-  public void setPasswordHash(String passwordHash) {
-    this.passwordHash = passwordHash;
   }
 
   public String getName() {

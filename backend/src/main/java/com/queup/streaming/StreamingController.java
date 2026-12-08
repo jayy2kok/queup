@@ -3,6 +3,7 @@ package com.queup.streaming;
 import com.queup.api.model.TvSnapshot;
 import com.queup.queue.service.SnapshotService;
 import jakarta.annotation.PreDestroy;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.util.Map;
@@ -68,7 +69,11 @@ public class StreamingController {
    * @throws com.queup.common.error.NotFoundException when the slug is unknown (mapped to 404).
    */
   @GetMapping(value = "/tv/{slug}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  public SseEmitter streamTvBoard(@PathVariable("slug") String slug) {
+  public SseEmitter streamTvBoard(
+      @PathVariable("slug") String slug, HttpServletResponse response) {
+    // Ask reverse proxies not to buffer or transform the TV event stream.
+    response.setHeader("X-Accel-Buffering", "no");
+    response.setHeader("Cache-Control", "no-cache, no-transform");
     TvSnapshot snapshot = snapshotService.buildTvSnapshot(slug);
     SseEmitter emitter = sseBroadcaster.subscribeToBusiness(slug);
     // The broadcaster owns the emitter's callbacks; hook heartbeat cleanup into its close path.

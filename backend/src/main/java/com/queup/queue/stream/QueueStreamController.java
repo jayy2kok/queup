@@ -8,6 +8,7 @@ import com.queup.queue.service.QueueService;
 import com.queup.queue.service.SnapshotService;
 import com.queup.queue.service.TokenService;
 import com.queup.streaming.SseBroadcaster;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -51,7 +52,12 @@ public class QueueStreamController {
 
   /** Opens the live queue stream for a customer (own token) or the owning business (staff). */
   @GetMapping(path = "/queues/{queueId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  public SseEmitter streamQueue(@PathVariable("queueId") UUID queueId) {
+  public SseEmitter streamQueue(
+      @PathVariable("queueId") UUID queueId, HttpServletResponse response) {
+    // Ask reverse proxies (Coolify/Traefik/Caddy, nginx) not to buffer or transform the
+    // event stream so each SSE frame reaches the client immediately.
+    response.setHeader("X-Accel-Buffering", "no");
+    response.setHeader("Cache-Control", "no-cache, no-transform");
     CustomerPrincipal customer = Principals.currentCustomer();
     String customerPhone = null;
     if (customer != null) {

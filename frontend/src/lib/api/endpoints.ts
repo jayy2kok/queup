@@ -5,15 +5,23 @@ type Schemas = components['schemas'];
 
 /** Request an OTP for the given E.164 phone number. 202, no body. */
 export function requestOtp(body: Schemas['OtpRequest']): Promise<void> {
-  return apiFetch<void>('/auth/otp/request', { method: 'POST', body: JSON.stringify(body) });
+  return apiFetch<void>(
+    '/auth/otp/request',
+    { method: 'POST', body: JSON.stringify(body) },
+    { auth: 'none' },
+  );
 }
 
 /** Verify an OTP and establish a 30-day session cookie. Returns access token + profile. */
 export function verifyOtp(body: Schemas['OtpVerifyRequest']): Promise<Schemas['AuthResponse']> {
-  return apiFetch<Schemas['AuthResponse']>('/auth/otp/verify', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return apiFetch<Schemas['AuthResponse']>(
+    '/auth/otp/verify',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { auth: 'none' },
+  );
 }
 
 /** Current authenticated customer profile. */
@@ -21,29 +29,51 @@ export function fetchMe(): Promise<Schemas['CustomerProfile']> {
   return apiFetch<Schemas['CustomerProfile']>('/auth/me');
 }
 
-/** Revoke the current session and clear the cookie. */
+/** Revoke the current customer session and clear the cookie. */
 export function logout(): Promise<void> {
   return apiFetch<void>('/auth/logout', { method: 'POST' });
 }
 
-/** Register a business owner account (201). */
+/** Revoke the current business session (best-effort). */
+export function logoutBusiness(): Promise<void> {
+  return apiFetchAuthenticated<void>('/auth/logout', { method: 'POST' });
+}
+
+/** Request a passwordless OTP for business owner login or registration. 202, no body. */
+export function requestBusinessOtp(body: Schemas['OtpRequest']): Promise<void> {
+  return apiFetch<void>(
+    '/auth/business/otp/request',
+    { method: 'POST', body: JSON.stringify(body) },
+    { auth: 'none' },
+  );
+}
+
+/** Verify a business owner OTP and issue a Bearer JWT (200). */
+export function verifyBusinessOtp(
+  body: Schemas['BusinessOtpVerifyRequest'],
+): Promise<Schemas['BusinessAuthResponse']> {
+  return apiFetch<Schemas['BusinessAuthResponse']>(
+    '/auth/business/otp/verify',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { auth: 'none' },
+  );
+}
+
+/** Register a new business owner account with verified phone OTP (201). */
 export function registerBusiness(
   body: Schemas['BusinessRegisterRequest'],
 ): Promise<Schemas['BusinessAuthResponse']> {
-  return apiFetch<Schemas['BusinessAuthResponse']>('/auth/business/register', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-}
-
-/** Log in as a business owner. */
-export function loginBusiness(
-  body: Schemas['LoginRequest'],
-): Promise<Schemas['BusinessAuthResponse']> {
-  return apiFetch<Schemas['BusinessAuthResponse']>('/auth/business/login', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return apiFetch<Schemas['BusinessAuthResponse']>(
+    '/auth/business/register',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { auth: 'none' },
+  );
 }
 
 export interface DirectoryQuery {
@@ -67,12 +97,20 @@ export function searchBusinesses(
     }
   });
   const qs = params.toString();
-  return apiFetch<Schemas['BusinessDirectoryPage']>(`/businesses${qs ? `?${qs}` : ''}`);
+  return apiFetch<Schemas['BusinessDirectoryPage']>(
+    `/businesses${qs ? `?${qs}` : ''}`,
+    {},
+    { auth: 'none' },
+  );
 }
 
 /** Public shop profile by slug. */
 export function fetchBusinessBySlug(slug: string): Promise<Schemas['BusinessPublic']> {
-  return apiFetch<Schemas['BusinessPublic']>(`/businesses/${encodeURIComponent(slug)}`);
+  return apiFetch<Schemas['BusinessPublic']>(
+    `/businesses/${encodeURIComponent(slug)}`,
+    {},
+    { auth: 'none' },
+  );
 }
 
 /** Authenticated business (+ its queues); requires the business bearer token. */
@@ -207,6 +245,8 @@ export function fetchAvailableSlots(
   const qs = new URLSearchParams({ queueId, date }).toString();
   return apiFetch<Schemas['AppointmentSlot'][]>(
     `/businesses/${encodeURIComponent(slug)}/slots?${qs}`,
+    {},
+    { auth: 'none' },
   );
 }
 

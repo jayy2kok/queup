@@ -40,7 +40,7 @@ public class BusinessController implements BusinessesApi {
   public ResponseEntity<Business> getMyBusiness() {
     BusinessPrincipal principal = Principals.business();
     return ResponseEntity.ok(
-        businessService.getMyBusiness(principal.id(), principal.ownerEmail()));
+        businessService.getMyBusiness(principal.id(), principal.ownerPhone()));
   }
 
   @Override
@@ -71,6 +71,6 @@ public class BusinessController implements BusinessesApi {
     BusinessPrincipal principal = Principals.business();
     return ResponseEntity.ok(
         businessService.updateMyBusiness(
-            principal.id(), principal.ownerEmail(), businessUpdateRequest));
+            principal.id(), principal.ownerPhone(), businessUpdateRequest));
   }
 }

@@ -141,6 +141,30 @@ public class OtpService {
    */
   @Transactional(noRollbackFor = {InvalidOtpException.class, OtpLockedException.class})
   public OtpVerificationResult verifyOtp(String phone, String code, String displayName) {
+    verifyCode(phone, code);
+    CustomerProfile customer = upsertCustomer(phone, displayName);
+    String accessToken =
+        jwtService.issueCustomerToken(
+            customer.getId(), customer.getPhone(), customer.getDisplayName());
+    ResponseCookie sessionCookie = sessionCookieService.create(accessToken);
+    return new OtpVerificationResult(accessToken, sessionCookie, customer);
+  }
+
+  /**
+   * Validates and consumes the latest OTP for {@code phone} without side effects on customer or
+   * business profiles.
+   *
+   * <p>The {@code noRollbackFor} choice is deliberate: a wrong code persists its attempt increment
+   * even though the method finishes by throwing, so the five-attempt lock stays effective across
+   * requests.
+   *
+   * @param phone the E.164 phone number being verified.
+   * @param code the 6-digit code submitted by the caller.
+   * @throws InvalidOtpException when no code exists, the code expired, or the code is wrong.
+   * @throws OtpLockedException when wrong attempts reached {@link #MAX_ATTEMPTS}.
+   */
+  @Transactional(noRollbackFor = {InvalidOtpException.class, OtpLockedException.class})
+  public void verifyCode(String phone, String code) {
     OtpVerification otp =
         otpVerificationRepository
             .findTopByPhoneOrderByCreatedAtDesc(phone)
@@ -168,12 +192,6 @@ public class OtpService {
     }
     otp.setVerifiedAt(OffsetDateTime.now());
     otpVerificationRepository.save(otp);
-    CustomerProfile customer = upsertCustomer(phone, displayName);
-    String accessToken =
-        jwtService.issueCustomerToken(
-            customer.getId(), customer.getPhone(), customer.getDisplayName());
-    ResponseCookie sessionCookie = sessionCookieService.create(accessToken);
-    return new OtpVerificationResult(accessToken, sessionCookie, customer);
   }
 
   /** Whether the fixed {@code queup.otp.dev-code} may be used for this run's active profiles. */

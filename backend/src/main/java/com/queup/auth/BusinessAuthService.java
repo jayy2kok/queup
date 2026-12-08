@@ -1,65 +1,72 @@
 package com.queup.auth;
 
+import com.queup.api.model.BusinessOtpVerifyRequest;
 import com.queup.api.model.BusinessRegisterRequest;
-import com.queup.api.model.LoginRequest;
 import com.queup.business.entity.Business;
 import com.queup.business.repository.BusinessRepository;
 import com.queup.common.error.BadRequestException;
-import com.queup.common.error.InvalidCredentialsException;
+import com.queup.common.error.InvalidOtpException;
+import com.queup.common.error.NotFoundException;
+import com.queup.common.error.OtpLockedException;
 import com.queup.common.util.Slugger;
 import com.queup.config.security.JwtService;
 import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Business owner authentication: account registration and credential login.
+ * Business owner authentication: passwordless phone-OTP registration and login.
  *
- * <p>Passwords are BCrypt-hashed only; login always throws the same
- * {@link InvalidCredentialsException} for an unknown email or a wrong password so the API never
- * discloses whether an email is registered. Registration rejects either a taken slug or a taken
- * email with a 400 so the contract's {@code /auth/business/register} responses stay 201/400.
+ * <p>Registration validates uniqueness and geo-fence fields before consuming the OTP so an invalid
+ * slug or duplicate phone never burns a verification code. Both registration and OTP login keep
+ * failed OTP attempt counts persisted across thrown {@link InvalidOtpException} /
+ * {@link OtpLockedException}.
  */
 @Service
 public class BusinessAuthService {
 
   private final BusinessRepository businessRepository;
-  private final PasswordEncoder passwordEncoder;
+  private final OtpService otpService;
   private final JwtService jwtService;
 
   /**
    * Creates the business authentication service.
    *
    * @param businessRepository business account data access.
-   * @param passwordEncoder BCrypt encoder for owner passwords.
+   * @param otpService phone OTP verification service.
    * @param jwtService business token issuer.
    */
   public BusinessAuthService(
       BusinessRepository businessRepository,
-      PasswordEncoder passwordEncoder,
+      OtpService otpService,
       JwtService jwtService) {
     this.businessRepository = businessRepository;
-    this.passwordEncoder = passwordEncoder;
+    this.otpService = otpService;
     this.jwtService = jwtService;
   }
 
   /**
-   * Registers a new business owner account.
+   * Registers a new business owner account after verifying their phone OTP.
    *
    * @param request the validated registration payload.
    * @return the issued access token and the created business.
-   * @throws BadRequestException when the normalized slug or the owner email is already taken.
+   * @throws BadRequestException when the normalized slug, phone, or email is already taken.
+   * @throws InvalidOtpException when no valid OTP matches the phone and code.
+   * @throws OtpLockedException when wrong attempts reached the lock limit.
    */
-  @Transactional
+  @Transactional(noRollbackFor = {InvalidOtpException.class, OtpLockedException.class})
   public BusinessAccountResult register(BusinessRegisterRequest request) {
     String slug = Slugger.normalize(request.getSlug());
+    String ownerPhone = request.getOwnerPhone().trim();
     String ownerEmail = normalizeEmail(request.getOwnerEmail());
     if (businessRepository.existsBySlug(slug)) {
       throw new BadRequestException("The business slug is already taken.");
     }
-    if (businessRepository.existsByOwnerEmail(ownerEmail)) {
+    if (businessRepository.existsByOwnerPhone(ownerPhone)) {
+      throw new BadRequestException("An account with this phone number already exists.");
+    }
+    if (ownerEmail != null && businessRepository.existsByOwnerEmail(ownerEmail)) {
       throw new BadRequestException("An account with this email already exists.");
     }
     boolean geofenceEnabled = Boolean.TRUE.equals(request.getGeofenceEnabled());
@@ -71,9 +78,10 @@ public class BusinessAuthService {
       throw new BadRequestException(
           "geofenceEnabled requires latitude, longitude and a positive geofenceRadiusM.");
     }
+    otpService.verifyCode(ownerPhone, request.getCode());
     Business business = new Business();
+    business.setOwnerPhone(ownerPhone);
     business.setOwnerEmail(ownerEmail);
-    business.setPasswordHash(passwordEncoder.encode(request.getPassword()));
     business.setName(request.getName());
     business.setCategory(request.getCategory());
     business.setSlug(slug);
@@ -87,36 +95,44 @@ public class BusinessAuthService {
     Business saved;
     try {
       saved = businessRepository.save(business);
-    } catch (DataIntegrityViolationException duplicateSlugOrEmail) {
+    } catch (DataIntegrityViolationException duplicateConstraint) {
       // The existsBy* pre-checks handle the common case; a concurrent request that slips through
-      // both hits the UNIQUE constraints here and must still surface as the contract's 400.
-      throw new BadRequestException("The business slug or owner email is already taken.");
+      // hits the UNIQUE constraints here and must still surface as the contract's 400.
+      throw new BadRequestException("The business slug, phone, or email is already taken.");
     }
-    String accessToken = jwtService.issueBusinessToken(saved.getId(), saved.getOwnerEmail());
+    String accessToken =
+        jwtService.issueBusinessToken(saved.getId(), saved.getOwnerPhone(), saved.getOwnerEmail());
     return new BusinessAccountResult(accessToken, saved);
   }
 
   /**
-   * Authenticates an owner by email and password.
+   * Authenticates an existing business owner via phone OTP.
    *
-   * @param request the login credentials.
+   * @param request the phone and 6-digit OTP payload.
    * @return the issued access token and the authenticated business.
-   * @throws InvalidCredentialsException when the email is unknown or the password is wrong.
+   * @throws InvalidOtpException when no valid OTP matches the phone and code.
+   * @throws OtpLockedException when wrong attempts reached the lock limit.
+   * @throws NotFoundException when no business account is registered for the verified phone.
    */
-  @Transactional(readOnly = true)
-  public BusinessAccountResult login(LoginRequest request) {
+  @Transactional(noRollbackFor = {InvalidOtpException.class, OtpLockedException.class})
+  public BusinessAccountResult verifyOtp(BusinessOtpVerifyRequest request) {
+    String phone = request.getPhone().trim();
+    otpService.verifyCode(phone, request.getCode());
     Business business =
         businessRepository
-            .findByOwnerEmail(normalizeEmail(request.getOwnerEmail()))
-            .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
-    if (!passwordEncoder.matches(request.getPassword(), business.getPasswordHash())) {
-      throw new InvalidCredentialsException("Invalid email or password.");
-    }
-    String accessToken = jwtService.issueBusinessToken(business.getId(), business.getOwnerEmail());
+            .findByOwnerPhone(phone)
+            .orElseThrow(
+                () -> new NotFoundException("No business account found for this phone number."));
+    String accessToken =
+        jwtService.issueBusinessToken(
+            business.getId(), business.getOwnerPhone(), business.getOwnerEmail());
     return new BusinessAccountResult(accessToken, business);
   }
 
   private static String normalizeEmail(String email) {
+    if (email == null || email.isBlank()) {
+      return null;
+    }
     return email.trim().toLowerCase(Locale.ROOT);
   }
 

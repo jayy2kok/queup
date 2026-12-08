@@ -29,7 +29,7 @@ test('downloads an A4 QR poster PDF from Settings and supports choosing among mu
   const { shop } = await seedShopAndQueue(stamp);
   const businessName = `Cafe ${stamp}`;
 
-  await signInBusiness(page, shop.ownerEmail, shop.password);
+  await signInBusiness(page, shop.ownerPhone);
 
   await page.getByRole('tab', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Shop QR Code & Poster' })).toBeVisible();

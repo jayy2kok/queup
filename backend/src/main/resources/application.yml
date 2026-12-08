@@ -55,13 +55,31 @@ queup:
     jwt-secret: ${QUEUP_JWT_SECRET:queup-dev-secret-0123456789abcdefghijklmnopqrstuv}
     jwt-customer-expiry-days: ${QUEUP_CUSTOMER_EXPIRY_DAYS:30}
     jwt-business-expiry-hours: ${QUEUP_BUSINESS_EXPIRY_HOURS:24}
+  cors:
+    # Comma-separated allowed origins for cross-site frontends (empty = CORS disabled,
+    # the same-origin reverse-proxy default used by local dev and Docker Compose).
+    allowed-origins: ${QUEUP_CORS_ALLOWED_ORIGINS:}
+  api-docs:
+    # Whether the Swagger UI / OpenAPI endpoints are publicly reachable. The prod
+    # profile turns this off so the contract surface is not exposed to the internet.
+    enabled: ${QUEUP_API_DOCS_ENABLED:true}
   session-cookie:
     # HttpOnly session cookie the frontend exchanges with the API.
     name: ${QUEUP_COOKIE_NAME:queup_session}
     secure: ${QUEUP_COOKIE_SECURE:false}
+    # Strict | Lax | None. None requires secure=true; the prod profile sets both.
+    same-site: ${QUEUP_COOKIE_SAME_SITE:Lax}
   notification:
     # Provider channel dispatched for outbound alerts (dev|sms|whatsapp).
     default-channel: ${QUEUP_NOTIFICATION_CHANNEL:dev}
+    sms:
+      # Active SmsTransport bean id (none, android-gateway, or a future vendor id).
+      provider: ${QUEUP_SMS_PROVIDER:none}
+    android-sms-gateway:
+      # Must resolve to a Tailscale-only address; validated at startup and before send.
+      base-url: ${QUEUP_ANDROID_SMS_GATEWAY_URL:}
+      username: ${QUEUP_ANDROID_SMS_GATEWAY_USERNAME:}
+      password: ${QUEUP_ANDROID_SMS_GATEWAY_PASSWORD:}
   otp:
     # Per-IP OTP request budget inside the 10-minute sliding window. Relax in
     # test/demo environments (QUEUP_OTP_MAX_REQUESTS_PER_IP) where many flows share

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
+import { buildApiUrl } from '@/lib/api/client';
 import { connectSse, type SseConnectionState } from '@/lib/sse';
 
 type TvSnapshot = components['schemas']['TvSnapshot'];
@@ -29,7 +30,7 @@ export function useTvStream(slug: string | null): TvStreamState {
     }
 
     const handle = connectSse({
-      url: `/api/v1/tv/${encodeURIComponent(slug)}/stream`,
+      url: buildApiUrl(`/tv/${encodeURIComponent(slug)}/stream`),
       eventName: 'tv.snapshot',
       onEvent: (payload) => {
         setSnapshot(payload as TvSnapshot);

@@ -1,18 +1,24 @@
 import { expect, test } from '@playwright/test';
-import { e2eStamp } from './helpers';
+import { OTP_CODE, e2eStamp, ownerPhoneFor } from './helpers';
 
 test.describe('Business onboarding', () => {
-  test('owner onboards a shop and creates its first queue from the dashboard', async ({ page }) => {
+  test('owner onboards a shop with phone OTP and creates its first queue from the dashboard', async ({
+    page,
+  }) => {
     const stamp = e2eStamp();
     const slug = `cafe-${stamp}`;
+    const ownerPhone = ownerPhoneFor(stamp);
 
     await page.goto('/dashboard');
     await expect(page.getByRole('tab', { name: 'Create account' })).toBeVisible();
 
-    // Fill the create-account form.
+    // Fill the create-account form with passwordless phone OTP.
     await page.getByRole('tab', { name: 'Create account' }).click();
+    await page.locator('#register-phone').fill(ownerPhone);
+    await page.getByRole('button', { name: 'Send OTP' }).click();
+    await expect(page.locator('#register-otp-code')).toBeVisible();
+    await page.locator('#register-otp-code').fill(OTP_CODE);
     await page.locator('#register-email').fill(`owner-${stamp}@queup.test`);
-    await page.locator('#register-password').fill('password123');
     await page.locator('#register-name').fill(`Cafe ${stamp}`);
     await page.locator('#register-slug').fill(slug);
     await page.locator('#register-address').fill('1 Main Street');
@@ -31,6 +37,11 @@ test.describe('Business onboarding', () => {
     // Control deck is live and the queue is open.
     await page.getByRole('tab', { name: 'Live Deck' }).click();
     await expect(page.getByRole('button', { name: /Call Next Customer/ })).toBeVisible();
+
+    // Sign out clears cached business token and returns to the OTP auth gate.
+    await page.getByRole('button', { name: 'Sign Out' }).click();
+    await expect(page.getByText('You have been signed out.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to your business' })).toBeVisible();
 
     // The shop is publicly reachable via its slug.
     await page.goto(`/s/${slug}`);

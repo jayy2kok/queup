@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   connectSse: vi.fn(),
   playYourTurnChime: vi.fn(),
   playServedChime: vi.fn(),
+  isCrossOriginApi: vi.fn<() => boolean>(() => false),
+  getCustomerToken: vi.fn<() => string | null>(() => null),
 }));
 
 vi.mock('@/lib/api/endpoints', () => ({
@@ -23,6 +25,15 @@ vi.mock('@/lib/api/endpoints', () => ({
   rejoinQueue: mocks.rejoinQueue,
   leaveQueue: mocks.leaveQueue,
 }));
+
+vi.mock('@/lib/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/client')>();
+  return {
+    ...actual,
+    isCrossOriginApi: mocks.isCrossOriginApi,
+    getCustomerToken: mocks.getCustomerToken,
+  };
+});
 
 vi.mock('@/hooks/useQueueStream', () => ({
   useQueueStream: mocks.useQueueStream,
@@ -113,6 +124,8 @@ function mockStream(connectionState: 'connected' | 'reconnecting', snapshot: Que
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  mocks.isCrossOriginApi.mockReturnValue(false);
+  mocks.getCustomerToken.mockReturnValue(null);
 });
 
 describe('LiveTicketPage — SSE snapshot', () => {
@@ -236,5 +249,25 @@ describe('LiveTicketPage — token.status transitions', () => {
 
     expect(screen.queryByText(/All done/)).not.toBeInTheDocument();
     expect(screen.getByText('2 people ahead • ~3 min wait')).toBeInTheDocument();
+  });
+});
+
+describe('LiveTicketPage — cached customer token.status stream', () => {
+  it('passes the cached customer token so live status works across cookie policies', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', SNAPSHOT);
+    registerSse();
+    mocks.isCrossOriginApi.mockReturnValue(false);
+    mocks.getCustomerToken.mockReturnValue('customer-jwt');
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('2 people ahead • ~3 min wait');
+
+    const calls = mocks.connectSse.mock.calls.map(
+      (call) => call[0] as { eventName: string; token?: string },
+    );
+    const tokenStatus = calls.find((options) => options.eventName === 'token.status');
+
+    expect(tokenStatus?.token).toBe('customer-jwt');
   });
 });

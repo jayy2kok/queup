@@ -80,7 +80,7 @@ class AuthControllerE2eTest {
 
   @Test
   void customerOtpLoginSetsCookieAttributesAndServesMe() throws Exception {
-    String phone = "+601234567890";
+    String phone = "+919876543210";
 
     mockMvc.perform(post(BASE_PATH + "/auth/otp/request").contextPath(BASE_PATH)
             .contentType(APPLICATION_JSON)
@@ -121,7 +121,7 @@ class AuthControllerE2eTest {
 
   @Test
   void wrongOtpCodeReturnsUnauthorizedThenLocksAfterFifthAttempt() throws Exception {
-    String phone = "+609111111111";
+    String phone = "+919111111111";
 
     mockMvc.perform(post(BASE_PATH + "/auth/otp/request").contextPath(BASE_PATH)
             .contentType(APPLICATION_JSON)
@@ -146,10 +146,19 @@ class AuthControllerE2eTest {
   }
 
   @Test
-  void businessRegisterLoginAndWrongPassword() throws Exception {
+  void businessRegisterAndOtpLoginFlow() throws Exception {
+    String phone = "+919888777766";
     String email = "owner-" + System.nanoTime() + "@cafe.example";
+
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/request").contextPath(BASE_PATH)
+            .contentType(APPLICATION_JSON)
+            .content("{\"phone\":\"" + phone + "\"}"))
+        .andExpect(status().isAccepted());
+    String registerCode = dispatchedOtpCode(phone);
+
     String requestBody =
-        "{\"ownerEmail\":\"" + email + "\",\"password\":\"password123\","
+        "{\"ownerPhone\":\"" + phone + "\",\"code\":\"" + registerCode + "\","
+            + "\"ownerEmail\":\"" + email + "\","
             + "\"name\":\"Boba Tea KL\",\"category\":\"Cafe\",\"slug\":\"boba-tea-kl\","
             + "\"address\":\"1 Jalan Ampang\"}";
 
@@ -161,6 +170,7 @@ class AuthControllerE2eTest {
             .andExpect(jsonPath("$.tokenType").value("Bearer"))
             .andExpect(jsonPath("$.expiresIn").value(jwtService.getBusinessTtl().toSeconds()))
             .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.business.ownerPhone").value(phone))
             .andExpect(jsonPath("$.business.ownerEmail").value(email))
             .andExpect(jsonPath("$.business.slug").value("boba-tea-kl"))
             .andExpect(jsonPath("$.business.directoryListed").value(true))
@@ -169,18 +179,51 @@ class AuthControllerE2eTest {
     assertThat(JsonPath.<List<?>>read(registerResult.getResponse().getContentAsString(),
         "$.business.queues")).isEmpty();
 
-    mockMvc.perform(post(BASE_PATH + "/auth/business/login").contextPath(BASE_PATH)
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/request").contextPath(BASE_PATH)
             .contentType(APPLICATION_JSON)
-            .content("{\"ownerEmail\":\"" + email + "\",\"password\":\"password123\"}"))
+            .content("{\"phone\":\"" + phone + "\"}"))
+        .andExpect(status().isAccepted());
+    String loginCode = dispatchedOtpCode(phone);
+
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/verify").contextPath(BASE_PATH)
+            .contentType(APPLICATION_JSON)
+            .content("{\"phone\":\"" + phone + "\",\"code\":\"000000\"}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("INVALID_OTP"));
+
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/verify").contextPath(BASE_PATH)
+            .contentType(APPLICATION_JSON)
+            .content("{\"phone\":\"" + phone + "\",\"code\":\"" + loginCode + "\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accessToken").isNotEmpty())
+        .andExpect(jsonPath("$.business.ownerPhone").value(phone))
         .andExpect(jsonPath("$.business.ownerEmail").value(email));
 
-    mockMvc.perform(post(BASE_PATH + "/auth/business/login").contextPath(BASE_PATH)
+    String unknownPhone = "+919000111122";
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/request").contextPath(BASE_PATH)
             .contentType(APPLICATION_JSON)
-            .content("{\"ownerEmail\":\"" + email + "\",\"password\":\"wrong-password\"}"))
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+            .content("{\"phone\":\"" + unknownPhone + "\"}"))
+        .andExpect(status().isAccepted());
+    String unknownCode = dispatchedOtpCode(unknownPhone);
+
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/verify").contextPath(BASE_PATH)
+            .contentType(APPLICATION_JSON)
+            .content("{\"phone\":\"" + unknownPhone + "\",\"code\":\"" + unknownCode + "\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  void nonIndiaPhonePrefixIsRejectedAsBadRequest() throws Exception {
+    mockMvc.perform(post(BASE_PATH + "/auth/otp/request").contextPath(BASE_PATH)
+            .contentType(APPLICATION_JSON)
+            .content("{\"phone\":\"+14155550192\"}"))
+        .andExpect(status().isBadRequest());
+
+    mockMvc.perform(post(BASE_PATH + "/auth/business/otp/request").contextPath(BASE_PATH)
+            .contentType(APPLICATION_JSON)
+            .content("{\"phone\":\"+447911123456\"}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

@@ -54,7 +54,7 @@ public class QueUpAuthenticationFilter extends OncePerRequestFilter {
           authenticate(principal, "ROLE_CUSTOMER");
         } else if (decoded.isBusiness()) {
           BusinessPrincipal principal =
-              new BusinessPrincipal(decoded.subjectId(), decoded.email());
+              new BusinessPrincipal(decoded.subjectId(), decoded.phone(), decoded.email());
           authenticate(principal, "ROLE_BUSINESS");
         }
       } catch (ApiException | IllegalArgumentException ignored) {

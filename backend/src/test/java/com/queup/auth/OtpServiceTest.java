@@ -32,7 +32,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 class OtpServiceTest {
 
-  private static final String PHONE = "+601234567890";
+  private static final String PHONE = "+919876543210";
   private static final String CODE = "123456";
   private static final String DEV_CODE = "000000";
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
 import { fetchMe, logout, requestOtp, verifyOtp } from '@/lib/api/endpoints';
+import { setCustomerToken } from '@/lib/api/client';
 
 type CustomerProfile = components['schemas']['CustomerProfile'];
 type AuthResponse = components['schemas']['AuthResponse'];
@@ -21,9 +22,9 @@ export interface CustomerAuthState {
 /**
  * Customer OTP auth — the queup one-time-login flow.
  *
- * Auth is HttpOnly-cookie based (see `endpoints.requestOtp`/`verifyOtp`); the
- * access token never touches localStorage. The remembered name for one-tap
- * joins is the only customer data kept in localStorage.
+ * The verified access token is cached client-side in `localStorage`
+ * (`queup.customerToken`) alongside the HttpOnly `queup_session` cookie so
+ * returning customers stay verified across reloads and origins.
  */
 export function useCustomerAuth() {
   const [state, setState] = useState<CustomerAuthState>({
@@ -55,6 +56,7 @@ export function useCustomerAuth() {
         }
       } catch {
         if (!cancelled) {
+          setCustomerToken(null);
           setState((prev) => ({ ...prev, customer: null, loading: false }));
         }
       }
@@ -103,16 +105,18 @@ export function useCustomerAuth() {
           displayName: displayName || undefined,
         };
         const auth = await verifyOtp(body);
+        setCustomerToken(auth.accessToken);
+        const resolvedName = displayName || auth.customer.displayName || '';
         setState((prev) => ({
           ...prev,
           customer: auth.customer,
           loading: false,
           error: null,
-          rememberedName: displayName ?? prev.rememberedName,
+          rememberedName: resolvedName || prev.rememberedName,
         }));
-        if (displayName) {
+        if (resolvedName) {
           try {
-            window.localStorage.setItem(REMEMBERED_NAME_KEY, displayName);
+            window.localStorage.setItem(REMEMBERED_NAME_KEY, resolvedName);
           } catch {
             // Storage unavailable — remember for this session only.
           }
@@ -133,6 +137,7 @@ export function useCustomerAuth() {
     } catch {
       // Best-effort: clear local state even if the server call fails.
     }
+    setCustomerToken(null);
     try {
       // Forget the remembered name too — a shared device shouldn't offer the
       // previous customer's name for one-tap joins after they sign out.

@@ -28,8 +28,8 @@ erDiagram
 
     BUSINESS {
         uuid id PK
+        varchar owner_phone UK
         varchar owner_email UK
-        varchar password_hash
         varchar name
         varchar category
         varchar slug UK
@@ -142,7 +142,7 @@ stateDiagram-v2
 - **Purpose:** Persists verified customer identity (`phone`) and saved `display_name` across persistent 30-day login sessions (`HttpOnly` cookie / Bearer JWT) so returning customers do not repeat OTP verification or re-enter their name.
 
 ### `business`
-- **Unique Constraints:** `UNIQUE (owner_email)`, `UNIQUE (slug)`
+- **Unique Constraints:** Partial unique index `UNIQUE (owner_phone) WHERE owner_phone IS NOT NULL`, `UNIQUE (owner_email)`, `UNIQUE (slug)` (passwordless phone-OTP auth since `V2__business_otp_auth.sql`; `owner_email` is optional contact metadata).
 - **Indexes:** Index on `(directory_listed, category)` and text/trigram search on `name` for the public shop directory.
 - **Geo-fencing:** `geofence_enabled` defaults to `false`; when `true`, `latitude`, `longitude`, and `geofence_radius_m` (e.g., `250`) are required.
 

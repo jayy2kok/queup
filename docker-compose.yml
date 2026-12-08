@@ -54,7 +54,10 @@ services:
       DB_NAME: ${POSTGRES_DB}
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
+      # application.yml reads QUEUP_JWT_SECRET; map the .env JWT_SECRET so local runs
+      # honor it instead of silently falling back to the built-in dev default. The
+      # fallback keeps compose up working when .env omits JWT_SECRET entirely.
+      QUEUP_JWT_SECRET: ${JWT_SECRET:-queup-dev-secret-0123456789abcdefghijklmnopqrstuv}
     ports:
       - "8080:8080"
     healthcheck:

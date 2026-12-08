@@ -9,8 +9,8 @@
 export interface E2EBusiness {
   id: string;
   slug: string;
-  ownerEmail: string;
-  password: string;
+  ownerPhone: string;
+  ownerEmail?: string;
   ownerToken: string;
 }
 
@@ -77,10 +77,19 @@ async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
   return data as T;
 }
 
-/** Registers a business and returns the owner bearer + profile. */
+/** Requests a business owner OTP (202, no body). */
+export async function requestBusinessOtp(phone: string): Promise<void> {
+  await call<null>('/auth/business/otp/request', {
+    method: 'POST',
+    body: { phone },
+  });
+}
+
+/** Registers a business via verified phone OTP and returns the owner bearer + profile. */
 export async function registerBusiness(input: {
-  ownerEmail: string;
-  password: string;
+  ownerPhone: string;
+  code: string;
+  ownerEmail?: string;
   name: string;
   category: string;
   slug: string;
@@ -93,12 +102,12 @@ export async function registerBusiness(input: {
   return call('/auth/business/register', { method: 'POST', body: input });
 }
 
-/** Logs a business owner in and returns the bearer + profile. */
-export async function loginBusiness(
-  ownerEmail: string,
-  password: string,
+/** Logs a business owner in via phone OTP and returns the bearer + profile. */
+export async function loginBusinessOtp(
+  phone: string,
+  code: string,
 ): Promise<{ accessToken: string; business: { id: string } }> {
-  return call('/auth/business/login', { method: 'POST', body: { ownerEmail, password } });
+  return call('/auth/business/otp/verify', { method: 'POST', body: { phone, code } });
 }
 
 /** Creates a queue as the owner. */
@@ -133,13 +142,17 @@ export async function seedShopAndQueue(
     appointment?: boolean;
   } = {},
 ): Promise<{ shop: E2EBusiness; queue: E2EQueue }> {
+  const ownerPhone = `+918${String(
+    [...stamp].reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) % 1_000_000_000, 7),
+  ).padStart(9, '0')}`;
   const ownerEmail = `owner-${stamp}@queup.test`;
-  const password = 'password123';
   const slug = `cafe-${stamp}`;
   const geofenceEnabled = options.geofenceRadiusM !== undefined;
+  await requestBusinessOtp(ownerPhone);
   const auth = await registerBusiness({
+    ownerPhone,
+    code: OTP_CODE,
     ownerEmail,
-    password,
     name: `Cafe ${stamp}`,
     category: 'Restaurant',
     slug,
@@ -160,7 +173,7 @@ export async function seedShopAndQueue(
     appointmentCapacity: options.appointment ? 2 : undefined,
   });
   return {
-    shop: { id: auth.business.id, slug, ownerEmail, password, ownerToken: auth.accessToken },
+    shop: { id: auth.business.id, slug, ownerPhone, ownerEmail, ownerToken: auth.accessToken },
     queue: { id: queue.id, name: queue.name },
   };
 }
