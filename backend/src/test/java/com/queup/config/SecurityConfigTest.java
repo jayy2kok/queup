@@ -51,9 +51,7 @@ class SecurityConfigTest {
   void blankOriginsAllowNoCrossOriginRequests() {
     CorsConfiguration cors = corsFor(configWithOrigins("  "), "/queues");
 
-    assertThat(cors.getAllowedOrigins()).isNull();
-    assertThat(cors.getAllowedOriginPatterns()).isNull();
-    assertThat(cors.getAllowCredentials()).isNull();
+    assertThat(cors).isNull();
   }
 
   @Test

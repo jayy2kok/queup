@@ -76,17 +76,20 @@ public class SecurityConfig {
   /**
    * Builds the cross-origin policy for the API.
    *
-   * <p>When {@code queup.cors.allowed-origins} is blank the configuration registers no allowed
-   * origins, which keeps the same-origin reverse-proxy deployments unaffected and rejects every
-   * cross-origin request. When origins are configured, credentials (the session cookie) are
-   * allowed so a cross-site frontend can authenticate.
+   * <p>When {@code queup.cors.allowed-origins} is blank no configuration is registered at all, so
+   * {@link CorsConfigurationSource#getCorsConfiguration} returns {@code null} for every path: no
+   * {@code Access-Control-Allow-Origin} headers are emitted to cross-origin browsers, while
+   * same-origin reverse-proxied requests are never treated as a CORS preflight/rejection and thus
+   * cannot fail with {@code 403 Invalid CORS request}. When origins are configured, credentials
+   * (the session cookie) are allowed so a cross-site frontend can authenticate.
    *
    * @return the servlet CORS configuration source consumed by Spring Security.
    */
   @Bean
   CorsConfigurationSource corsConfigurationSource() {
-    CorsConfiguration configuration = new CorsConfiguration();
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     if (!allowedOrigins.isEmpty()) {
+      CorsConfiguration configuration = new CorsConfiguration();
       configuration.setAllowedOriginPatterns(allowedOrigins);
       configuration.setAllowCredentials(true);
       configuration.setAllowedMethods(
@@ -94,9 +97,8 @@ public class SecurityConfig {
       configuration.setAllowedHeaders(
           List.of("Authorization", "Content-Type", "Accept", "Last-Event-ID"));
       configuration.setMaxAge(3600L);
+      source.registerCorsConfiguration("/**", configuration);
     }
-    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-    source.registerCorsConfiguration("/**", configuration);
     return source;
   }
 
