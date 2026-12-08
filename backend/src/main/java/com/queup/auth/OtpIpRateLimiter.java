@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * Small in-memory OTP request limiter keyed by client IP.
  *
- * <p>Milestone 2 deliberately avoids Redis (per {@code plan/architecture.md}), so a bounded,
+ * <p>Milestone 2 deliberately avoids Redis (per {@code docs/architecture.md}), so a bounded,
  * process-local sliding window is enough at pilot scale. State is lost on restart, which is
  * acceptable because OTP rows in PostgreSQL are the authoritative per-phone limit. The tracker
  * never grows without bound: once the number of distinct IPs exceeds

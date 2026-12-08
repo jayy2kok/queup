@@ -7,7 +7,7 @@
 .env
 .env.*
 !.env.example
-plan/
+docs/
 mockups/
 graft/
 .claude/

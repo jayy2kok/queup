@@ -1,6 +1,6 @@
 --
 -- QueUp v1 schema (Milestone 2).
--- Contract: plan/ERD.md. PostgreSQL 17 idioms; enums are VARCHAR + CHECK.
+-- Contract: docs/ERD.md. PostgreSQL 17 idioms; enums are VARCHAR + CHECK.
 -- UUID PKs use gen_random_uuid() (built into PostgreSQL 13+).
 --
 

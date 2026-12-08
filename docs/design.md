@@ -100,7 +100,7 @@ flowchart TD
 ### Surface Breakdown
 1. **Customer PWA (`375px` mobile-first):**
    - **Shop Directory / QR Landing:** Search bar + category chips (Clinic, Bank, Restaurant, Gov, Other), shop cards showing live queue wait times and optional "In-person only (Geo-fenced)" badge.
-   - **One-Time Login & Profile Sheet (shown only if unauthenticated):** Country code + phone input → 6-digit OTP pin boxes → Name input. Remembered via `HttpOnly` session cookie + client storage so subsequent visits and joins skip OTP completely.
+   - **One-Time Login & Profile Sheet (shown only if unauthenticated):** Country code + phone input → 6-digit OTP pin boxes. After verification, first-time customers without a saved name are prompted **once** for their Name; returning customers with a saved `displayName` skip that step. The name can later be edited from the top-bar identity pill (`PUT /auth/me`). Remembered via `HttpOnly` session cookie + client storage so subsequent visits and joins skip OTP completely.
    - **Live Perforated Ticket Screen:** Hero token (`#A-014`), live `People Ahead` counter, `Estimated Wait`, `Now Serving #A-010` pill, notification status badge, `Leave Queue` button, and a prominent **`Re-join Queue`** action if status becomes `SKIPPED`.
 2. **Business Dashboard (`1280px` desktop / tablet):**
    - **Control Deck:** Left rail queue switcher + oversized **`Call Next`** primary CTA (`--accent-signal`), active token card with `Mark Served`, `Skip`, and `Recall Skipped` actions, plus **`+ Add Walk-in`** modal.
@@ -243,6 +243,12 @@ Visual Style:
 
 Platform: Mobile web / PWA (375px width)
 ```
+
+> **Implementation note:** the shipped flow splits Prompt 6 into two steps. Step 1 is the phone →
+> OTP form alone; Step 2 is a conditional "What should we call you?" name capture shown only when the
+> verified profile has no saved `displayName`. Returning customers with a saved name skip Step 2.
+> The name can be edited later from the top-bar identity pill (which re-issues the session via
+> `PUT /auth/me`).
 
 #### Prompt 7 — Customer Appointment Slot Picker & Check-in Pass (Mobile 375px)
 ```text

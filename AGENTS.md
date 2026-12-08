@@ -14,12 +14,13 @@
   - Desktop GUI Fallback (only when CLI/API/embedded browser cannot reach it): `orca-computer-use` (`orca skills get computer-use`)
 
 ## Project Context, Living Documentation & Diagrams
-Before planning or writing code, check the repository root for these living documents and keep them synchronized as the system evolves:
-- **`requirements.md`**: Read if present to align with functional and non-functional requirements; update when requirements change.
-- **`design.md` / `architecture.md`**: Read if present to follow end-to-end system design and component boundaries; update when architectural decisions change.
-- **`ERD.md`**: Create and maintain `ERD.md` to document the database schema, tables, relationships, and constraints. Keep it synchronized with every schema or entity migration.
-- **`TODO.md`**: Read if present before starting work to check pending tasks, and update task status immediately upon completing milestones.
-- **Mermaid Diagrams Everywhere**: Always use **Mermaid** syntax (`flowchart`, `sequenceDiagram`, `erDiagram`, `classDiagram`) inside `design.md`, `architecture.md`, and `ERD.md` to visualize system architecture, execution workflows, and data models. Update diagrams alongside code changes.
+All documentation lives under **`docs/`** at the repository root — do not create `.md` documentation files anywhere else. Planning documents belong in **`docs/plans/`**. Before planning or writing code, check these living documents and keep them synchronized as the system evolves:
+- **`docs/requirements.md`**: Read if present to align with functional and non-functional requirements; update when requirements change.
+- **`docs/design.md` / `docs/architecture.md`**: Read if present to follow end-to-end system design and component boundaries; update when architectural decisions change.
+- **`docs/ERD.md`**: Create and maintain `docs/ERD.md` to document the database schema, tables, relationships, and constraints. Keep it synchronized with every schema or entity migration.
+- **`docs/TODO.md`**: Read if present before starting work to check pending tasks, and update task status immediately upon completing milestones.
+- **`docs/README.md`**: Maintain as the documentation index linking the living documents and plans.
+- **Mermaid Diagrams Everywhere**: Always use **Mermaid** syntax (`flowchart`, `sequenceDiagram`, `erDiagram`, `classDiagram`) inside `docs/design.md`, `docs/architecture.md`, and `docs/ERD.md` to visualize system architecture, execution workflows, and data models. Update diagrams alongside code changes.
 
 ## API & Data Modeling Standards (Contract-First)
 - **Contract-First OpenAPI Design**: Define or update the OpenAPI specification (`openapi.yaml` / `openapi.json`) *before* implementing or modifying endpoints. All controller implementations and client integrations must strictly conform to the OpenAPI contract.

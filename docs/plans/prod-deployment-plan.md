@@ -308,8 +308,8 @@ Place at repository root so Vercel builds `frontend/` cleanly while keeping `ope
 #### [MODIFY] .env.example
 Document the new `QUEUP_*` variables (`SPRING_PROFILES_ACTIVE`, `QUEUP_JWT_SECRET`, `QUEUP_CORS_ALLOWED_ORIGINS`, `QUEUP_COOKIE_SECURE`, `QUEUP_COOKIE_SAME_SITE`, `QUEUP_API_DOCS_ENABLED`, `QUEUP_NOTIFICATION_CHANNEL`, `QUEUP_SMS_PROVIDER`, `QUEUP_ANDROID_SMS_GATEWAY_*`).
 
-#### [MODIFY] plan/architecture.md & plan/TODO.md
-Add a **Production Deployment Architecture (Vercel + Coolify)** section with the Mermaid topology diagram, cross-site auth notes, `SmsTransport` extensibility note, and update `plan/TODO.md` with the deployment milestone items.
+#### [MODIFY] docs/architecture.md & docs/TODO.md
+Add a **Production Deployment Architecture (Vercel + Coolify)** section with the Mermaid topology diagram, cross-site auth notes, `SmsTransport` extensibility note, and update `docs/TODO.md` with the deployment milestone items.
 
 ---
 

@@ -26,8 +26,9 @@
 
 ### FR-2: Customer Phone Login (One-Time OTP) & Remembered Profile
 - **FR-2.1:** Phone verification via a 6-digit **OTP** (SMS/WhatsApp abstracted provider) is required **only at customer login** (first visit, expired session, or after explicit logout)—not on every queue join.
-- **FR-2.2:** Upon successful OTP verification, the customer enters their **Name** (and optional preferences) and receives a persistent verified session (**30-day `HttpOnly; SameSite=Lax; Secure` cookie** on Web/PWA, plus `Bearer` JWT support for future Flutter clients).
+- **FR-2.2:** Upon successful OTP verification, the customer receives a persistent verified session (**30-day `HttpOnly; SameSite=Lax; Secure` cookie** on Web/PWA, plus `Bearer` JWT support for future Flutter clients). First-time customers with no saved name are prompted **once** to enter their **Name**; returning customers who already have a saved `displayName` skip the name step and continue straight to their original destination.
 - **FR-2.3:** Customer details (Name, masked phone status) are remembered on the client side (cookie / `localStorage`) and synchronized via `/auth/me` so returning/logged-in customers can join queues, book appointments, or re-join after being skipped in **one tap** with zero repeated OTP prompts.
+- **FR-2.4:** Authenticated customers can edit their display name at any time from the top-bar name pill. `PUT /auth/me` updates `customer_profile.display_name`, re-issues the access token and session cookie with the updated name claim, and returns the fresh `AuthResponse`.
 
 ### FR-3: Multi-Queue Management & Token Lifecycle
 - **FR-3.1:** A single business can create and manage **multiple queues** (e.g., *General*, *Billing*, *Consultation*), each with its own prefix (e.g., `A`, `B`), open/closed status, and notification lead count (`notify_ahead_count`).

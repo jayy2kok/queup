@@ -139,7 +139,7 @@ stateDiagram-v2
 
 ### `customer_profile`
 - **Unique Constraints:** `UNIQUE (phone)`
-- **Purpose:** Persists verified customer identity (`phone`) and saved `display_name` across persistent 30-day login sessions (`HttpOnly` cookie / Bearer JWT) so returning customers do not repeat OTP verification or re-enter their name.
+- **Purpose:** Persists verified customer identity (`phone`) and saved `display_name` across persistent 30-day login sessions (`HttpOnly` cookie / Bearer JWT) so returning customers do not repeat OTP verification or re-enter their name. `display_name` is nullable (first login can be OTP-only) and is updated via `PUT /auth/me`, which re-issues the token/cookie with the new name claim.
 
 ### `business`
 - **Unique Constraints:** Partial unique index `UNIQUE (owner_phone) WHERE owner_phone IS NOT NULL`, `UNIQUE (owner_email)`, `UNIQUE (slug)` (passwordless phone-OTP auth since `V2__business_otp_auth.sql`; `owner_email` is optional contact metadata).

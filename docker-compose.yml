@@ -1,6 +1,6 @@
 # QueUp — Local Development Stack (Docker Compose v2, no obsolete "version" key)
 #
-# Three-container modular monolith (see plan/architecture.md):
+# Three-container modular monolith (see docs/architecture.md):
 #   db  : PostgreSQL 17 (postgres:17-alpine)        — ACID state + Flyway migrations
 #   api : Spring Boot 4.x / Java 25 (./backend)     — REST + SSE, context path /api/v1
 #   web : Nginx serving the React PWA (./frontend)  — static assets + /api reverse proxy

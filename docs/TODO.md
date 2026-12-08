@@ -9,18 +9,18 @@
 ---
 
 ## Milestone 0: Planning & Design Completion
-- [x] Clarify requirements, NFRs, and non-goals (`plan/requirements.md`)
-- [x] Finalize Option 1 Architecture & Decision Log (`plan/architecture.md`)
-- [x] Document Data Model & Token Lifecycle (`plan/ERD.md`)
-- [x] Define UI/UX Design System & Stitch Prompts (`plan/design.md`)
-- [x] Finalize Testing Strategy & Verification Plan (`plan/architecture.md`)
-- [x] Generate & review Stitch UI mockups from prompts in `plan/design.md` (10 screens exported in `mockups/`)
+- [x] Clarify requirements, NFRs, and non-goals (`docs/requirements.md`)
+- [x] Finalize Option 1 Architecture & Decision Log (`docs/architecture.md`)
+- [x] Document Data Model & Token Lifecycle (`docs/ERD.md`)
+- [x] Define UI/UX Design System & Stitch Prompts (`docs/design.md`)
+- [x] Finalize Testing Strategy & Verification Plan (`docs/architecture.md`)
+- [x] Generate & review Stitch UI mockups from prompts in `docs/design.md` (10 screens exported in `mockups/`)
 
 ---
 
 ## Milestone 1: Contract-First OpenAPI & Repo Scaffolding
 - [x] Author `openapi.yaml` (OpenAPI 3.1) covering:
-  - Auth (`/auth/otp/request`, `/auth/otp/verify`, `/auth/me`, `/auth/logout`, `/auth/business/register`, `/auth/business/login`)
+  - Auth (`/auth/otp/request`, `/auth/otp/verify`, `GET`/`PUT` `/auth/me`, `/auth/logout`, `/auth/business/register`, `/auth/business/login`)
   - Public Directory & Shop (`/businesses`, `/businesses/{slug}`)
   - Queues & Tokens (`/queues/{id}/tokens`, `/tokens/{id}/rejoin`, `/tokens/{id}/leave`, staff `call-next`, `serve`, `skip`, `recall`, `walk-in`)
   - Appointments (`/businesses/{slug}/slots`, `/appointments`, `/appointments/{id}/check-in`)
@@ -39,8 +39,8 @@
 ---
 
 ## Milestone 2: Backend Core Implementation (Spring Boot 4.x)
-- [x] Flyway migration `V1__init_schema.sql` matching `plan/ERD.md` (including `customer_profile`)
-- [x] Foundation infrastructure (`5f62326`): JPA entities/repositories, entry-row locking, JWT/session security (`JwtService`, cookie+bearer filter, principals, BCrypt), `SseBroadcaster`, `TokenLifecycleEvent` publisher, notification dispatch seam, `ApiException` hierarchy + advice, appointment-config columns documented in `plan/ERD.md`
+- [x] Flyway migration `V1__init_schema.sql` matching `docs/ERD.md` (including `customer_profile`)
+- [x] Foundation infrastructure (`5f62326`): JPA entities/repositories, entry-row locking, JWT/session security (`JwtService`, cookie+bearer filter, principals, BCrypt), `SseBroadcaster`, `TokenLifecycleEvent` publisher, notification dispatch seam, `ApiException` hierarchy + advice, appointment-config columns documented in `docs/ERD.md`
 - [x] `auth` module: One-time OTP login, rate limiting, `customer_profile` upsert, 30-day `HttpOnly` cookie + Bearer JWT support (`/auth/me`, `/auth/logout`)
 - [x] `business` module: Onboarding, QR slug generation, public directory search (+ `radiusKm` / distance ordering), geo-fence settings
 - [x] `queue` module: Atomic daily token numbering (`SELECT ... FOR UPDATE`), Haversine geo-fence check, `callNext` / `serve` / `complete` / `skip` / `recall` / `walk-in` / `rejoin`, SSE broadcaster, one-active-token guard on joins, walk-ins, and appointment check-in
@@ -52,17 +52,19 @@
 > **Milestone 2 verification status:**
 > - ✅ Backend gate on JDK 25: `mvn clean compile checkstyle:check test` → **BUILD SUCCESS**, `Tests run: 100, Failures: 0, Errors: 0, Skipped: 0`, 0 Checkstyle violations.
 > - ✅ Docker E2E (`bash /tmp/queup-m2-e2e.sh`, real HTTP against the composed stack) → **PASS=61 FAIL=0**: business onboarding, queue create with appointment config, OTP login + session cookie, `/auth/me`, anonymous 401 JSON, join + post-commit `TURN_APPROACHING`, staff call/serve/complete, walk-in, skip + rejoin, slots/book/check-in (409 `ACTIVE_TOKEN_EXISTS` then `CHECKED_IN`), analytics, directory distance/radius, SSE queue + TV + auth-required 401.
-> - **Note (SSE contract deviation):** the OpenAPI generator renders SSE operations as `ResponseEntity<TvSnapshot>` / `ResponseEntity<QueueSnapshot>`, which cannot carry an `SseEmitter`. The SSE endpoints are therefore separate `@RestController` classes (`QueueStreamController`, `StreamingController`) that do not implement the generated `*Api` interfaces; `QueuesController` deliberately does not implement `QueuesApi` either, to avoid an ambiguous mapping. Tracked in `plan/design.md` if the contract needs to change to a proper `text/event-stream` description.
+> - **Note (SSE contract deviation):** the OpenAPI generator renders SSE operations as `ResponseEntity<TvSnapshot>` / `ResponseEntity<QueueSnapshot>`, which cannot carry an `SseEmitter`. The SSE endpoints are therefore separate `@RestController` classes (`QueueStreamController`, `StreamingController`) that do not implement the generated `*Api` interfaces; `QueuesController` deliberately does not implement `QueuesApi` either, to avoid an ambiguous mapping. Tracked in `docs/design.md` if the contract needs to change to a proper `text/event-stream` description.
 
 ---
 
 ## Milestone 3: Frontend PWA & TV Display (React + TypeScript)
 - [x] Implement Civic Swiss Ticket CSS tokens & typography (`Space Grotesk`, `JetBrains Mono`, `Plus Jakarta Sans`)
-- [x] Customer PWA: Shop Directory, QR Landing, One-Time OTP Login + Remembered Name/Profile (`HttpOnly` cookie + `localStorage`), 1-Tap Queue Join, Live Perforated Ticket (SSE + audio/web alerts + Re-join if Skipped), Appointment Booking
+- [x] Customer PWA: Shop Directory, QR Landing, One-Time OTP Login with conditional first-login name capture + `localStorage`/`HttpOnly` session, top-bar display-name editing (`PUT /auth/me`), 1-Tap Queue Join, Live Perforated Ticket (SSE + audio/web alerts + Re-join if Skipped), Appointment Booking
 - [x] Business Dashboard: Queue Control Deck (`Call Next`, `Serve`, `Skip`, `Recall`, `+ Walk-in`), Appointment Check-in, Geo-fence & Queue Settings, Printable QR Poster, Daily Analytics
 - [x] TV Display Mode (`/tv/:slug`): Fullscreen dark-mode board with masked PII and audio chime
 
 > **Milestone 3 verification status:** All pages committed (`7bc6224` foundation, `839d21e` pages). The 1-Tap join, re-join, geo-fence, appointment booking, control deck, and daily analytics behaviours are exercised end-to-end by the Milestone 4 Playwright suite (8/8 green) and by Vitest/RTL component tests.
+>
+> **Post-M3 customer profile step:** the login flow was refined to verify OTP first and only then prompt first-time customers for a name, and `PUT /auth/me` + a top-bar edit-name modal were added so customers can change their display name without re-authenticating. Covered by `AuthControllerE2eTest` (`updateMe`) and `LoginPage.test.tsx`/`customer-otp.spec.ts`.
 
 ---
 
