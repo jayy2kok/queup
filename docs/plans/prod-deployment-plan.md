@@ -263,7 +263,7 @@ Package-private helper inside `com.queup.notification` converting `NotificationO
 - In `sse.ts`:
   - `openEventSourceStream`: pass `{ withCredentials: isCrossOriginApi() }` when `options.withCredentials` is requested.
   - `openTokenStream`: pass `credentials: isCrossOriginApi() ? 'include' : 'same-origin'`.
-- In `LiveTicketPage.tsx` (line 400): pass `isCrossOriginApi() ? getCustomerToken() : undefined` as the second argument to `useQueueStream(token?.queueId ?? null, ...)`.
+- In `LiveTicketPage.tsx`: pass `isCrossOriginApi() ? getCustomerToken() : undefined` to both `useQueueStream(token?.queueId ?? null, ...)` and the `token.status` `connectSse` call inside `LiveTicket`.
 
 #### [NEW] frontend/.env.example
 Document `VITE_API_BASE_URL` for local vs Vercel builds:
@@ -337,8 +337,7 @@ Add a **Production Deployment Architecture (Vercel + Coolify)** section with the
      - `DB_PASSWORD=<postgres-password>`
      - `QUEUP_JWT_SECRET=<random-48+-char-secret>`
      - `QUEUP_CORS_ALLOWED_ORIGINS=https://<your-app>.vercel.app`
-     - `QUEUP_COOKIE_SECURE=true`
-     - `QUEUP_COOKIE_SAME_SITE=None`
+     - `QUEUP_COOKIE_SAME_SITE=None` (`application-prod.yml` sets `secure: true` automatically)
      - `QUEUP_API_DOCS_ENABLED=false`
      - `QUEUP_NOTIFICATION_CHANNEL=sms`
 
