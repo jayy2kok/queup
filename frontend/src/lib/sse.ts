@@ -21,7 +21,7 @@ export interface ConnectSseOptions {
   eventName: string;
   /** Business bearer token; when present the stream is opened with fetch + header. */
   token?: string | null;
-  /** Send cookies on the `EventSource` transport (implied when cross-origin). */
+  /** Send cookies on the `EventSource` transport (customer queue stream only). */
   withCredentials?: boolean;
   /** Callback for every parsed payload of `eventName`. */
   onEvent: (payload: unknown) => void;
@@ -41,10 +41,13 @@ const MAX_BACKOFF_MS = 8000;
 /* ------------------------------------------------------------------ */
 
 function openEventSourceStream(options: ConnectSseOptions): SseHandle {
-  const source =
-    options.withCredentials || isCrossOriginApi()
-      ? new EventSource(options.url, { withCredentials: true })
-      : new EventSource(options.url);
+  // Cookie transport only sends credentials when the caller opts in. The TV
+  // board is public and must stay cookie-less, so `isCrossOriginApi()` must not
+  // force `withCredentials` here; `useQueueStream` opts in when the customer
+  // stream relies on the HttpOnly cookie.
+  const source = options.withCredentials
+    ? new EventSource(options.url, { withCredentials: true })
+    : new EventSource(options.url);
 
   source.onopen = () => options.onStateChange?.('connected');
   source.onerror = () => options.onStateChange?.('reconnecting');
@@ -71,11 +74,12 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
   let controller: AbortController | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let lastEventId: string | null = null;
+  let attempt = 0;
 
   const handleFrame = (frame: string) => {
     let eventName = 'message';
     const dataParts: string[] = [];
-    frame.split('\n').forEach((line) => {
+    frame.split(/\r?\n/).forEach((line) => {
       if (line.startsWith(':')) {
         return; // comment / heartbeat
       }
@@ -96,7 +100,7 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
     }
   };
 
-  async function connect(attempt: number) {
+  async function connect() {
     if (closed) {
       return;
     }
@@ -115,8 +119,9 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
       }
       options.onStateChange?.('reconnecting');
       const delay = Math.min(FALLBACK_DELAY_MS * 2 ** attempt, MAX_BACKOFF_MS);
+      attempt += 1;
       retryTimer = setTimeout(() => {
-        connect(attempt + 1);
+        connect();
       }, delay);
     };
 
@@ -126,9 +131,19 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
         credentials: isCrossOriginApi() ? 'include' : 'same-origin',
         signal: controller.signal,
       });
+      if (response.status === 401 || response.status === 403 || response.status === 404) {
+        // Terminal auth/not-found responses will not recover by retrying. Park
+        // on `reconnecting` and stop, instead of hammering the API in a loop.
+        options.onStateChange?.('reconnecting');
+        return;
+      }
       if (!response.ok || !response.body) {
         throw new Error('Stream unavailable');
       }
+
+      // A successful open resets the backoff so a later drop reconnects quickly
+      // rather than inheriting the delay of an earlier failure streak.
+      attempt = 0;
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -148,7 +163,7 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
           break;
         }
         buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split('\n\n');
+        const frames = buffer.split(/\r?\n\r?\n/);
         buffer = frames.pop() ?? '';
         frames.forEach(handleFrame);
       }
@@ -163,7 +178,7 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
     }
   }
 
-  connect(0);
+  connect();
 
   return {
     close: () => {

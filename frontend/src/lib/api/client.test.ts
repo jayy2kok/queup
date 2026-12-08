@@ -132,4 +132,29 @@ describe('apiFetch credentials and authorization', () => {
     expect(init.credentials).toBe('include');
     expect(requestHeaders(fetchMock).get('Authorization')).toBe('Bearer business-jwt');
   });
+
+  it('does not fall back to the customer token when the business token is missing', async () => {
+    const client = await loadClient('https://api.example.com');
+    client.setCustomerToken('customer-jwt');
+    const fetchMock = installFetch({ id: 'biz-1' });
+
+    await client.apiFetchAuthenticated('/businesses/me');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestHeaders(fetchMock).get('Authorization')).toBeNull();
+  });
+
+  it('clears the stored customer token on a cross-origin 401', async () => {
+    const client = await loadClient('https://api.example.com');
+    client.setCustomerToken('stale-jwt');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(responseStub({ code: 'UNAUTHENTICATED', message: 'expired' }, 401));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(client.apiFetch('/auth/me')).rejects.toMatchObject({ status: 401 });
+
+    expect(client.getCustomerToken()).toBeNull();
+    expect(window.localStorage.getItem(CUSTOMER_TOKEN_KEY)).toBeNull();
+  });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { components } from '@/lib/api/schema';
-import { buildApiUrl } from '@/lib/api/client';
+import { buildApiUrl, isCrossOriginApi } from '@/lib/api/client';
 import { connectSse, type SseConnectionState } from '@/lib/sse';
 
 type QueueSnapshot = components['schemas']['QueueSnapshot'];
@@ -43,6 +43,9 @@ export function useQueueStream(queueId: string | null, token?: string | null): Q
       url: buildApiUrl(`/queues/${encodeURIComponent(queueId)}/stream`),
       eventName: 'queue.snapshot',
       token,
+      // Cookie transport (no bearer token) needs credentials when the API is on
+      // another origin; the business fetch transport carries the bearer instead.
+      withCredentials: token ? undefined : isCrossOriginApi(),
       onEvent: (payload) => {
         setSnapshot(payload as QueueSnapshot);
       },

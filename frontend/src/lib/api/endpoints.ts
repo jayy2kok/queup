@@ -5,15 +5,23 @@ type Schemas = components['schemas'];
 
 /** Request an OTP for the given E.164 phone number. 202, no body. */
 export function requestOtp(body: Schemas['OtpRequest']): Promise<void> {
-  return apiFetch<void>('/auth/otp/request', { method: 'POST', body: JSON.stringify(body) });
+  return apiFetch<void>(
+    '/auth/otp/request',
+    { method: 'POST', body: JSON.stringify(body) },
+    { auth: 'none' },
+  );
 }
 
 /** Verify an OTP and establish a 30-day session cookie. Returns access token + profile. */
 export function verifyOtp(body: Schemas['OtpVerifyRequest']): Promise<Schemas['AuthResponse']> {
-  return apiFetch<Schemas['AuthResponse']>('/auth/otp/verify', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return apiFetch<Schemas['AuthResponse']>(
+    '/auth/otp/verify',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { auth: 'none' },
+  );
 }
 
 /** Current authenticated customer profile. */
@@ -30,20 +38,28 @@ export function logout(): Promise<void> {
 export function registerBusiness(
   body: Schemas['BusinessRegisterRequest'],
 ): Promise<Schemas['BusinessAuthResponse']> {
-  return apiFetch<Schemas['BusinessAuthResponse']>('/auth/business/register', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return apiFetch<Schemas['BusinessAuthResponse']>(
+    '/auth/business/register',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { auth: 'none' },
+  );
 }
 
 /** Log in as a business owner. */
 export function loginBusiness(
   body: Schemas['LoginRequest'],
 ): Promise<Schemas['BusinessAuthResponse']> {
-  return apiFetch<Schemas['BusinessAuthResponse']>('/auth/business/login', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return apiFetch<Schemas['BusinessAuthResponse']>(
+    '/auth/business/login',
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    },
+    { auth: 'none' },
+  );
 }
 
 export interface DirectoryQuery {
@@ -67,12 +83,20 @@ export function searchBusinesses(
     }
   });
   const qs = params.toString();
-  return apiFetch<Schemas['BusinessDirectoryPage']>(`/businesses${qs ? `?${qs}` : ''}`);
+  return apiFetch<Schemas['BusinessDirectoryPage']>(
+    `/businesses${qs ? `?${qs}` : ''}`,
+    {},
+    { auth: 'none' },
+  );
 }
 
 /** Public shop profile by slug. */
 export function fetchBusinessBySlug(slug: string): Promise<Schemas['BusinessPublic']> {
-  return apiFetch<Schemas['BusinessPublic']>(`/businesses/${encodeURIComponent(slug)}`);
+  return apiFetch<Schemas['BusinessPublic']>(
+    `/businesses/${encodeURIComponent(slug)}`,
+    {},
+    { auth: 'none' },
+  );
 }
 
 /** Authenticated business (+ its queues); requires the business bearer token. */
@@ -207,6 +231,8 @@ export function fetchAvailableSlots(
   const qs = new URLSearchParams({ queueId, date }).toString();
   return apiFetch<Schemas['AppointmentSlot'][]>(
     `/businesses/${encodeURIComponent(slug)}/slots?${qs}`,
+    {},
+    { auth: 'none' },
   );
 }
 
