@@ -85,9 +85,16 @@ sequenceDiagram
         API->>SMS: Dispatch OTP code
         API-->>C: 202 Accepted
 
-        C->>API: POST /api/v1/auth/otp/verify (phone, code, displayName)
+        C->>API: POST /api/v1/auth/otp/verify (phone, code)
         API->>DB: Validate OTP hash & upsert CUSTOMER_PROFILE
-        API-->>C: 200 OK (Set-Cookie HttpOnly 30d + JWT; Name cached client-side)
+        API-->>C: 200 OK (Set-Cookie HttpOnly 30d + JWT)
+        alt Saved displayName missing (first-time customer)
+            C->>API: PUT /api/v1/auth/me (displayName)
+            API->>DB: Save display_name & re-issue session token/cookie
+            API-->>C: 200 OK (updated AuthResponse; Name cached client-side)
+        else Saved displayName present (returning customer)
+            Note over C: Skip name step; continue to destination
+        end
     else Valid Session Cookie / JWT Exists
         C->>API: GET /api/v1/auth/me (Cookie / Bearer)
         API-->>C: 200 OK (verified phone + saved Name, skip OTP)
@@ -163,7 +170,7 @@ Following [AGENTS.md](../AGENTS.md), testing focuses on high-signal domain logic
 | **D5** | Spring Boot 4.x Modular Monolith + PostgreSQL + SSE | Microservices + Kafka; WebSockets + STOMP | Simplest Docker deployment & ACID correctness for MVP; SSE fits 1-way live broadcasts cleanly. |
 | **D6** | PostgreSQL row-lock (`SELECT ... FOR UPDATE`) for daily token sequences | Redis atomic counters | Avoids adding Redis to the v1 stack while guaranteeing zero duplicate token numbers. |
 | **D7** | Keep skipped tokens `SKIPPED`; allow skipped customers to re-join with a fresh token | Re-open old token in place | Preserves accurate daily skip metrics while giving late customers a frictionless path back into the queue. |
-| **D8** | OTP once at customer login; 30-day `HttpOnly` cookie + Bearer JWT + client-remembered Name | OTP on every queue join | Eliminates repetitive OTP friction on repeat joins while preserving verified phone identity and Flutter Bearer portability. |
+| **D8** | OTP once at customer login; 30-day `HttpOnly` cookie + Bearer JWT + client-remembered Name (editable later via `PUT /auth/me`) | OTP on every queue join | Eliminates repetitive OTP friction on repeat joins while preserving verified phone identity and Flutter Bearer portability; the name pill allows corrections without re-authenticating. |
 | **D9** | Direct Vercel UI (`VITE_API_BASE_URL`) -> Coolify API/DB with dual Cookie + Bearer fallback | Vercel edge proxy rewrites | Avoids Vercel proxy timeouts on long-lived SSE streams and ensures Safari/iOS compatibility across `*.vercel.app` -> Coolify domain. |
 | **D10** | Generic `SmsTransport` interface + hidden Tailscale-only `android-sms-gateway` test transport | Hardcoded vendor SDK | Keeps main application decoupled from SMS vendors (`QUEUP_SMS_PROVIDER=android-gateway` during phone testing on Tailnet, swappable to any future provider via env/bean). |
 
@@ -188,4 +195,4 @@ flowchart LR
     API -.->|"QUEUP_SMS_PROVIDER=<vendor>"| FUTURE
 ```
 
-See [docs/plans/prod-deployment-plan.md](../docs/plans/prod-deployment-plan.md) for environment variables, CORS/cookie configuration, and Coolify/Vercel setup steps. Local development remains isolated on Docker Compose (`docker-compose.yml` + `.env`).
+See the [Production Deployment Plan](./plans/prod-deployment-plan.md) for environment variables, CORS/cookie configuration, and Coolify/Vercel setup steps. Local development remains isolated on Docker Compose (`docker-compose.yml` + `.env`).

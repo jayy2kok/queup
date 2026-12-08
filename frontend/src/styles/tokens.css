@@ -1,5 +1,5 @@
 /*
- * Civic Swiss Ticket design tokens — source of truth: plan/design.md
+ * Civic Swiss Ticket design tokens — source of truth: docs/design.md
  * Light mode is the default for the customer PWA and business dashboard.
  * Dark mode is applied by adding the `.dark` class to a root element.
  */
