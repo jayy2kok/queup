@@ -9,7 +9,6 @@
 !.env.example
 docs/
 mockups/
-graft/
 .claude/
 .gemini/
 *.log
