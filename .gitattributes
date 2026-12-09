@@ -1,0 +1,2 @@
+# Normalize line endings so ESLint/Prettier checks pass identically on Windows and Linux.
+* text=auto eol=lf
