@@ -1,0 +1,56 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [master, main, "feature/**", "bugfix/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend build, tests & style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so the change detector can diff against the PR base.
+          fetch-depth: 0
+
+      # The job always reports a status so branch protection never blocks on a
+      # skipped workflow; only the heavy steps are gated on relevant changes.
+      - name: Detect backend-relevant changes
+        id: changes
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
+          if printf '%s\n' "$files" | grep -qE '^(backend/|openapi\.yaml|\.github/workflows/backend-ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 25
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # `verify` includes the Checkstyle validate-phase gate, OpenAPI source
+      # generation, the full unit/integration suite, and packaging.
+      - name: Maven verify (Checkstyle, tests, package)
+        if: steps.changes.outputs.run == 'true'
+        working-directory: backend
+        run: mvn -B -ntp clean verify

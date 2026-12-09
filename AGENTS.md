@@ -57,7 +57,7 @@ Run the relevant linter, code generator, and static analysis checks before commi
   - Suppressions are restricted to generated or build output code in `backend/config/checkstyle/checkstyle-suppressions.xml`; authored code is never suppressed.
   - Run the style gate directly: `cd backend && mvn checkstyle:check`
   - Run the full build gate (style + tests + package): `cd backend && mvn clean verify`
-  - CI enforces the same gate on every push and pull request via `.github/workflows/backend-checkstyle.yml`.
+  - CI enforces the same gate on every push and pull request via `.github/workflows/backend-ci.yml`, which runs `mvn clean verify` (Checkstyle + tests + package).
   - Reference: <https://checkstyle.sourceforge.io/google-style.html>
 - **React (JavaScript / TypeScript)**:
   - Follow the **Airbnb JavaScript Style Guide** and enforce clean formatting via ESLint and Prettier.

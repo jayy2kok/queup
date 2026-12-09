@@ -1,0 +1,83 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [master, main, "feature/**", "bugfix/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend quality, tests, build & contract
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so the change detector can diff against the PR base.
+          fetch-depth: 0
+
+      # The job always reports a status so branch protection never blocks on a
+      # skipped workflow; only the heavy steps are gated on relevant changes.
+      - name: Detect frontend or contract changes
+        id: changes
+        shell: bash
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
+          if printf '%s\n' "$files" | grep -qE '^(frontend/|openapi\.yaml|\.github/workflows/frontend-ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: npm ci
+
+      - name: Lint (ESLint / Airbnb)
+        if: steps.changes.outputs.run == 'true'
+        run: npm run lint
+
+      - name: Format check (Prettier)
+        if: steps.changes.outputs.run == 'true'
+        run: npm run format:check
+
+      - name: Unit tests (Vitest)
+        if: steps.changes.outputs.run == 'true'
+        run: npm run test
+
+      - name: Regenerate API schema from openapi.yaml
+        if: steps.changes.outputs.run == 'true'
+        run: npm run generate:api
+
+      # The generated schema is committed; any diff means openapi.yaml changed
+      # without the client schema being regenerated and committed alongside it.
+      - name: Verify committed API schema matches the contract
+        if: steps.changes.outputs.run == 'true'
+        run: git diff --exit-code -- src/lib/api/schema.ts
+
+      - name: Build (tsc + vite)
+        if: steps.changes.outputs.run == 'true'
+        run: npm run build

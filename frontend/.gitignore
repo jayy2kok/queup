@@ -3,6 +3,5 @@ dist/
 .env*
 !.env.example
 *.local
-src/lib/api/schema.ts
 test-results/
 playwright-report/
