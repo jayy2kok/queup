@@ -95,6 +95,14 @@ function registerSse(): SseRegistration[] {
   return registrations;
 }
 
+/** The SSE effect can register after the first snapshot paints, so wait for it. */
+async function waitForSse(registrations: SseRegistration[]): Promise<SseRegistration> {
+  await waitFor(() => {
+    expect(registrations.length).toBeGreaterThan(0);
+  });
+  return registrations[0];
+}
+
 function LocationProbe() {
   const location = useLocation();
   return <span data-testid="path">{location.pathname}</span>;
@@ -175,7 +183,8 @@ describe('LiveTicketPage — token.status transitions', () => {
     renderTicket(WAITING_TOKEN);
     await screen.findByText('2 people ahead • ~3 min wait');
 
-    registrations[0].onEvent({
+    const registration = await waitForSse(registrations);
+    registration.onEvent({
       tokenId: 'token-1',
       tokenCode: 'A-007',
       status: 'CALLED',
@@ -200,7 +209,8 @@ describe('LiveTicketPage — token.status transitions', () => {
     renderTicket(WAITING_TOKEN);
     await screen.findByText('2 people ahead • ~3 min wait');
 
-    registrations[0].onEvent({
+    const registration = await waitForSse(registrations);
+    registration.onEvent({
       tokenId: 'token-1',
       tokenCode: 'A-007',
       status: 'SKIPPED',
@@ -245,7 +255,8 @@ describe('LiveTicketPage — token.status transitions', () => {
     renderTicket(WAITING_TOKEN);
     await screen.findByText('2 people ahead • ~3 min wait');
 
-    registrations[0].onEvent({ tokenId: 'other-token', status: 'SERVED' });
+    const registration = await waitForSse(registrations);
+    registration.onEvent({ tokenId: 'other-token', status: 'SERVED' });
 
     expect(screen.queryByText(/All done/)).not.toBeInTheDocument();
     expect(screen.getByText('2 people ahead • ~3 min wait')).toBeInTheDocument();
@@ -262,6 +273,10 @@ describe('LiveTicketPage — cached customer token.status stream', () => {
 
     renderTicket(WAITING_TOKEN);
     await screen.findByText('2 people ahead • ~3 min wait');
+
+    await waitFor(() => {
+      expect(mocks.connectSse).toHaveBeenCalled();
+    });
 
     const calls = mocks.connectSse.mock.calls.map(
       (call) => call[0] as { eventName: string; token?: string },
