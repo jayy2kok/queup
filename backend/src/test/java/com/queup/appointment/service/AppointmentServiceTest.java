@@ -49,7 +49,7 @@ class AppointmentServiceTest {
   private static final UUID QUEUE_ID = UUID.randomUUID();
   private static final String SLUG = "test-shop";
   private static final String PHONE = "+60123456789";
-  private static final LocalDate DATE = LocalDate.of(2026, 12, 10);
+  private static final LocalDate DATE = LocalDate.now().plusDays(7);
 
   @Mock private AppointmentRepository appointmentRepository;
   @Mock private QueueRepository queueRepository;

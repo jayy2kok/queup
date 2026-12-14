@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -61,6 +63,11 @@ public class OtpService {
   /** Profiles allowed to use the fixed {@code queup.otp.dev-code} test/demo code. */
   private static final Set<String> DEV_CODE_PROFILES = Set.of("dev", "e2e");
 
+  /** A fixed test/demo code must be exactly six digits, like generated codes. */
+  private static final Pattern VALID_DEV_CODE = Pattern.compile("^\\d{6}$");
+
+  private static final Logger log = LoggerFactory.getLogger(OtpService.class);
+
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final OtpVerificationRepository otpVerificationRepository;
@@ -72,6 +79,7 @@ public class OtpService {
   private final OtpIpRateLimiter ipRateLimiter;
   private final String devCode;
   private final String activeProfiles;
+  private final boolean allowDevCodeInProd;
 
   /**
    * Creates the OTP service.
@@ -85,10 +93,14 @@ public class OtpService {
    * @param ipRateLimiter per-address OTP budget.
    * @param devCode a fixed code sent instead of a random one when set (a test/demo knob; blank
    *     and {@code null} keep the random 6-digit generator). Honored only while a non-default
-   *     profile ({@code dev} or {@code e2e}) is active, so it can never become a production
-   *     backdoor if the environment variable leaks into a real deployment.
+   *     profile ({@code dev} or {@code e2e}) is active or a production {@code prod} deployment
+   *     explicitly opts in via {@code allowDevCodeInProd}, so it can never silently become a
+   *     production backdoor.
    * @param activeProfiles comma-separated {@code spring.profiles.active} list used to gate the
    *     fixed code above.
+   * @param allowDevCodeInProd explicit opt-in ({@code queup.otp.allow-dev-code-in-prod}, default
+   *     {@code false}) that lets the fixed code be honored even without a {@code dev}/{@code e2e}
+   *     profile, for the temporary pre-SMS-provider live phase.
    */
   public OtpService(
       OtpVerificationRepository otpVerificationRepository,
@@ -99,7 +111,8 @@ public class OtpService {
       SessionCookieService sessionCookieService,
       OtpIpRateLimiter ipRateLimiter,
       @Value("${queup.otp.dev-code:}") String devCode,
-      @Value("${spring.profiles.active:}") String activeProfiles) {
+      @Value("${spring.profiles.active:}") String activeProfiles,
+      @Value("${queup.otp.allow-dev-code-in-prod:false}") boolean allowDevCodeInProd) {
     this.otpVerificationRepository = otpVerificationRepository;
     this.customerProfileRepository = customerProfileRepository;
     this.passwordEncoder = passwordEncoder;
@@ -109,6 +122,15 @@ public class OtpService {
     this.ipRateLimiter = ipRateLimiter;
     this.devCode = devCode;
     this.activeProfiles = activeProfiles;
+    this.allowDevCodeInProd = allowDevCodeInProd;
+    if (allowDevCodeInProd && devCode != null && !devCode.isBlank()) {
+      log.warn(
+          "FIXED OTP OVERRIDE ACTIVE (profiles={}): queup.otp.allow-dev-code-in-prod is set with "
+              + "a fixed dev code. Temporary pre-SMS-provider phase only; remove "
+              + "QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD and QUEUP_OTP_DEV_CODE once live SMS delivery "
+              + "is wired up.",
+          activeProfiles);
+    }
   }
 
   /**
@@ -251,14 +273,30 @@ public class OtpService {
     otpVerificationRepository.save(otp);
   }
 
-  /** Whether the fixed {@code queup.otp.dev-code} may be used for this run's active profiles. */
+  /**
+   * Whether the fixed {@code queup.otp.dev-code} may be used for this run: a non-blank code that
+   * is a valid 6-digit number, and either a {@code dev}/{@code e2e} profile is active or the
+   * deployment explicitly opted in via {@code queup.otp.allow-dev-code-in-prod} (e.g. for the
+   * temporary pre-SMS-provider {@code prod} phase).
+   */
   private boolean usesDevCode() {
     if (devCode == null || devCode.isBlank()) {
       return false;
     }
-    return Arrays.stream(activeProfiles.split(","))
-        .map(String::trim)
-        .anyMatch(DEV_CODE_PROFILES::contains);
+    boolean devProfileActive =
+        Arrays.stream(activeProfiles.split(","))
+            .map(String::trim)
+            .anyMatch(DEV_CODE_PROFILES::contains);
+    if (!devProfileActive && !allowDevCodeInProd) {
+      return false;
+    }
+    if (!VALID_DEV_CODE.matcher(devCode).matches()) {
+      log.warn(
+          "Ignoring configured OTP dev code: a fixed code must be exactly six digits, so the "
+              + "random 6-digit generator is used instead.");
+      return false;
+    }
+    return true;
   }
 
   private void enforcePhoneRateLimit(String phone) {

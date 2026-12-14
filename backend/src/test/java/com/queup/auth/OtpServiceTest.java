@@ -36,6 +36,7 @@ class OtpServiceTest {
   private static final String PHONE = "+919876543210";
   private static final String CODE = "123456";
   private static final String DEV_CODE = "000000";
+  private static final String PROD_DEV_CODE = "222222";
 
   private final OtpVerificationRepository otpVerificationRepository =
       mock(OtpVerificationRepository.class);
@@ -56,7 +57,8 @@ class OtpServiceTest {
           sessionCookieService,
           ipRateLimiter,
           "",
-          "");
+          "",
+          false);
 
   @Test
   void correctCodeIssuesTokenAndCookie() {
@@ -212,25 +214,58 @@ class OtpServiceTest {
   }
 
   @Test
-  void fixedDevCodeIsIgnoredWithoutDevOrE2eProfile() {
+  void fixedDevCodeIsIgnoredInProdWithoutExplicitOptIn() {
     allowRequests();
-    OtpService prodService = serviceWith("prod", DEV_CODE);
+    OtpService prodService = serviceWith("prod", PROD_DEV_CODE, false);
 
     prodService.requestOtp(PHONE, "1.2.3.4");
 
     NotificationOutbound outbound = dispatchedOutbound();
     assertThat(outbound.params().get("code")).matches("\\d{6}");
-    assertThat(outbound.params().get("code")).isNotEqualTo(DEV_CODE);
+    assertThat(outbound.params().get("code")).isNotEqualTo(PROD_DEV_CODE);
   }
 
   @Test
   void fixedDevCodeIsUsedUnderE2eProfile() {
     allowRequests();
-    OtpService e2eService = serviceWith("e2e", DEV_CODE);
+    OtpService e2eService = serviceWith("e2e", DEV_CODE, false);
 
     e2eService.requestOtp(PHONE, "1.2.3.4");
 
     assertThat(dispatchedOutbound().params().get("code")).isEqualTo(DEV_CODE);
+  }
+
+  @Test
+  void prodOptInDispatchesFixedDevCodeAndVerifiesIt() {
+    allowRequests();
+    OtpService prodService = serviceWith("prod", PROD_DEV_CODE, true);
+
+    prodService.requestOtp(PHONE, "1.2.3.4");
+
+    assertThat(dispatchedOutbound().params().get("code")).isEqualTo(PROD_DEV_CODE);
+
+    // The fixed code is hashed like a generated one, so the dispatched code verifies cleanly.
+    ArgumentCaptor<OtpVerification> otpCaptor = ArgumentCaptor.forClass(OtpVerification.class);
+    verify(otpVerificationRepository).save(otpCaptor.capture());
+    OtpVerification saved = otpCaptor.getValue();
+    assertThat(passwordEncoder.matches(PROD_DEV_CODE, saved.getOtpHash())).isTrue();
+
+    when(otpVerificationRepository.findTopByPhoneOrderByCreatedAtDesc(PHONE))
+        .thenReturn(Optional.of(saved));
+
+    prodService.verifyCode(PHONE, PROD_DEV_CODE);
+
+    assertThat(saved.getVerifiedAt()).isNotNull();
+  }
+
+  @Test
+  void blankDevCodeInProdOptInStillGeneratesRandomCode() {
+    allowRequests();
+    OtpService prodService = serviceWith("prod", "", true);
+
+    prodService.requestOtp(PHONE, "1.2.3.4");
+
+    assertThat(dispatchedOutbound().params().get("code")).matches("\\d{6}");
   }
 
   @Test
@@ -282,7 +317,8 @@ class OtpServiceTest {
     return dispatchCaptor.getValue();
   }
 
-  private OtpService serviceWith(String activeProfiles, String devCode) {
+  private OtpService serviceWith(
+      String activeProfiles, String devCode, boolean allowDevCodeInProd) {
     return new OtpService(
         otpVerificationRepository,
         customerProfileRepository,
@@ -292,7 +328,8 @@ class OtpServiceTest {
         sessionCookieService,
         ipRateLimiter,
         devCode,
-        activeProfiles);
+        activeProfiles,
+        allowDevCodeInProd);
   }
 
   private static OtpVerification unexpiredVerification() {

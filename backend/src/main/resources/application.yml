@@ -87,5 +87,10 @@ queup:
     max-requests-per-ip: ${QUEUP_OTP_MAX_REQUESTS_PER_IP:5}
     # Fixed 6-digit code sent instead of a random one, when set. A test/demo knob —
     # the code is hashed and verified exactly like a generated one, so production
-    # must leave QUEUP_OTP_DEV_CODE unset.
+    # must leave QUEUP_OTP_DEV_CODE unset unless the temporary opt-in below is on.
     dev-code: ${QUEUP_OTP_DEV_CODE:}
+    # Explicit opt-in so the fixed dev-code above can be honored under any profile,
+    # including prod, during the temporary pre-SMS-provider live phase. Defaults to
+    # false — the prod profile never enables it, so QUEUP_OTP_DEV_CODE stays inert
+    # in production unless a deployment explicitly sets this to true.
+    allow-dev-code-in-prod: ${QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD:false}

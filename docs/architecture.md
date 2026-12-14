@@ -154,7 +154,7 @@ Following [AGENTS.md](../AGENTS.md), testing focuses on high-signal domain logic
   - Frontend: `npm run lint && npx prettier --check .` (Airbnb ESLint + Prettier)
 - **Mandatory Docker Compose E2E (`docker compose up -d` + Playwright):**
   - Full journey using `DevMockNotificationProvider`: Business onboarding → Customer OTP login once + Name saved → returning 1-tap queue join (no OTP) → Geo-fence block/allow → Staff `Call Next` / `Skip` / Customer `Re-join` / `Serve` → Appointment check-in → TV Display PII masking → Daily Analytics verification.
-  - Harness live in `frontend/e2e/` (8 specs; `npx playwright test`). The `docker-compose.e2e.yml` overlay activates the `e2e` Spring profile (which gates `QUEUP_OTP_DEV_CODE=000000` so the fixed code can never be honored by a production deployment), pins the deterministic OTP code, and relaxes the per-IP OTP budget so a whole suite runs from one IP; the `frontend/Dockerfile` ships the e2e project because `tsc -b` type-checks it as a solution reference. On hosts without the Compose v2 plugin, the standalone `docker-compose` v5 binary is used.
+  - Harness live in `frontend/e2e/` (8 specs; `npx playwright test`). The `docker-compose.e2e.yml` overlay activates the `e2e` Spring profile (which gates `QUEUP_OTP_DEV_CODE=000000` so the fixed code is honored only under a `dev`/`e2e` profile or an explicit production opt-in — `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true`), pins the deterministic OTP code, and relaxes the per-IP OTP budget so a whole suite runs from one IP; the `frontend/Dockerfile` ships the e2e project because `tsc -b` type-checks it as a solution reference. On hosts without the Compose v2 plugin, the standalone `docker-compose` v5 binary is used.
   - *(Future v2 Flutter client will run E2E verification on Android emulator `Pixel_9a_jayraj`.)*
 
 ---
@@ -173,6 +173,7 @@ Following [AGENTS.md](../AGENTS.md), testing focuses on high-signal domain logic
 | **D8** | OTP once at customer login; 30-day `HttpOnly` cookie + Bearer JWT + client-remembered Name (editable later via `PUT /auth/me`) | OTP on every queue join | Eliminates repetitive OTP friction on repeat joins while preserving verified phone identity and Flutter Bearer portability; the name pill allows corrections without re-authenticating. |
 | **D9** | Direct Vercel UI (`VITE_API_BASE_URL`) -> Coolify API/DB with dual Cookie + Bearer fallback | Vercel edge proxy rewrites | Avoids Vercel proxy timeouts on long-lived SSE streams and ensures Safari/iOS compatibility across `*.vercel.app` -> Coolify domain. |
 | **D10** | Generic `SmsTransport` interface + hidden Tailscale-only `android-sms-gateway` test transport | Hardcoded vendor SDK | Keeps main application decoupled from SMS vendors (`QUEUP_SMS_PROVIDER=android-gateway` during phone testing on Tailnet, swappable to any future provider via env/bean). |
+| **D11** | Temporary fixed-OTP opt-in for `prod` (`QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true` + `QUEUP_OTP_DEV_CODE=222222` + `QUEUP_NOTIFICATION_CHANNEL=dev`) during the pre-SMS-provider live phase | Let the fixed code work **only** under `dev`/`e2e` profiles (would block live OTP sign-off); wire an SMS provider before pilot | Lets the initial Coolify `prod` deployment accept a documented fixed code for pilot sign-off; defaults to `false` (the `prod` profile never enables it), logs a `WARN` while active, and is disabled by clearing two env vars |
 
 ---
 
@@ -196,3 +197,5 @@ flowchart LR
 ```
 
 See the [Production Deployment Plan](./plans/prod-deployment-plan.md) for environment variables, CORS/cookie configuration, and Coolify/Vercel setup steps. Local development remains isolated on Docker Compose (`docker-compose.yml` + `.env`).
+
+> **Initial live phase (pre-SMS-provider):** until an external SMS provider is wired, the Coolify `prod` deployment may opt in to a fixed OTP (`QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true` + `QUEUP_OTP_DEV_CODE=222222` + `QUEUP_NOTIFICATION_CHANNEL=dev`). The override defaults to `false` and is never enabled by the `prod` profile itself; `OtpService` logs a `WARN` while it is active. See ADR **D11**.
