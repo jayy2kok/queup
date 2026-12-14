@@ -397,3 +397,15 @@ Add a **Production Deployment Architecture (Vercel + Coolify)** section with the
 3. **Tailscale Phone SMS Gateway Verification**:
    - With `QUEUP_SMS_PROVIDER=android-gateway`, verify customer OTP login delivers a real SMS from your phone via Tailscale (`notification_log` records `channel=sms`, `provider_ref=<message-id>`), join a queue, and verify live SSE + turn-approaching SMS.
    - Verify setting a non-Tailscale URL with `QUEUP_SMS_PROVIDER=android-gateway` causes startup failure.
+
+---
+
+## Live Deployment Status (Completed `2026-12-14`)
+
+- **Vercel (`queup`)**: Deployed from `master` (`dfa14c5`) at `https://queup-ui.vercel.app` (with `VITE_API_BASE_URL=https://queup-api.duckdns.org` in Production).
+- **Coolify (`queup` / `production`)**:
+  - `queup-db`: PostgreSQL `17.12` (`postgres:17-alpine`), private network only, daily backup schedule enabled, Flyway applied up to `v2`.
+  - `queup-api`: Running from `master` at `https://queup-api.duckdns.org` behind Traefik with Let's Encrypt TLS (`CN=queup-api.duckdns.org`) and DuckDNS cron updater (`/home/ubuntu/duckdns/duck.sh`).
+  - Temporary OTP mode active: `QUEUP_NOTIFICATION_CHANNEL=dev`, `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true`, `QUEUP_OTP_DEV_CODE=222222`, `QUEUP_OTP_MAX_REQUESTS_PER_IP=5`.
+- **Strict-TLS Live E2E Verification**: Passed in Chromium (`ignoreHTTPSErrors: false`) against `https://queup-ui.vercel.app` → `https://queup-api.duckdns.org` (business onboarding, queue creation, `111111` OTP rejection + `222222` login + `queup.customerToken` persistence, queue join + live SSE, staff transitions, TV PII masking, `/actuator/health` `200 UP`, `/swagger-ui.html` & `/v3/api-docs` `401`).
+- **Remaining Follow-Up**: Replace temporary `222222` OTP with an external SMS provider (or Tailscale `android-sms-gateway`), set `QUEUP_NOTIFICATION_CHANNEL=sms`, and unset `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD` and `QUEUP_OTP_DEV_CODE`.
