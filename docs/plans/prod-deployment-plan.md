@@ -341,6 +341,13 @@ Add a **Production Deployment Architecture (Vercel + Coolify)** section with the
      - `QUEUP_API_DOCS_ENABLED=false`
      - `QUEUP_NOTIFICATION_CHANNEL=sms`
 
+   - **Initial Live Phase — Temporary Fixed-OTP Opt-In (pre-SMS-provider)**:
+     - For the very first live run, before any SMS provider is wired, keep OTP delivery on the dev mock channel and let customers use a documented fixed code. The property defaults to `false` and the `prod` profile never enables it, so the override is active **only** when explicitly set:
+       - `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true`
+       - `QUEUP_OTP_DEV_CODE=222222`
+       - `QUEUP_NOTIFICATION_CHANNEL=dev`
+     - `OtpService` logs a clear `WARN` while the override is active and validates that the fixed code is exactly six digits. This phase is **temporary**: flip it off with a single env-var change (unset `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD` and `QUEUP_OTP_DEV_CODE`) and set `QUEUP_NOTIFICATION_CHANNEL=sms` the moment real SMS delivery is live, then continue with the Test Phase below.
+
    - **Test Phase — Your Phone via Tailscale + `capcom6/android-sms-gateway`**:
      - Join the Coolify VPS to your Tailnet (`tailscale up`) and confirm `queup-api` container can reach `http://<phone-tailscale-ip>:8080/` (with Local Server enabled in the Android SMS Gateway app).
      - Set in Coolify:
