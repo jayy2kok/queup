@@ -229,6 +229,26 @@ export function tomorrowIso(): string {
   return `${year}-${month}-${day}`;
 }
 
+export interface E2EQueueToken {
+  id: string;
+  tokenCode: string;
+  status: string;
+  seqNumber: number;
+}
+
+/** Staff view of a queue: the WAITING tokens, ordered by sequence number. */
+export async function fetchQueueDetail(
+  queueId: string,
+  ownerToken: string,
+): Promise<{ waiting: E2EQueueToken[] }> {
+  return call(`/queues/${queueId}`, { token: ownerToken });
+}
+
+/** A customer's incoming PENDING swap offers (empty when none). */
+export async function fetchSwapOffers(tokenId: string, customerToken: string): Promise<unknown[]> {
+  return call(`/tokens/${tokenId}/swap-offers`, { token: customerToken });
+}
+
 /** Books the first available appointment slot for a queue. */
 export async function bookFirstAppointment(
   customerToken: string,

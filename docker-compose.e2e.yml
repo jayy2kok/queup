@@ -20,3 +20,6 @@ services:
       SPRING_PROFILES_ACTIVE: "e2e"
       QUEUP_OTP_DEV_CODE: "000000"
       QUEUP_OTP_MAX_REQUESTS_PER_IP: "200"
+      # Short swap-request TTL so the expiry E2E completes in seconds instead of
+      # waiting the 120 s production default (plan §13). Overrides queup.swap.ttl-seconds.
+      QUEUP_SWAP_TTL_SECONDS: "5s"
