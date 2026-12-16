@@ -14,6 +14,9 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
    */
   boolean existsByTokenIdAndChannelAndEventType(UUID tokenId, String channel, String eventType);
 
+  /** Whether the token was ever sent a TURN_APPROACHING alert (blocks swapping once alerted). */
+  boolean existsByTokenIdAndEventType(UUID tokenId, String eventType);
+
   /** Every alert recorded for one token. */
   List<NotificationLog> findByTokenId(UUID tokenId);
 }

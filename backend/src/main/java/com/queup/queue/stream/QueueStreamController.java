@@ -4,13 +4,16 @@ import com.queup.api.model.QueueSnapshot;
 import com.queup.config.security.BusinessPrincipal;
 import com.queup.config.security.CustomerPrincipal;
 import com.queup.config.security.Principals;
+import com.queup.queue.event.TokenSwapEvent;
 import com.queup.queue.service.QueueService;
 import com.queup.queue.service.SnapshotService;
 import com.queup.queue.service.TokenService;
+import com.queup.queue.service.TokenSwapService;
 import com.queup.streaming.SseBroadcaster;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,8 +27,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>Separate from {@code QueuesController} because Spring cannot satisfy the generated
  * {@code streamQueue} signature ({@code ResponseEntity<QueueSnapshot>}) with an
  * {@link SseEmitter}. On subscribe it immediately pushes the current snapshot (so reconnects are
- * instantly consistent), replays the caller's own token status when one exists, and then forwards
- * every subsequent snapshot plus {@code token.status} and {@code ping} events.
+ * instantly consistent), replays the caller's own token status and active swap state when they
+ * exist, and then forwards every subsequent snapshot plus {@code token.status}, {@code token.swap}
+ * and {@code ping} events.
  */
 @RestController
 public class QueueStreamController {
@@ -35,19 +39,22 @@ public class QueueStreamController {
   private final SnapshotService snapshotService;
   private final SseBroadcaster sseBroadcaster;
   private final QueueStreamRegistry registry;
+  private final TokenSwapService tokenSwapService;
 
-  /** Creates the controller with its queue, token, snapshot, and stream collaborators. */
+  /** Creates the controller with its queue, token, snapshot, stream, and swap collaborators. */
   public QueueStreamController(
       QueueService queueService,
       TokenService tokenService,
       SnapshotService snapshotService,
       SseBroadcaster sseBroadcaster,
-      QueueStreamRegistry registry) {
+      QueueStreamRegistry registry,
+      TokenSwapService tokenSwapService) {
     this.queueService = queueService;
     this.tokenService = tokenService;
     this.snapshotService = snapshotService;
     this.sseBroadcaster = sseBroadcaster;
     this.registry = registry;
+    this.tokenSwapService = tokenSwapService;
   }
 
   /** Opens the live queue stream for a customer (own token) or the owning business (staff). */
@@ -74,7 +81,8 @@ public class QueueStreamController {
       QueueSnapshot snapshot = snapshotService.buildQueueSnapshot(queueId, customerPhone);
       emitter.send(SseEmitter.event().name("queue.snapshot").data(snapshot));
       if (customerPhone != null) {
-        emitCurrentTokenStatus(emitter, queueId, customerPhone);
+        UUID tokenId = emitCurrentTokenStatus(emitter, queueId, customerPhone);
+        emitSwapStateReplay(emitter, tokenId, customerPhone);
       }
     } catch (IOException e) {
       emitter.completeWithError(e);
@@ -84,11 +92,11 @@ public class QueueStreamController {
     return emitter;
   }
 
-  private void emitCurrentTokenStatus(
+  private UUID emitCurrentTokenStatus(
       SseEmitter emitter, UUID queueId, String customerPhone) throws IOException {
     var activeToken = tokenService.findActiveToken(queueId, customerPhone);
     if (activeToken.isEmpty()) {
-      return;
+      return null;
     }
     com.queup.api.model.QueueToken token = activeToken.get();
     TokenStatusEvent payload =
@@ -100,5 +108,20 @@ public class QueueStreamController {
             token.getPeopleAhead() == null ? 1 : token.getPeopleAhead() + 1,
             OffsetDateTime.now());
     emitter.send(SseEmitter.event().name("token.status").data(payload));
+    return token.getId();
+  }
+
+  private void emitSwapStateReplay(
+      SseEmitter emitter, UUID tokenId, String customerPhone) throws IOException {
+    if (tokenId == null) {
+      return;
+    }
+    List<TokenSwapEvent> active = tokenSwapService.replaySwapState(tokenId, customerPhone);
+    for (TokenSwapEvent event : active) {
+      emitter.send(
+          SseEmitter.event()
+              .name("token.swap")
+              .data(QueueStreamRegistry.swapPayloadFor(event)));
+    }
   }
 }
