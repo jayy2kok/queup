@@ -35,6 +35,13 @@ class MockEventSource {
     this.listeners.set(name, handler);
   }
 
+  emit(name: string, data: string) {
+    const handler = this.listeners.get(name);
+    if (handler) {
+      handler({ data });
+    }
+  }
+
   close() {
     this.closed = true;
   }
@@ -99,6 +106,31 @@ describe('connectSse — cookie transport', () => {
     expect(MockEventSource.instances[0].options).toEqual({ withCredentials: true });
     handle.close();
   });
+
+  it('dispatches multiple named events alongside the primary event', () => {
+    const onStatus = vi.fn();
+    const onSwap = vi.fn();
+
+    const handle = connectSse({
+      url: '/api/v1/queues/q1/stream',
+      eventName: 'token.status',
+      onEvent: onStatus,
+      events: {
+        'token.swap': onSwap,
+      },
+    });
+
+    const source = MockEventSource.instances[0];
+    source.emit('token.status', JSON.stringify({ status: 'CALLED', tokenId: 't1' }));
+    source.emit('token.swap', JSON.stringify({ role: 'TARGET', status: 'REQUESTING' }));
+    source.emit('other', JSON.stringify({ ignored: true }));
+
+    expect(onStatus).toHaveBeenCalledWith({ status: 'CALLED', tokenId: 't1' });
+    expect(onSwap).toHaveBeenCalledWith({ role: 'TARGET', status: 'REQUESTING' });
+    expect(onStatus).toHaveBeenCalledTimes(1);
+    expect(onSwap).toHaveBeenCalledTimes(1);
+    handle.close();
+  });
 });
 
 describe('connectSse — bearer transport', () => {
@@ -125,6 +157,43 @@ describe('connectSse — bearer transport', () => {
 
     await vi.waitFor(() => expect(onEvent).toHaveBeenCalledWith({ peopleAhead: 2 }));
     expect(onEvent).toHaveBeenCalledTimes(1);
+    handle.close();
+  });
+
+  it('dispatches additional named events on the bearer transport', async () => {
+    const onStatus = vi.fn();
+    const onSwap = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          streamResponse([
+            'event: token.status\r\ndata: {"status":"CALLED","tokenId":"t1"}\r\n\r\n',
+            'event: token.swap\r\ndata: {"role":"REQUESTER","status":"ACCEPTED","tokenCode":"A-021"}\r\n\r\n',
+            'event: other\r\ndata: {"ignored":true}\r\n\r\n',
+          ]),
+        ),
+    );
+
+    const handle = connectSse({
+      url: '/api/v1/queues/q1/stream',
+      eventName: 'token.status',
+      token: 'jwt-123',
+      onEvent: onStatus,
+      events: {
+        'token.swap': onSwap,
+      },
+    });
+
+    await vi.waitFor(() => expect(onStatus).toHaveBeenCalledTimes(1));
+    expect(onStatus).toHaveBeenCalledWith({ status: 'CALLED', tokenId: 't1' });
+    expect(onSwap).toHaveBeenCalledWith({
+      role: 'REQUESTER',
+      status: 'ACCEPTED',
+      tokenCode: 'A-021',
+    });
+    expect(onSwap).toHaveBeenCalledTimes(1);
     handle.close();
   });
 

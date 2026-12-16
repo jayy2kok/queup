@@ -85,7 +85,8 @@ class QueueLifecycleIntegrationTest {
   @BeforeEach
   void setUp() {
     jdbcTemplate.execute(
-        "truncate table notification_log, appointment, queue_token, queue, business cascade");
+        "truncate table token_swap_request, notification_log, appointment, queue_token, queue, "
+            + "business cascade");
 
     Business business = new Business();
     business.setOwnerPhone("+6012" + String.format("%07d", System.nanoTime() % 10_000_000));

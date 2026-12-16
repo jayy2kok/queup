@@ -18,8 +18,10 @@ import com.queup.queue.entity.TokenSource;
 import com.queup.queue.entity.TokenStatus;
 import com.queup.queue.event.TokenEventPublisher;
 import com.queup.queue.event.TokenLifecycleEvent;
+import com.queup.queue.event.TokenSwapEventPublisher;
 import com.queup.queue.repository.QueueRepository;
 import com.queup.queue.repository.QueueTokenRepository;
+import com.queup.queue.repository.TokenSwapRequestRepository;
 import com.queup.streaming.SseBroadcaster;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
@@ -28,6 +30,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -54,7 +57,14 @@ class TokenServiceTest {
   @Mock private SseBroadcaster sseBroadcaster;
   @Mock private TokenEventPublisher eventPublisher;
   @Mock private EntityManager entityManager;
+  @Mock private TokenSwapRequestRepository swapRequestRepository;
+  @Mock private TokenSwapEventPublisher swapEventPublisher;
   @InjectMocks private TokenService tokenService;
+
+  @BeforeEach
+  void stubSwapCancellation() {
+    when(swapRequestRepository.findByStatusTouchingToken(any(), any())).thenReturn(List.of());
+  }
 
   @Test
   void servingWaitingTokenIsRejected() {

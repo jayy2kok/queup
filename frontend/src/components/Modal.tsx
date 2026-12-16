@@ -9,13 +9,22 @@ export interface ModalProps {
   children: ReactNode;
   /** Small content (`sm`, default) or larger form surface (`lg`). */
   size?: 'sm' | 'lg';
+  /** Extra class applied to the dialog panel (e.g. bottom-sheet alignment). */
+  className?: string;
 }
 
 /**
  * Accessible modal dialog: focus trapped, dims the backdrop, closes on Escape or
  * backdrop click, and restores focus to the previously focused element.
  */
-export default function Modal({ open, onClose, title, children, size = 'sm' }: ModalProps) {
+export default function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  size = 'sm',
+  className,
+}: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   // Keep the latest onClose in a ref so the open/close effect below depends only
@@ -90,7 +99,9 @@ export default function Modal({ open, onClose, title, children, size = 'sm' }: M
     >
       <div
         ref={panelRef}
-        className={[styles.panel, size === 'lg' ? styles.large : ''].filter(Boolean).join(' ')}
+        className={[styles.panel, size === 'lg' ? styles.large : '', className]
+          .filter(Boolean)
+          .join(' ')}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -94,3 +94,10 @@ queup:
     # false — the prod profile never enables it, so QUEUP_OTP_DEV_CODE stays inert
     # in production unless a deployment explicitly sets this to true.
     allow-dev-code-in-prod: ${QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD:false}
+  swap:
+    # Live token position swap (docs/plans/queue-position-swap.md §11).
+    # An offer's lifetime, and the per-requester sliding-window budget on outgoing
+    # offers (SWAP_RATE_LIMITED 429 when exceeded).
+    ttl-seconds: ${QUEUP_SWAP_TTL_SECONDS:120s}
+    rate-limit-window: ${QUEUP_SWAP_RATE_LIMIT_WINDOW:10m}
+    rate-limit-max: ${QUEUP_SWAP_RATE_LIMIT_MAX:5}

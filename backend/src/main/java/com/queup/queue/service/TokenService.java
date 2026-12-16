@@ -9,10 +9,15 @@ import com.queup.queue.entity.Queue;
 import com.queup.queue.entity.QueueToken;
 import com.queup.queue.entity.TokenSource;
 import com.queup.queue.entity.TokenStatus;
+import com.queup.queue.entity.TokenSwapRequest;
+import com.queup.queue.entity.TokenSwapStatus;
 import com.queup.queue.event.TokenEventPublisher;
 import com.queup.queue.event.TokenLifecycleEvent;
+import com.queup.queue.event.TokenSwapEvent;
+import com.queup.queue.event.TokenSwapEventPublisher;
 import com.queup.queue.repository.QueueRepository;
 import com.queup.queue.repository.QueueTokenRepository;
+import com.queup.queue.repository.TokenSwapRequestRepository;
 import com.queup.streaming.SseBroadcaster;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -49,21 +54,27 @@ public class TokenService {
   private final SseBroadcaster sseBroadcaster;
   private final TokenEventPublisher eventPublisher;
   private final EntityManager entityManager;
+  private final TokenSwapRequestRepository swapRequestRepository;
+  private final TokenSwapEventPublisher swapEventPublisher;
 
-  /** Creates the service with its persistence, streaming, and event collaborators. */
+  /** Creates the service with its persistence, streaming, event, and swap collaborators. */
   public TokenService(
       QueueRepository queueRepository,
       QueueTokenRepository tokenRepository,
       SnapshotService snapshotService,
       SseBroadcaster sseBroadcaster,
       TokenEventPublisher eventPublisher,
-      EntityManager entityManager) {
+      EntityManager entityManager,
+      TokenSwapRequestRepository swapRequestRepository,
+      TokenSwapEventPublisher swapEventPublisher) {
     this.queueRepository = queueRepository;
     this.tokenRepository = tokenRepository;
     this.snapshotService = snapshotService;
     this.sseBroadcaster = sseBroadcaster;
     this.eventPublisher = eventPublisher;
     this.entityManager = entityManager;
+    this.swapRequestRepository = swapRequestRepository;
+    this.swapEventPublisher = swapEventPublisher;
   }
 
   /**
@@ -114,7 +125,11 @@ public class TokenService {
       // directory waiting counts. Close them as part of the rollover.
       tokenRepository
           .findByQueueIdAndServiceDateBeforeAndStatusIn(queueId, today, ACTIVE_STATUSES)
-          .forEach(stale -> stale.setStatus(TokenStatus.CANCELLED));
+          .forEach(
+              stale -> {
+                stale.setStatus(TokenStatus.CANCELLED);
+                cancelPendingSwaps(stale);
+              });
       queue.setCurrentServiceDate(today);
       queue.setLastSeqNumber(0);
     }
@@ -163,6 +178,7 @@ public class TokenService {
     QueueToken token = waiting.get(0);
     token.setStatus(TokenStatus.CALLED);
     token.setCalledAt(OffsetDateTime.now());
+    cancelPendingSwaps(token);
     return afterTransition(token, TokenLifecycleEvent.Type.CALLED);
   }
 
@@ -173,6 +189,7 @@ public class TokenService {
     requireStatus(token, TokenStatus.CALLED, "Only a CALLED token can be marked as SERVING.");
     token.setStatus(TokenStatus.SERVING);
     token.setServingAt(OffsetDateTime.now());
+    cancelPendingSwaps(token);
     return afterTransition(token, TokenLifecycleEvent.Type.SERVING);
   }
 
@@ -226,6 +243,7 @@ public class TokenService {
     QueueToken token = requireCustomerToken(tokenId, customerPhone);
     requireStatus(token, TokenStatus.WAITING, "Only a WAITING token can be cancelled.");
     token.setStatus(TokenStatus.CANCELLED);
+    cancelPendingSwaps(token);
     return afterTransition(token, TokenLifecycleEvent.Type.CANCELLED);
   }
 
@@ -336,7 +354,7 @@ public class TokenService {
     }
   }
 
-  private int countPeopleAhead(QueueToken token) {
+  int countPeopleAhead(QueueToken token) {
     return (int)
         tokenRepository.countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
             token.getQueue().getId(),
@@ -345,7 +363,7 @@ public class TokenService {
             token.getSeqNumber());
   }
 
-  private static int estimateWaitSec(Queue queue, int peopleAhead) {
+  static int estimateWaitSec(Queue queue, int peopleAhead) {
     return peopleAhead * queue.getAvgServiceSec();
   }
 
@@ -358,7 +376,7 @@ public class TokenService {
     return token;
   }
 
-  private QueueToken requireCustomerToken(UUID tokenId, String customerPhone) {
+  QueueToken requireCustomerToken(UUID tokenId, String customerPhone) {
     QueueToken token =
         tokenRepository
             .findById(tokenId)
@@ -401,7 +419,7 @@ public class TokenService {
             OffsetDateTime.now()));
   }
 
-  private void publishSnapshots(Queue queue) {
+  void publishSnapshots(Queue queue) {
     UUID queueId = queue.getId();
     String businessSlug = queue.getBusiness().getSlug();
     // Build the payloads inside the transaction (the writes may still be pending in the
@@ -426,6 +444,52 @@ public class TokenService {
           });
     } else {
       publish.run();
+    }
+  }
+
+  /**
+   * Cancels every still-valid PENDING swap offer touching a token as it leaves {@code WAITING}
+   * (called, served, cancelled, or closed by the daily rollover). The unaffected peer of each
+   * offer is notified with a {@code CANCELLED} swap event, so offered positions stay accurate.
+   * Expired offers are left for the swap service's lazy expiry so the {@code EXPIRED} state, not
+   * a rewrite, is what peers observe.
+   *
+   * @param token the token leaving the waiting pool.
+   */
+  private void cancelPendingSwaps(QueueToken token) {
+    List<TokenSwapRequest> pending =
+        swapRequestRepository.findByStatusTouchingToken(TokenSwapStatus.PENDING, token.getId());
+    if (pending.isEmpty()) {
+      return;
+    }
+    OffsetDateTime now = OffsetDateTime.now();
+    for (TokenSwapRequest request : pending) {
+      if (request.isExpired(now)) {
+        continue;
+      }
+      request.setStatus(TokenSwapStatus.CANCELLED);
+      request.setDecidedAt(now);
+      swapRequestRepository.save(request);
+      Queue queue = request.getQueue();
+      boolean tokenIsRequester = request.getRequesterToken().getId().equals(token.getId());
+      QueueToken peer = tokenIsRequester ? request.getTargetToken() : request.getRequesterToken();
+      int peerAhead = countPeopleAhead(peer);
+      swapEventPublisher.publish(
+          new TokenSwapEvent(
+              TokenSwapEvent.Status.CANCELLED,
+              tokenIsRequester ? TokenSwapEvent.Role.TARGET : TokenSwapEvent.Role.REQUESTER,
+              request.getId(),
+              queue.getId(),
+              queue.getBusiness().getId(),
+              queue.getBusiness().getSlug(),
+              peer.getId(),
+              peer.getTokenCode(),
+              peer.getCustomerPhone(),
+              peerAhead + 1,
+              estimateWaitSec(queue, peerAhead),
+              token.getTokenCode(),
+              request.getExpiresAt(),
+              now));
     }
   }
 }

@@ -1,6 +1,7 @@
 package com.queup.queue.stream;
 
 import com.queup.queue.event.TokenLifecycleEvent;
+import com.queup.queue.event.TokenSwapEvent;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -85,6 +86,31 @@ public class QueueStreamRegistry {
     }
   }
 
+  /**
+   * Pushes a {@code token.swap} event to every session that owns the affected party's token,
+   * after the publishing transaction commits. Each event is addressed to one recipient (the
+   * requester or the target), so a session only ever sees its own swap transitions.
+   */
+  @TransactionalEventListener(
+      phase = TransactionPhase.AFTER_COMMIT,
+      fallbackExecution = true)
+  public void onTokenSwap(TokenSwapEvent event) {
+    if (event.customerPhone() == null) {
+      return;
+    }
+    List<Session> queueSessions = sessions.get(event.queueId());
+    if (queueSessions == null) {
+      return;
+    }
+    TokenSwapStatusEvent payload = swapPayloadFor(event);
+    for (Session session : queueSessions) {
+      if (event.customerPhone().equals(session.customerPhone())
+          && !send(session.emitter(), "token.swap", payload)) {
+        unregister(event.queueId(), session.emitter());
+      }
+    }
+  }
+
   /** Keeps every open stream alive with a named heartbeat. */
   @Scheduled(fixedRate = HEARTBEAT_MILLIS)
   public void sendHeartbeats() {
@@ -96,6 +122,20 @@ public class QueueStreamRegistry {
             }
           }
         });
+  }
+
+  /** Maps a swap event to the wire payload the stream emits as {@code token.swap}. */
+  static TokenSwapStatusEvent swapPayloadFor(TokenSwapEvent event) {
+    return new TokenSwapStatusEvent(
+        event.requestId(),
+        event.tokenId(),
+        event.tokenCode(),
+        event.role().name(),
+        event.status().name(),
+        event.position(),
+        event.estimatedWaitSec(),
+        event.peerTokenCode(),
+        event.expiresAt());
   }
 
   private static boolean send(SseEmitter emitter, String eventName, Object payload) {

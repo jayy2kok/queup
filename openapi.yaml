@@ -855,6 +855,270 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/InvalidTransition'
+  /tokens/{tokenId}/swap-options:
+    get:
+      tags: [tokens]
+      operationId: getSwapOptions
+      summary: List eligible swap targets strictly behind the caller's token
+      description: >-
+        Lists WAITING tokens strictly behind the caller's token in the same queue and service
+        date that are eligible for a position swap, ordered by queue position ascending. Tokens
+        that have already received a TURN_APPROACHING alert, have already swapped once, or have
+        no linked customer phone are excluded. Only token codes and positions are returned -
+        never personal details.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Eligible swap targets, ordered by position ascending.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SwapOption'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SwapConflict'
+  /tokens/{tokenId}/swap-requests:
+    post:
+      tags: [tokens]
+      operationId: requestSwap
+      summary: Request a position swap with a target token
+      description: >-
+        Creates a PENDING swap request targeting a WAITING token strictly behind the caller's
+        token in the same queue and service date. The request expires after the configured swap
+        TTL (about 120 seconds) and can be accepted, declined, or cancelled. Only token codes
+        are exchanged - no personal details are ever revealed.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSwapRequest'
+      responses:
+        '201':
+          description: The created PENDING swap request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequest'
+        '400':
+          $ref: '#/components/responses/SwapBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SwapForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SwapConflict'
+        '429':
+          $ref: '#/components/responses/SwapTooManyRequests'
+  /tokens/{tokenId}/swap-request:
+    get:
+      tags: [tokens]
+      operationId: getSwapRequest
+      summary: Get the caller's pending outgoing swap request
+      description: >-
+        Returns the caller's active PENDING outgoing swap request, eagerly expiring any stale
+        request first. Responds 204 No Content when there is no pending outgoing request.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The caller's pending outgoing swap request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequest'
+        '204':
+          description: No pending outgoing swap request.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tokens/{tokenId}/swap-offers:
+    get:
+      tags: [tokens]
+      operationId: getSwapOffers
+      summary: List the caller's incoming pending swap offers
+      description: >-
+        Returns the caller's active incoming PENDING swap requests (offers), newest first, after
+        eagerly expiring stale requests. Required so the target's offer banner survives refresh
+        and SSE reconnect. Only token codes are returned - never personal details.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Incoming swap offers, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SwapOffer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tokens/{tokenId}/swap-requests/{requestId}/accept:
+    post:
+      tags: [tokens]
+      operationId: acceptSwap
+      summary: Accept an incoming swap offer (target)
+      description: >-
+        Accepts a PENDING swap request whose target token is the caller's token. Both tokens
+        atomically exchange their queue positions and token codes; sibling pending offers are
+        finalized. The caller must be the request's target (403 SWAP_NOT_YOUR_REQUEST otherwise).
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The swap was accepted and the two tokens exchanged positions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapAcceptResponse'
+        '400':
+          $ref: '#/components/responses/SwapBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SwapForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SwapConflict'
+  /tokens/{tokenId}/swap-requests/{requestId}/decline:
+    post:
+      tags: [tokens]
+      operationId: declineSwap
+      summary: Decline an incoming swap offer (target)
+      description: >-
+        Declines a PENDING swap request whose target token is the caller's token. The queue is
+        unchanged. The caller must be the request's target (403 SWAP_NOT_YOUR_REQUEST otherwise).
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The declined swap request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SwapForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SwapConflict'
+  /tokens/{tokenId}/swap-requests/{requestId}/cancel:
+    post:
+      tags: [tokens]
+      operationId: cancelSwap
+      summary: Cancel a pending outgoing swap request (requester)
+      description: >-
+        Cancels the caller's own PENDING swap request whose requester token is the caller's
+        token. The caller must be the request's requester (403 SWAP_NOT_YOUR_REQUEST otherwise).
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The cancelled swap request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwapRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SwapForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SwapConflict'
   /businesses/{slug}/slots:
     get:
       tags: [appointments]
@@ -1590,6 +1854,114 @@ components:
         maskedInitials:
           type: [string, 'null']
           description: Masked display initials (e.g. "R. S."), optional.
+    CreateSwapRequest:
+      type: object
+      description: Payload identifying the target token the caller wants to swap positions with.
+      required: [targetTokenId]
+      properties:
+        targetTokenId:
+          type: string
+          format: uuid
+          description: >-
+            The target WAITING token strictly behind the caller's token in the same queue and
+            service date.
+    SwapRequestStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED]
+    SwapRequest:
+      type: object
+      description: >-
+        A position-swap request between two customer tokens. Both parties are identified only by
+        their live token codes - names, phones, and other personal details are never exposed.
+      required: [id, requesterTokenCode, targetTokenCode, status, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        requesterTokenCode:
+          type: string
+          description: Token code of the party requesting the swap.
+        targetTokenCode:
+          type: string
+          description: Token code of the target party being asked to swap.
+        status:
+          $ref: '#/components/schemas/SwapRequestStatus'
+        expiresAt:
+          type: string
+          format: date-time
+          description: Instant after which a PENDING request can no longer be accepted.
+    SwapOption:
+      type: object
+      description: A WAITING token strictly behind the caller's token that is eligible for a position swap.
+      required: [targetTokenId, tokenCode, position, estimatedWaitSec]
+      properties:
+        targetTokenId:
+          type: string
+          format: uuid
+          description: Key used with POST /tokens/{tokenId}/swap-requests.
+        tokenCode:
+          type: string
+          description: Human-readable token code (e.g. A-021).
+        position:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 1-based queue position this token currently holds.
+        estimatedWaitSec:
+          type: integer
+          format: int32
+          description: Estimated wait in seconds for this token at its current position.
+    SwapOffer:
+      type: object
+      description: >-
+        An incoming PENDING swap request targeting the caller's token, surfaced as an offer
+        banner. position and estimatedWaitSec are the position and wait the caller would move to
+        if they accept.
+      required: [requestId, requesterTokenCode, position, estimatedWaitSec, expiresAt]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        requesterTokenCode:
+          type: string
+          description: Token code of the requester (never a name, phone, or initials).
+        position:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 1-based queue position the caller would move to if they accept.
+        estimatedWaitSec:
+          type: integer
+          format: int32
+          description: Estimated wait in seconds the caller would have after accepting.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Instant after which the offer can no longer be accepted.
+    SwapAcceptResponse:
+      type: object
+      description: >-
+        Result of an accepted swap: the caller's new token code, both parties' new 1-based queue
+        positions, and the caller's new estimated wait in seconds.
+      required: [myNewTokenCode, newPosition, peerNewPosition, newEstimatedWaitSec]
+      properties:
+        myNewTokenCode:
+          type: string
+          description: The caller's token code after the swap (the peer's former code).
+        newPosition:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The caller's new 1-based queue position after the swap.
+        peerNewPosition:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The swap partner's new 1-based queue position after the swap.
+        newEstimatedWaitSec:
+          type: integer
+          format: int32
+          description: The caller's new estimated wait in seconds after the swap.
     Appointment:
       type: object
       required: [id, businessId, queueId, slotStart, slotEnd, bookingCode, status, createdAt]
@@ -1988,3 +2360,77 @@ components:
             status: 429
             code: OTP_LOCKED
             message: Too many incorrect attempts; request a new OTP.
+    SwapBadRequest:
+      description: The swap request payload or target state is invalid.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [SWAP_SELF_NOT_ALLOWED, SWAP_TARGET_NOT_BEHIND, SWAP_TARGET_INELIGIBLE]
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 400
+            code: SWAP_TARGET_NOT_BEHIND
+            message: The target token is not strictly behind the caller's token.
+    SwapForbidden:
+      description: The authenticated customer is not the party the swap request action requires.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [SWAP_NOT_YOUR_REQUEST]
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 403
+            code: SWAP_NOT_YOUR_REQUEST
+            message: The caller is not the required party for this swap request.
+    SwapConflict:
+      description: >-
+        The swap cannot proceed because the queue or token state changed (token no longer
+        waiting, request already pending, request expired, turn approaching, or one-swap limit).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [SWAP_TOKEN_NOT_WAITING, SWAP_TARGET_NOT_WAITING, SWAP_ALREADY_PENDING, SWAP_REQUEST_EXPIRED, SWAP_TURN_APPROACHING, SWAP_LIMIT_REACHED]
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 409
+            code: SWAP_REQUEST_EXPIRED
+            message: The swap request has expired.
+    SwapTooManyRequests:
+      description: The caller exceeded the swap request rate limit.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [SWAP_RATE_LIMITED]
+          example:
+            timestamp: '2026-12-04T10:15:30Z'
+            status: 429
+            code: SWAP_RATE_LIMITED
+            message: Too many swap requests; please try again later.

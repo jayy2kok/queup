@@ -489,6 +489,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tokens/{tokenId}/swap-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List eligible swap targets strictly behind the caller's token
+         * @description Lists WAITING tokens strictly behind the caller's token in the same queue and service date that are eligible for a position swap, ordered by queue position ascending. Tokens that have already received a TURN_APPROACHING alert, have already swapped once, or have no linked customer phone are excluded. Only token codes and positions are returned - never personal details.
+         */
+        get: operations["getSwapOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenId}/swap-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a position swap with a target token
+         * @description Creates a PENDING swap request targeting a WAITING token strictly behind the caller's token in the same queue and service date. The request expires after the configured swap TTL (about 120 seconds) and can be accepted, declined, or cancelled. Only token codes are exchanged - no personal details are ever revealed.
+         */
+        post: operations["requestSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenId}/swap-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller's pending outgoing swap request
+         * @description Returns the caller's active PENDING outgoing swap request, eagerly expiring any stale request first. Responds 204 No Content when there is no pending outgoing request.
+         */
+        get: operations["getSwapRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenId}/swap-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's incoming pending swap offers
+         * @description Returns the caller's active incoming PENDING swap requests (offers), newest first, after eagerly expiring stale requests. Required so the target's offer banner survives refresh and SSE reconnect. Only token codes are returned - never personal details.
+         */
+        get: operations["getSwapOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenId}/swap-requests/{requestId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an incoming swap offer (target)
+         * @description Accepts a PENDING swap request whose target token is the caller's token. Both tokens atomically exchange their queue positions and token codes; sibling pending offers are finalized. The caller must be the request's target (403 SWAP_NOT_YOUR_REQUEST otherwise).
+         */
+        post: operations["acceptSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenId}/swap-requests/{requestId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an incoming swap offer (target)
+         * @description Declines a PENDING swap request whose target token is the caller's token. The queue is unchanged. The caller must be the request's target (403 SWAP_NOT_YOUR_REQUEST otherwise).
+         */
+        post: operations["declineSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{tokenId}/swap-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending outgoing swap request (requester)
+         * @description Cancels the caller's own PENDING swap request whose requester token is the caller's token. The caller must be the request's requester (403 SWAP_NOT_YOUR_REQUEST otherwise).
+         */
+        post: operations["cancelSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/businesses/{slug}/slots": {
         parameters: {
             query?: never;
@@ -969,6 +1109,93 @@ export interface components {
             /** @description Masked display initials (e.g. "R. S."), optional. */
             maskedInitials?: string | null;
         };
+        /** @description Payload identifying the target token the caller wants to swap positions with. */
+        CreateSwapRequest: {
+            /**
+             * Format: uuid
+             * @description The target WAITING token strictly behind the caller's token in the same queue and service date.
+             */
+            targetTokenId: string;
+        };
+        /** @enum {string} */
+        SwapRequestStatus: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+        /** @description A position-swap request between two customer tokens. Both parties are identified only by their live token codes - names, phones, and other personal details are never exposed. */
+        SwapRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @description Token code of the party requesting the swap. */
+            requesterTokenCode: string;
+            /** @description Token code of the target party being asked to swap. */
+            targetTokenCode: string;
+            status: components["schemas"]["SwapRequestStatus"];
+            /**
+             * Format: date-time
+             * @description Instant after which a PENDING request can no longer be accepted.
+             */
+            expiresAt: string;
+        };
+        /** @description A WAITING token strictly behind the caller's token that is eligible for a position swap. */
+        SwapOption: {
+            /**
+             * Format: uuid
+             * @description Key used with POST /tokens/{tokenId}/swap-requests.
+             */
+            targetTokenId: string;
+            /** @description Human-readable token code (e.g. A-021). */
+            tokenCode: string;
+            /**
+             * Format: int32
+             * @description 1-based queue position this token currently holds.
+             */
+            position: number;
+            /**
+             * Format: int32
+             * @description Estimated wait in seconds for this token at its current position.
+             */
+            estimatedWaitSec: number;
+        };
+        /** @description An incoming PENDING swap request targeting the caller's token, surfaced as an offer banner. position and estimatedWaitSec are the position and wait the caller would move to if they accept. */
+        SwapOffer: {
+            /** Format: uuid */
+            requestId: string;
+            /** @description Token code of the requester (never a name, phone, or initials). */
+            requesterTokenCode: string;
+            /**
+             * Format: int32
+             * @description 1-based queue position the caller would move to if they accept.
+             */
+            position: number;
+            /**
+             * Format: int32
+             * @description Estimated wait in seconds the caller would have after accepting.
+             */
+            estimatedWaitSec: number;
+            /**
+             * Format: date-time
+             * @description Instant after which the offer can no longer be accepted.
+             */
+            expiresAt: string;
+        };
+        /** @description Result of an accepted swap: the caller's new token code, both parties' new 1-based queue positions, and the caller's new estimated wait in seconds. */
+        SwapAcceptResponse: {
+            /** @description The caller's token code after the swap (the peer's former code). */
+            myNewTokenCode: string;
+            /**
+             * Format: int32
+             * @description The caller's new 1-based queue position after the swap.
+             */
+            newPosition: number;
+            /**
+             * Format: int32
+             * @description The swap partner's new 1-based queue position after the swap.
+             */
+            peerNewPosition: number;
+            /**
+             * Format: int32
+             * @description The caller's new estimated wait in seconds after the swap.
+             */
+            newEstimatedWaitSec: number;
+        };
         Appointment: {
             /** Format: uuid */
             id: string;
@@ -1337,6 +1564,86 @@ export interface components {
                  *     }
                  */
                 "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The swap request payload or target state is invalid. */
+        SwapBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "timestamp": "2026-12-04T10:15:30Z",
+                 *       "status": 400,
+                 *       "code": "SWAP_TARGET_NOT_BEHIND",
+                 *       "message": "The target token is not strictly behind the caller's token."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"] & {
+                    /** @enum {string} */
+                    code: "SWAP_SELF_NOT_ALLOWED" | "SWAP_TARGET_NOT_BEHIND" | "SWAP_TARGET_INELIGIBLE";
+                };
+            };
+        };
+        /** @description The authenticated customer is not the party the swap request action requires. */
+        SwapForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "timestamp": "2026-12-04T10:15:30Z",
+                 *       "status": 403,
+                 *       "code": "SWAP_NOT_YOUR_REQUEST",
+                 *       "message": "The caller is not the required party for this swap request."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"] & {
+                    /** @enum {string} */
+                    code: "SWAP_NOT_YOUR_REQUEST";
+                };
+            };
+        };
+        /** @description The swap cannot proceed because the queue or token state changed (token no longer waiting, request already pending, request expired, turn approaching, or one-swap limit). */
+        SwapConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "timestamp": "2026-12-04T10:15:30Z",
+                 *       "status": 409,
+                 *       "code": "SWAP_REQUEST_EXPIRED",
+                 *       "message": "The swap request has expired."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"] & {
+                    /** @enum {string} */
+                    code: "SWAP_TOKEN_NOT_WAITING" | "SWAP_TARGET_NOT_WAITING" | "SWAP_ALREADY_PENDING" | "SWAP_REQUEST_EXPIRED" | "SWAP_TURN_APPROACHING" | "SWAP_LIMIT_REACHED";
+                };
+            };
+        };
+        /** @description The caller exceeded the swap request rate limit. */
+        SwapTooManyRequests: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "timestamp": "2026-12-04T10:15:30Z",
+                 *       "status": 429,
+                 *       "code": "SWAP_RATE_LIMITED",
+                 *       "message": "Too many swap requests; please try again later."
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"] & {
+                    /** @enum {string} */
+                    code: "SWAP_RATE_LIMITED";
+                };
             };
         };
     };
@@ -2072,6 +2379,200 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getSwapOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eligible swap targets, ordered by position ascending. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapOption"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SwapConflict"];
+        };
+    };
+    requestSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The created PENDING swap request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequest"];
+                };
+            };
+            400: components["responses"]["SwapBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SwapForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SwapConflict"];
+            429: components["responses"]["SwapTooManyRequests"];
+        };
+    };
+    getSwapRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's pending outgoing swap request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequest"];
+                };
+            };
+            /** @description No pending outgoing swap request. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSwapOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incoming swap offers, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapOffer"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap was accepted and the two tokens exchanged positions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapAcceptResponse"];
+                };
+            };
+            400: components["responses"]["SwapBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SwapForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SwapConflict"];
+        };
+    };
+    declineSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The declined swap request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SwapForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SwapConflict"];
+        };
+    };
+    cancelSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled swap request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["SwapForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SwapConflict"];
         };
     };
     getAvailableSlots: {
