@@ -93,3 +93,8 @@ export function playYourTurnChime(): void {
 export function playServedChime(): void {
   playChime({ startFreq: 523, endFreq: 659, duration: 0.4, gain: 0.15 });
 }
+
+/** Distinct two-tone ping announcing an incoming swap offer. */
+export function playSwapOfferChime(): void {
+  playChime({ startFreq: 494, endFreq: 659, duration: 0.32, gain: 0.16 });
+}

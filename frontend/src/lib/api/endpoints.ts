@@ -218,6 +218,58 @@ export function leaveQueue(tokenId: string): Promise<Schemas['QueueToken']> {
   return apiFetch<Schemas['QueueToken']>(`/tokens/${tokenId}/leave`, { method: 'POST' });
 }
 
+/** Customer: list eligible WAITING tokens strictly behind the caller, ordered by position. */
+export function getSwapOptions(tokenId: string): Promise<Schemas['SwapOption'][]> {
+  return apiFetch<Schemas['SwapOption'][]>(`/tokens/${tokenId}/swap-options`);
+}
+
+/** Customer: create a PENDING swap request against a target token behind the caller. */
+export function requestSwap(
+  tokenId: string,
+  body: Schemas['CreateSwapRequest'],
+): Promise<Schemas['SwapRequest']> {
+  return apiFetch<Schemas['SwapRequest']>(`/tokens/${tokenId}/swap-requests`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Customer: fetch the caller's active PENDING outgoing swap request (null when none). */
+export async function getSwapRequest(tokenId: string): Promise<Schemas['SwapRequest'] | null> {
+  const request = await apiFetch<Schemas['SwapRequest'] | null>(`/tokens/${tokenId}/swap-request`);
+  return request ?? null;
+}
+
+/** Customer: fetch the caller's incoming PENDING swap offers (newest first). */
+export function getSwapOffers(tokenId: string): Promise<Schemas['SwapOffer'][]> {
+  return apiFetch<Schemas['SwapOffer'][]>(`/tokens/${tokenId}/swap-offers`);
+}
+
+/** Target: accept an incoming swap offer, atomically exchanging positions and token codes. */
+export function acceptSwap(
+  tokenId: string,
+  requestId: string,
+): Promise<Schemas['SwapAcceptResponse']> {
+  return apiFetch<Schemas['SwapAcceptResponse']>(
+    `/tokens/${tokenId}/swap-requests/${requestId}/accept`,
+    { method: 'POST' },
+  );
+}
+
+/** Target: decline an incoming swap offer; the queue is unchanged. */
+export function declineSwap(tokenId: string, requestId: string): Promise<Schemas['SwapRequest']> {
+  return apiFetch<Schemas['SwapRequest']>(`/tokens/${tokenId}/swap-requests/${requestId}/decline`, {
+    method: 'POST',
+  });
+}
+
+/** Requester: cancel the caller's own PENDING swap request. */
+export function cancelSwap(tokenId: string, requestId: string): Promise<Schemas['SwapRequest']> {
+  return apiFetch<Schemas['SwapRequest']>(`/tokens/${tokenId}/swap-requests/${requestId}/cancel`, {
+    method: 'POST',
+  });
+}
+
 /** Staff: mark a called token as serving. */
 export function serveToken(tokenId: string): Promise<Schemas['QueueToken']> {
   return apiFetchAuthenticated<Schemas['QueueToken']>(`/tokens/${tokenId}/serve`, {

@@ -25,6 +25,12 @@ export interface ConnectSseOptions {
   withCredentials?: boolean;
   /** Callback for every parsed payload of `eventName`. */
   onEvent: (payload: unknown) => void;
+  /**
+   * Additional named events to subscribe to on the same connection, each invoked
+   * with its parsed JSON payload. Additive to `eventName`/`onEvent` — existing
+   * single-event callers are unaffected.
+   */
+  events?: Record<string, (payload: unknown) => void>;
   /** Optional connection-state observer (for "LIVE" / "reconnecting…" pills). */
   onStateChange?: (state: SseConnectionState) => void;
 }
@@ -40,6 +46,15 @@ const MAX_BACKOFF_MS = 8000;
 /* Cookie transport (EventSource)                                      */
 /* ------------------------------------------------------------------ */
 
+/** Parse a raw `data:` frame and hand it to the matching listener; malformed frames are ignored. */
+function dispatchFrame(rawData: string, handler: (payload: unknown) => void): void {
+  try {
+    handler(JSON.parse(rawData));
+  } catch {
+    // Malformed frame — ignore; the heartbeat keeps the stream alive.
+  }
+}
+
 function openEventSourceStream(options: ConnectSseOptions): SseHandle {
   // Cookie transport only sends credentials when the caller opts in. The TV
   // board is public and must stay cookie-less, so `isCrossOriginApi()` must not
@@ -53,12 +68,16 @@ function openEventSourceStream(options: ConnectSseOptions): SseHandle {
   source.onerror = () => options.onStateChange?.('reconnecting');
 
   source.addEventListener(options.eventName, (event) => {
-    try {
-      options.onEvent(JSON.parse(event.data as string));
-    } catch {
-      // Malformed frame — ignore; the heartbeat keeps the stream alive.
-    }
+    dispatchFrame(event.data as string, options.onEvent);
   });
+
+  if (options.events) {
+    Object.entries(options.events).forEach(([name, handler]) => {
+      source.addEventListener(name, (event) => {
+        dispatchFrame(event.data as string, handler);
+      });
+    });
+  }
 
   return {
     close: () => source.close(),
@@ -91,12 +110,17 @@ function openTokenStream(options: ConnectSseOptions): SseHandle {
         dataParts.push(line.slice('data:'.length).trimStart());
       }
     });
-    if (eventName === options.eventName && dataParts.length > 0) {
-      try {
-        options.onEvent(JSON.parse(dataParts.join('\n')));
-      } catch {
-        // Malformed payload — skip.
-      }
+    if (dataParts.length === 0) {
+      return;
+    }
+    const rawData = dataParts.join('\n');
+    if (eventName === options.eventName) {
+      dispatchFrame(rawData, options.onEvent);
+      return;
+    }
+    const handler = options.events?.[eventName];
+    if (handler) {
+      dispatchFrame(rawData, handler);
     }
   };
 

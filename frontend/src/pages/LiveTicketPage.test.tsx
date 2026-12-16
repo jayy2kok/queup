@@ -12,10 +12,18 @@ const mocks = vi.hoisted(() => ({
   fetchToken: vi.fn(),
   rejoinQueue: vi.fn(),
   leaveQueue: vi.fn(),
+  getSwapOptions: vi.fn(),
+  requestSwap: vi.fn(),
+  getSwapRequest: vi.fn(),
+  getSwapOffers: vi.fn(),
+  acceptSwap: vi.fn(),
+  declineSwap: vi.fn(),
+  cancelSwap: vi.fn(),
   useQueueStream: vi.fn(),
   connectSse: vi.fn(),
   playYourTurnChime: vi.fn(),
   playServedChime: vi.fn(),
+  playSwapOfferChime: vi.fn(),
   isCrossOriginApi: vi.fn<() => boolean>(() => false),
   getCustomerToken: vi.fn<() => string | null>(() => null),
 }));
@@ -24,6 +32,13 @@ vi.mock('@/lib/api/endpoints', () => ({
   fetchToken: mocks.fetchToken,
   rejoinQueue: mocks.rejoinQueue,
   leaveQueue: mocks.leaveQueue,
+  getSwapOptions: mocks.getSwapOptions,
+  requestSwap: mocks.requestSwap,
+  getSwapRequest: mocks.getSwapRequest,
+  getSwapOffers: mocks.getSwapOffers,
+  acceptSwap: mocks.acceptSwap,
+  declineSwap: mocks.declineSwap,
+  cancelSwap: mocks.cancelSwap,
 }));
 
 vi.mock('@/lib/api/client', async (importOriginal) => {
@@ -46,6 +61,7 @@ vi.mock('@/lib/sse', () => ({
 vi.mock('@/lib/audio', () => ({
   playYourTurnChime: mocks.playYourTurnChime,
   playServedChime: mocks.playServedChime,
+  playSwapOfferChime: mocks.playSwapOfferChime,
 }));
 
 const WAITING_TOKEN: QueueToken = {
@@ -76,6 +92,8 @@ const SNAPSHOT: QueueSnapshot = {
 interface SseRegistration {
   eventName: string;
   onEvent: (payload: unknown) => void;
+  events?: Record<string, (payload: unknown) => void>;
+  onStateChange?: (state: 'connected' | 'connecting' | 'reconnecting') => void;
   close: () => void;
 }
 
@@ -83,10 +101,17 @@ interface SseRegistration {
 function registerSse(): SseRegistration[] {
   const registrations: SseRegistration[] = [];
   mocks.connectSse.mockImplementation(
-    (options: { eventName: string; onEvent: (payload: unknown) => void }) => {
+    (options: {
+      eventName: string;
+      onEvent: (payload: unknown) => void;
+      events?: Record<string, (payload: unknown) => void>;
+      onStateChange?: (state: 'connected' | 'connecting' | 'reconnecting') => void;
+    }) => {
       registrations.push({
         eventName: options.eventName,
         onEvent: options.onEvent,
+        events: options.events,
+        onStateChange: options.onStateChange,
         close: () => undefined,
       });
       return { close: () => undefined };
@@ -134,6 +159,8 @@ beforeEach(() => {
   window.localStorage.clear();
   mocks.isCrossOriginApi.mockReturnValue(false);
   mocks.getCustomerToken.mockReturnValue(null);
+  mocks.getSwapRequest.mockResolvedValue(null);
+  mocks.getSwapOffers.mockResolvedValue([]);
 });
 
 describe('LiveTicketPage — SSE snapshot', () => {
@@ -284,5 +311,386 @@ describe('LiveTicketPage — cached customer token.status stream', () => {
     const tokenStatus = calls.find((options) => options.eventName === 'token.status');
 
     expect(tokenStatus?.token).toBe('customer-jwt');
+  });
+});
+
+describe('LiveTicketPage — token swap sheet', () => {
+  const OPTIONS = [
+    { targetTokenId: 't21', tokenCode: 'A-021', position: 15, estimatedWaitSec: 1080 },
+    { targetTokenId: 't24', tokenCode: 'A-024', position: 18, estimatedWaitSec: 1260 },
+  ];
+
+  it('lists token-only swap candidates with their wait estimates', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOptions.mockResolvedValue(OPTIONS);
+    mockStream('connected', null);
+    registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    await user.click(await screen.findByRole('button', { name: /swap my position/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Choose a ticket to swap with' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('A-021')).toBeInTheDocument();
+    expect(screen.getByText('A-024')).toBeInTheDocument();
+    expect(screen.getByText('Position 15 · ~18 min')).toBeInTheDocument();
+    expect(screen.getByText('Position 18 · ~21 min')).toBeInTheDocument();
+    expect(
+      screen.getByText('No personal details are shared — only your ticket number.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Swap with A-021' }));
+    await waitFor(() => {
+      expect(mocks.requestSwap).toHaveBeenCalledWith('token-1', { targetTokenId: 't21' });
+    });
+  });
+
+  it('shows a pending panel with a live countdown after requesting a swap', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOptions.mockResolvedValue(OPTIONS);
+    mocks.requestSwap.mockResolvedValue({
+      id: 'sr-1',
+      requesterTokenCode: 'A-014',
+      targetTokenCode: 'A-021',
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    });
+    mockStream('connected', null);
+    registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    await user.click(await screen.findByRole('button', { name: /swap my position/i }));
+    await user.click(await screen.findByRole('button', { name: 'Swap with A-021' }));
+
+    expect(await screen.findByText('Waiting on ticket A-021 to decide')).toBeInTheDocument();
+    expect(screen.getByText('Request Expires In')).toBeInTheDocument();
+    expect(screen.getByText(/^\d+:\d{2}$/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel request' }));
+    await waitFor(() => {
+      expect(mocks.cancelSwap).toHaveBeenCalledWith('token-1', 'sr-1');
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Waiting on ticket A-021 to decide')).not.toBeInTheDocument();
+    });
+  });
+
+  it('marks the request expired locally when the countdown reaches zero', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOptions.mockResolvedValue(OPTIONS);
+    mocks.requestSwap.mockResolvedValue({
+      id: 'sr-1',
+      requesterTokenCode: 'A-014',
+      targetTokenCode: 'A-021',
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 1500).toISOString(),
+    });
+    mockStream('connected', null);
+    registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    await user.click(await screen.findByRole('button', { name: /swap my position/i }));
+    await user.click(await screen.findByRole('button', { name: 'Swap with A-021' }));
+    expect(await screen.findByText('Waiting on ticket A-021 to decide')).toBeInTheDocument();
+
+    expect(
+      await screen.findByText('Swap declined or expired', {}, { timeout: 6000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Waiting on ticket A-021 to decide')).not.toBeInTheDocument();
+  });
+});
+
+describe('LiveTicketPage — token.swap events on the existing stream', () => {
+  it('updates token state immediately and re-fetches on requester ACCEPTED', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', null);
+    const registrations = registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('5 people ahead • ~10 min wait');
+
+    // The server has completed the swap — reconcile fetches return the new token.
+    mocks.fetchToken.mockResolvedValue({
+      ...WAITING_TOKEN,
+      tokenCode: 'A-021',
+      peopleAhead: 14,
+      estimatedWaitSec: 1080,
+    });
+
+    const registration = await waitForSse(registrations);
+    registration.events?.['token.swap']({
+      tokenId: 'token-1',
+      role: 'REQUESTER',
+      status: 'ACCEPTED',
+      tokenCode: 'A-021',
+      position: 15,
+      estimatedWaitSec: 1080,
+    });
+
+    expect(
+      await screen.findByText('Swap accepted — you are now A-021 at Position 15'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('14 people ahead • ~18 min wait')).toBeInTheDocument();
+    expect(screen.getAllByText('A-021').length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(mocks.fetchToken).toHaveBeenCalledWith('token-1');
+    });
+  });
+
+  it('shows the declined outcome with a retry on requester DECLINED', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', null);
+    const registrations = registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('5 people ahead • ~10 min wait');
+
+    const registration = await waitForSse(registrations);
+    registration.events?.['token.swap']({
+      tokenId: 'token-1',
+      role: 'REQUESTER',
+      status: 'DECLINED',
+    });
+
+    expect(await screen.findByText('Swap declined or expired')).toBeInTheDocument();
+    expect(
+      screen.getByText('Your spot is unchanged. You can send a new swap request anytime.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Swap my position' }));
+    await waitFor(() => {
+      expect(mocks.getSwapOptions).toHaveBeenCalledWith('token-1');
+    });
+  });
+
+  it('surfaces an incoming offer banner and plays the chime when unmuted', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', null);
+    const registrations = registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('5 people ahead • ~10 min wait');
+
+    const registration = await waitForSse(registrations);
+    registration.events?.['token.swap']({
+      tokenId: 'token-1',
+      requestId: 'sr-1',
+      tokenCode: 'A-007',
+      role: 'TARGET',
+      status: 'REQUESTING',
+      position: 10,
+      estimatedWaitSec: 720,
+      peerTokenCode: 'A-014',
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+    ).toBeInTheDocument();
+    expect(mocks.playSwapOfferChime).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the offer chime when sound is muted', async () => {
+    window.localStorage.setItem('queup.sound', 'off');
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', null);
+    const registrations = registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('5 people ahead • ~10 min wait');
+
+    const registration = await waitForSse(registrations);
+    registration.events?.['token.swap']({
+      tokenId: 'token-1',
+      requestId: 'sr-1',
+      tokenCode: 'A-007',
+      role: 'TARGET',
+      status: 'REQUESTING',
+      position: 10,
+      estimatedWaitSec: 720,
+      peerTokenCode: 'A-014',
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+    ).toBeInTheDocument();
+    expect(mocks.playSwapOfferChime).not.toHaveBeenCalled();
+  });
+
+  it('accepts an incoming offer and updates the local ticket state', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOffers.mockResolvedValue([
+      {
+        requestId: 'sr-1',
+        requesterTokenCode: 'A-014',
+        position: 10,
+        estimatedWaitSec: 600,
+        expiresAt: '2026-12-16T12:02:00Z',
+      },
+    ]);
+    mocks.acceptSwap.mockResolvedValue({
+      myNewTokenCode: 'A-014',
+      newPosition: 10,
+      peerNewPosition: 15,
+      newEstimatedWaitSec: 600,
+    });
+    mockStream('connected', null);
+    registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    expect(
+      await screen.findByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+    ).toBeInTheDocument();
+
+    // The server has completed the swap — reconcile fetches return the new token.
+    mocks.fetchToken.mockResolvedValue({
+      ...WAITING_TOKEN,
+      tokenCode: 'A-014',
+      peopleAhead: 9,
+      estimatedWaitSec: 600,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Swap' }));
+
+    expect(
+      await screen.findByText('Swap accepted — you are now A-014 at Position 10'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('9 people ahead • ~10 min wait')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mocks.acceptSwap).toHaveBeenCalledWith('token-1', 'sr-1');
+    });
+  });
+
+  it('declines an incoming offer and clears the banner', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOffers.mockResolvedValue([
+      {
+        requestId: 'sr-1',
+        requesterTokenCode: 'A-014',
+        position: 10,
+        estimatedWaitSec: 600,
+        expiresAt: '2026-12-16T12:02:00Z',
+      },
+    ]);
+    mocks.declineSwap.mockResolvedValue({
+      id: 'sr-1',
+      requesterTokenCode: 'A-014',
+      targetTokenCode: 'A-007',
+      status: 'DECLINED',
+      expiresAt: '2026-12-16T12:02:00Z',
+    });
+    mockStream('connected', null);
+    registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    expect(
+      await screen.findByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+
+    expect(await screen.findByText('Offer declined')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+      ).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(mocks.declineSwap).toHaveBeenCalledWith('token-1', 'sr-1');
+    });
+  });
+
+  it('reconciles swap state when the stream reconnects', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', SNAPSHOT);
+    const registrations = registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('2 people ahead • ~3 min wait');
+
+    const registration = await waitForSse(registrations);
+    const callsBeforeReconnect = mocks.getSwapOffers.mock.calls.length;
+    expect(callsBeforeReconnect).toBeGreaterThanOrEqual(1); // mount reconciliation.
+
+    registration.onStateChange?.('reconnecting');
+    registration.onStateChange?.('connected');
+
+    await waitFor(() => {
+      expect(mocks.getSwapOffers.mock.calls.length).toBeGreaterThan(callsBeforeReconnect);
+    });
+  });
+
+  it('removes a target offer banner when the peer cancels or the offer expires over SSE', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOffers.mockResolvedValue([
+      {
+        requestId: 'sr-1',
+        requesterTokenCode: 'A-014',
+        position: 10,
+        estimatedWaitSec: 600,
+        expiresAt: '2026-12-16T12:02:00Z',
+      },
+    ]);
+    mockStream('connected', null);
+    const registrations = registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    expect(
+      await screen.findByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+    ).toBeInTheDocument();
+
+    const registration = await waitForSse(registrations);
+    registration.events?.['token.swap']({
+      tokenId: 'token-1',
+      requestId: 'sr-1',
+      tokenCode: 'A-007',
+      role: 'TARGET',
+      status: 'CANCELLED',
+      position: 6,
+      estimatedWaitSec: 600,
+      peerTokenCode: 'A-014',
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('clears swap controls when the token leaves WAITING status', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mocks.getSwapOffers.mockResolvedValue([
+      {
+        requestId: 'sr-1',
+        requesterTokenCode: 'A-014',
+        position: 10,
+        estimatedWaitSec: 600,
+        expiresAt: '2026-12-16T12:02:00Z',
+      },
+    ]);
+    mockStream('connected', null);
+    const registrations = registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    expect(
+      await screen.findByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+    ).toBeInTheDocument();
+
+    const registration = await waitForSse(registrations);
+    registration.onEvent({ tokenId: 'token-1', tokenCode: 'A-007', status: 'CALLED' });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: 'Ticket A-014 wants to swap with you' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Swap my position' })).not.toBeInTheDocument();
   });
 });
