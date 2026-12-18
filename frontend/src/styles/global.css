@@ -33,21 +33,21 @@ body {
 
 h1 {
   margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-weight: 600;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 700;
   line-height: 1.2;
 }
 
 h2 {
   margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-weight: 600;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-weight: 700;
   line-height: 1.2;
 }
 
 h3 {
   margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -97,7 +97,7 @@ textarea {
 }
 
 a {
-  color: var(--accent-signal);
+  color: var(--accent-signal-ink);
 }
 
 :focus-visible {

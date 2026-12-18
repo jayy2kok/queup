@@ -25,7 +25,7 @@
 }
 
 .title {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;
@@ -96,7 +96,7 @@
   border: none;
   border-radius: 0.5rem;
   background-color: var(--accent-signal);
-  color: #111315;
+  color: #ffffff;
   cursor: pointer;
   transition: opacity 120ms ease;
 }
@@ -124,7 +124,7 @@
   border: 1px solid var(--border-hairline);
   background-color: var(--bg-surface);
   color: var(--text-muted);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.125rem;
@@ -151,7 +151,7 @@
 
 .error {
   font-size: 0.875rem;
-  color: var(--accent-signal);
+  color: var(--accent-signal-ink);
 }
 
 .list {
@@ -227,7 +227,7 @@
 }
 
 .cardName {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.3;
@@ -336,7 +336,7 @@
   overflow: hidden;
   border-radius: 0.5rem;
   border: 1px solid var(--border-hairline);
-  background-color: #0d1014;
+  background-color: #0e1114;
 }
 
 .scannerVideo {
@@ -419,7 +419,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-weight: 600;
   color: var(--text-primary);
   text-decoration: none;

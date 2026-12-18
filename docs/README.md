@@ -15,5 +15,5 @@ All QueUp documentation lives in this `docs/` directory. Planning documents belo
 - [Backend API Guide](./backend.md) — build, run, and module notes for `backend/`
 
 ## Design Assets
-- [Civic Swiss Ticket Design System](../mockups/queup_design_system.md)
+- [Meridian Ticket Design System](../mockups/queup_design_system.md)
 - Exported HTML mockups: [`mockups/`](../mockups/)

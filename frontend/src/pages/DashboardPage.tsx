@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Icon from '@/components/Icon';
+import Logo from '@/components/Logo';
 import AppHeader from '@/components/layout/AppHeader';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
@@ -2140,6 +2141,9 @@ export function PosterContent({ business }: PosterContentProps) {
         <QrCode value={joinUrl} size={96} title={`QR code for /s/${business.slug}`} />
       </div>
       <div className={styles.posterBody}>
+        <div className={styles.posterBrand}>
+          <Logo size="sm" />
+        </div>
         <p className={styles.posterHint}>
           Download an A4 print poster and place it at your reception desk so walk-in customers can
           scan to join.

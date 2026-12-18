@@ -4,7 +4,7 @@
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   padding: 1.5rem 2rem 2rem;
-  box-shadow: 0 2px 10px rgba(13, 16, 20, 0.06);
+  box-shadow: 0 2px 10px rgba(14, 17, 20, 0.06);
   overflow: hidden;
 }
 
@@ -21,7 +21,7 @@
   border-color: var(--accent-signal);
   box-shadow:
     0 0 0 1px var(--accent-signal),
-    0 6px 20px rgba(232, 74, 39, 0.16);
+    0 6px 20px rgba(217, 72, 38, 0.16);
 }
 
 :global(.dark) .ticket.accent {

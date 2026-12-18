@@ -5,6 +5,7 @@ import { playYourTurnChime } from '@/lib/audio';
 import { formatClockTime, formatWait, readStorage, writeStorage } from '@/lib/format';
 import type { components } from '@/lib/api/schema';
 import Icon from '@/components/Icon';
+import Logo from '@/components/Logo';
 import QrCode from '@/components/QrCode';
 import Spinner from '@/components/Spinner';
 import styles from './TvBoardPage.module.css';
@@ -171,7 +172,7 @@ export default function TvBoardPage() {
     <main className={boardClassName}>
       <header className={styles.topBar}>
         <div className={styles.brand}>
-          <span className={styles.brandBadge}>QueUp</span>
+          <Logo size="lg" tone={daylight ? 'light' : 'dark'} />
           <h1 className={styles.businessName}>{snapshot?.businessName ?? 'Waiting Room'}</h1>
         </div>
 

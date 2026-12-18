@@ -12,51 +12,58 @@ globalThis.tailwind.config = {
   theme: {
     extend: {
       colors: {
-        'signal-vermilion': '#E84A27',
-        'signal-vermilion-soft': '#FFEDE9',
+        'signal-vermilion': '#D94826',
+        'signal-vermilion-soft': '#FDECE8',
         'signal-vermilion-ink': '#8B1900',
-        'live-emerald': '#15803D',
-        'live-emerald-soft': '#DCFCE7',
-        'live-emerald-ink': '#005323',
+        'live-emerald': '#0F5C4A',
+        'live-emerald-soft': '#E6F0ED',
+        'live-emerald-ink': '#0A4235',
+        'terracotta': '#D94826',
+        'deep-pine': '#0F5C4A',
+        'pine-soft': '#E6F0ED',
+        'warm-linen': '#F8F5EE',
+        'obsidian': '#0E1114',
+        'hairline': '#DCD8CE',
+        'muted-ink': '#5A6065',
         'amber-soft': '#FEF3C7',
         'amber-ink': '#92400E',
         'amber-border': '#D97706',
-        'warm-ivory': '#F9F8F4',
-        'charcoal-ink': '#111315',
+        'warm-ivory': '#F8F5EE',
+        'charcoal-ink': '#14171A',
         'light-primary': '#B52603',
         'light-on-primary': '#FFFFFF',
-        'light-surface': '#F9F8F4',
-        'light-on-surface': '#111315',
+        'light-surface': '#F8F5EE',
+        'light-on-surface': '#14171A',
         'light-surface-card': '#FFFFFF',
-        'light-on-surface-card': '#111315',
+        'light-on-surface-card': '#14171A',
         'light-surface-muted': '#EFECE6',
-        'light-on-surface-muted': '#5A6068',
-        'light-outline': '#C7C7C3',
+        'light-on-surface-muted': '#5A6065',
+        'light-outline': '#C7C3B8',
         'light-outline-subtle': '#DCD8CE',
-        'light-cta-vermilion': '#E84A27',
-        'light-ready-emerald': '#15803D',
-        'light-emerald-soft': '#DCFCE7',
-        'light-emerald-ink': '#005323',
-        'light-vermilion-soft': '#FFEDE9',
+        'light-cta-vermilion': '#D94826',
+        'light-ready-emerald': '#0F5C4A',
+        'light-emerald-soft': '#E6F0ED',
+        'light-emerald-ink': '#0A4235',
+        'light-vermilion-soft': '#FDECE8',
         'light-vermilion-ink': '#8B1900',
         'light-amber-soft': '#FEF3C7',
         'light-amber-ink': '#92400E',
         'light-amber-border': '#D97706',
         'dark-primary': '#FF8B70',
         'dark-on-primary': '#3D0600',
-        'dark-surface': '#0D1014',
-        'dark-on-surface': '#F9F8F4',
-        'dark-surface-card': '#171B22',
-        'dark-on-surface-card': '#F9F8F4',
-        'dark-surface-muted': '#202630',
+        'dark-surface': '#0E1114',
+        'dark-on-surface': '#F8F5EE',
+        'dark-surface-card': '#161A1F',
+        'dark-on-surface-card': '#F8F5EE',
+        'dark-surface-muted': '#1F252C',
         'dark-on-surface-muted': '#9CA3AF',
-        'dark-outline': '#3E4654',
-        'dark-outline-subtle': '#2B323D',
-        'dark-cta-vermilion': '#FF5C38',
-        'dark-ready-emerald': '#22C55E',
-        'dark-emerald-soft': '#052E16',
-        'dark-emerald-ink': '#86EFAC',
-        'dark-vermilion-soft': '#3B1209',
+        'dark-outline': '#3C4450',
+        'dark-outline-subtle': '#29303A',
+        'dark-cta-vermilion': '#D94826',
+        'dark-ready-emerald': '#2EA888',
+        'dark-emerald-soft': '#0B2E26',
+        'dark-emerald-ink': '#86E6CC',
+        'dark-vermilion-soft': '#3A170F',
         'dark-vermilion-ink': '#FFB4A3',
         'dark-amber-soft': '#3B2506',
         'dark-amber-ink': '#FCD34D',
@@ -80,10 +87,10 @@ globalThis.tailwind.config = {
       fontFamily: {
         'tv': ['"JetBrains Mono"', 'sans-serif'],
         'mono': ['"JetBrains Mono"', 'monospace'],
-        'headline': ['"Space Grotesk"', 'sans-serif'],
-        'title': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Bricolage Grotesque"', 'sans-serif'],
+        'title': ['"Bricolage Grotesque"', 'sans-serif'],
         'body': ['"Plus Jakarta Sans"', 'sans-serif'],
-        'label': ['"Space Grotesk"', 'sans-serif'],
+        'label': ['"Bricolage Grotesque"', 'sans-serif'],
       },
       fontSize: {
         'tv-token': ['88px', { lineHeight: '92px', letterSpacing: '-3px', fontWeight: '700' }],
@@ -119,7 +126,7 @@ globalThis.tailwind.config = {
 };
 if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </script>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
 </head>
@@ -130,7 +137,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <header class="flex items-center justify-between gap-sm">
       <div class="flex flex-col gap-xs">
         <div class="flex items-center gap-sm">
-          <span class="font-mono text-mono-xs text-light-vermilion-ink dark:text-dark-vermilion-ink tracking-wider uppercase" data-design-text-token="mono-xs">QueUp</span>
+          <span class="w-6 h-6 rounded-[6px] bg-terracotta inline-flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 4.5C2 3.94772 2.44772 3.5 3 3.5H17C17.5523 3.5 18 3.94772 18 4.5V8.2C17.0059 8.2 16.2 9.00589 16.2 10C16.2 10.9941 17.0059 11.8 18 11.8V15.5C18 16.0523 17.5523 16.5 17 16.5H3C2.44772 16.5 2 16.0523 2 15.5V11.8C2.99411 11.8 3.8 10.9941 3.8 10C3.8 9.00589 2.99411 8.2 2 8.2V4.5Z" fill="#FFFFFF"/>
+              <text x="10" y="13.2" text-anchor="middle" fill="#D94826" font-family="'Bricolage Grotesque', sans-serif" font-weight="800" font-size="9.5">Q</text>
+            </svg>
+          </span>
+          <span class="font-headline font-extrabold text-headline-md tracking-tight text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">QueUp</span>
           <span class="font-mono text-mono-xs text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase" data-design-text-token="mono-xs">Queue A</span>
         </div>
         <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">City Dental Care</h1>

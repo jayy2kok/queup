@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
+import Logo from '@/components/Logo';
 import Modal from '@/components/Modal';
 import ThemeToggle from '@/components/ThemeToggle';
 import { validateDisplayName } from '@/lib/otp';
@@ -31,7 +32,7 @@ export interface AppHeaderProps {
 }
 
 /**
- * QueUp top bar: tracked mono wordmark, optional back arrow, verified
+ * QueUp top bar: Meridian Ticket brand lockup, optional back arrow, verified
  * identity capsule with optional inline name editor and sign-out, and the light/dark toggle.
  */
 export default function AppHeader({
@@ -91,9 +92,7 @@ export default function AppHeader({
               <Icon name="arrow_back" size="0.9375rem" />
             </Link>
           ) : null}
-          <Link to="/" className={styles.wordmark} aria-label="QueUp home">
-            QueUp
-          </Link>
+          <Logo to="/" size={isOperator ? 'md' : 'sm'} />
           {title}
         </div>
         <div className={styles.right}>
@@ -126,7 +125,7 @@ export default function AppHeader({
                   title="Sign out"
                 >
                   <Icon name="logout" size="0.875rem" />
-                  <span>Sign out</span>
+                  <span className={styles.signOutLabel}>Sign out</span>
                 </button>
               ) : null}
             </div>

@@ -4,6 +4,7 @@ import QrCode from '@/components/QrCode';
 import {
   A4_HEIGHT_MM,
   A4_WIDTH_MM,
+  POSTER_BRAND_LABEL,
   POSTER_HEADING,
   QR_SIZE_MM,
   buildPosterFilename,
@@ -66,6 +67,9 @@ describe('posterPdf', () => {
     const { container } = render(<QrCode value="https://queup.test/s/city-dental" size={96} />);
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
+    const centerBadge = svg?.querySelector('image');
+    expect(centerBadge).not.toBeNull();
+    expect(centerBadge?.getAttribute('href')).toContain('data:image/svg+xml');
 
     const { gridSize, runs } = extractQrRuns(svg as SVGSVGElement);
     expect(gridSize).toBeGreaterThan(20);
@@ -87,10 +91,14 @@ describe('posterPdf', () => {
 
     expect(decoded.startsWith('%PDF-')).toBe(true);
     expect(decoded).toMatch(/\/MediaBox \[0 0 595\.2[78]\d* 841\.8[89]\d*\]/);
+    expect(decoded).toContain(POSTER_BRAND_LABEL);
     expect(decoded).toContain(POSTER_HEADING);
     expect(decoded).toContain('General Consultation, City Dental Clinic');
     // 147mm square converted to PDF points (147 * 72 / 25.4 ≈ 416.69pt) appears in backing rect.
     expect(decoded).toContain('416.69');
+    // Terracotta Signal (#D94826 = 0.85 0.28 0.15) brand badge & even-odd Q glyph appear in PDF stream.
+    expect(decoded).toContain('0.85 0.28 0.15 rg');
+    expect(decoded).toContain('f*');
   });
 
   it('throws a clear error when SVG geometry is missing', () => {
