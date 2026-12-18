@@ -4,21 +4,22 @@
  * dark; the local `.daylight` class swaps the same surfaces to the light tokens.
  */
 .board {
-  /* Dark board palette (design-system dark surfaces) */
-  --tv-canvas: #0d1014;
-  --tv-surface: #171b22;
-  --tv-subtle: #202630;
-  --tv-text: #f9f8f4;
+  /* Dark board palette (Meridian Ticket Obsidian TV surfaces) */
+  --tv-canvas: #0e1114;
+  --tv-surface: #161a1f;
+  --tv-subtle: #1f252c;
+  --tv-text: #f8f5ee;
   --tv-muted: #9ca3af;
-  --tv-outline: #3e4654;
-  --tv-hairline: #2b323d;
-  --tv-signal: #ff5c38;
-  --tv-signal-soft: #3b1209;
+  --tv-outline: #3c4450;
+  --tv-hairline: #29303a;
+  --tv-signal: #d94826;
+  --tv-signal-cta: #c93f1d;
+  --tv-signal-soft: #3a170f;
   --tv-signal-ink: #ffb4a3;
   --tv-wait-highlight: #ff8b70;
-  --tv-ready: #22c55e;
-  --tv-ready-soft: #052e16;
-  --tv-ready-ink: #86efac;
+  --tv-ready: #2ea888;
+  --tv-ready-soft: #0b2e26;
+  --tv-ready-ink: #86e6cc;
   --tv-amber: #fcd34d;
   --tv-amber-soft: #3b2506;
 
@@ -52,20 +53,21 @@
 }
 
 .daylight {
-  --tv-canvas: #f9f8f4;
+  --tv-canvas: #f8f5ee;
   --tv-surface: #ffffff;
   --tv-subtle: #efece6;
-  --tv-text: #111315;
-  --tv-muted: #5a6068;
-  --tv-outline: #c7c7c3;
+  --tv-text: #14171a;
+  --tv-muted: #5a6065;
+  --tv-outline: #c7c3b8;
   --tv-hairline: #dcd8ce;
-  --tv-signal: #e84a27;
-  --tv-signal-soft: #ffede9;
+  --tv-signal: #d94826;
+  --tv-signal-cta: #c93f1d;
+  --tv-signal-soft: #fdece8;
   --tv-signal-ink: #8b1900;
   --tv-wait-highlight: #8b1900;
-  --tv-ready: #15803d;
-  --tv-ready-soft: #dcfce7;
-  --tv-ready-ink: #005323;
+  --tv-ready: #0f5c4a;
+  --tv-ready-soft: #e6f0ed;
+  --tv-ready-ink: #0a4235;
   --tv-amber: #92400e;
   --tv-amber-soft: #fef3c7;
 
@@ -93,23 +95,10 @@
   min-width: 0;
 }
 
-.brandBadge {
-  padding: 0.35rem 0.9rem;
-  border-radius: 0.5rem;
-  background-color: #e84a27;
-  color: #111315;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: clamp(0.95rem, 1.35vw, 1.375rem);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .businessName {
   min-width: 0;
   overflow: hidden;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: clamp(1.25rem, 2.1vw, 1.75rem);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -251,7 +240,7 @@
 
 .sectionTitle,
 .railTitle {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: clamp(1rem, 1.6vw, 1.5rem);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -314,8 +303,8 @@
 .justCalled {
   padding: 0.3rem 0.6rem;
   border-radius: 999px;
-  background-color: var(--tv-signal);
-  color: #111315;
+  background-color: var(--tv-signal-cta);
+  color: #ffffff;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: clamp(0.6rem, 0.8vw, 0.75rem);
   font-weight: 600;
@@ -348,7 +337,7 @@
 .servingTitle {
   min-width: 0;
   overflow: hidden;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: clamp(1rem, 1.6vw, 1.5rem);
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -545,7 +534,7 @@
 }
 
 .qrTitle {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: clamp(1.1rem, 1.9vw, 2rem);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -576,7 +565,7 @@
 }
 
 .stateTitle {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: clamp(1.25rem, 2vw, 1.75rem);
   font-weight: 700;
 }

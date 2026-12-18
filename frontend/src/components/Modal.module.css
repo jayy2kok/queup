@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background-color: rgba(13, 16, 20, 0.5);
+  background-color: rgba(14, 17, 20, 0.5);
   animation: fadeIn 120ms ease;
 }
 
@@ -18,7 +18,7 @@
   border-radius: 1rem;
   background-color: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 20px 48px rgba(13, 16, 20, 0.28);
+  box-shadow: 0 20px 48px rgba(14, 17, 20, 0.28);
   outline: none;
 }
 

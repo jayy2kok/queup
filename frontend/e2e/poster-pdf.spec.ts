@@ -48,6 +48,7 @@ test('downloads an A4 QR poster PDF from Settings and supports choosing among mu
   const singlePdf = decodePdf(singlePath as string);
   expect(singlePdf.startsWith('%PDF-')).toBe(true);
   expect(singlePdf).toMatch(/\/MediaBox \[0 0 595\.2[78]\d* 841\.8[89]\d*\]/);
+  expect(singlePdf).toContain('QueUp');
   expect(singlePdf).toContain('Scan to Join the Que');
   expect(singlePdf).toContain(`Walk-in, ${businessName}`);
   expect(singlePdf).toContain('416.69');

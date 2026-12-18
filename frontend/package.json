@@ -15,9 +15,9 @@
     "generate:api": "openapi-typescript ../openapi.yaml -o src/lib/api/schema.ts"
   },
   "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/plus-jakarta-sans": "^5.3.0",
-    "@fontsource/space-grotesk": "^5.3.0",
     "jspdf": "^4.2.1",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",

@@ -25,7 +25,7 @@
 }
 
 .shopName {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.875rem;
@@ -99,7 +99,7 @@
 
 .error {
   font-size: 0.875rem;
-  color: var(--accent-signal);
+  color: var(--accent-signal-ink);
 }
 
 /* Geo-fence strip */
@@ -179,7 +179,7 @@
   border: 1px solid var(--accent-amber-border);
   background-color: var(--bg-surface);
   color: var(--accent-amber-ink);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
@@ -193,7 +193,7 @@
 .geoError {
   padding: 0 0.25rem;
   font-size: 0.75rem;
-  color: var(--accent-signal);
+  color: var(--accent-signal-ink);
 }
 
 .geoHint {
@@ -274,7 +274,7 @@
 }
 
 .queueName {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.5rem;
@@ -346,7 +346,7 @@
 .joinError {
   margin: 0;
   font-size: 0.8125rem;
-  color: var(--accent-signal);
+  color: var(--accent-signal-ink);
 }
 
 /* Book appointment panel */
@@ -377,7 +377,7 @@
 }
 
 .bookTitle {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.5rem;

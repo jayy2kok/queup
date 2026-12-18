@@ -4,7 +4,7 @@
   justify-content: center;
   gap: 0.5rem;
   border-radius: 0.5rem;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.125rem;
@@ -43,8 +43,8 @@
 }
 
 .primary {
-  background-color: var(--accent-signal);
-  color: #111315;
+  background-color: var(--accent-signal-cta);
+  color: #ffffff;
 }
 
 .primary:hover:not(.disabled) {
@@ -73,7 +73,7 @@
 .danger {
   background-color: transparent;
   border-color: var(--accent-signal);
-  color: var(--accent-signal);
+  color: var(--accent-signal-ink);
 }
 
 .danger:hover:not(.disabled) {
