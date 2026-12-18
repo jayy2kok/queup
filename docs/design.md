@@ -9,7 +9,8 @@
 
 ## 1. Design Direction Summary (`frontend-design`)
 
-- **Aesthetic Name:** **Civic Swiss Ticket** — authoritative transit-timetable legibility paired with tactile physical-ticket warmth.
+- **Aesthetic Name:** **Meridian Ticket (Swiss Hospitality)** — authoritative transit-timetable legibility paired with tactile physical-ticket warmth.
+- **Brand Mark:** Bold geometric capital **Q** in **Bricolage Grotesque (800)** centered inside a horizontal perforated ticket stub with semicircular side notches, matching the `Q` in the **QueUp** wordmark (`11001998615541542787`, screen `2edc81ca16be4e0aa5d580ed00022bc6`).
 - **DFII Score:** `(Aesthetic Impact 4 + Context Fit 5 + Implementation Feasibility 5 + Performance Safety 4) − Consistency Risk 3 = 15` (**Excellent — Execute fully**)
 - **Purpose:** Enable rapid, anxiety-free queue entry for walk-in/remote customers (< 30 seconds end-to-end) and zero-hesitation queue control for busy counter staff.
 - **Differentiation Anchor:** Oversized **tabular-monospace digital ticket cards** featuring perforated side-notches and a live "people ahead of you" progress rail—eliminating generic purple SaaS gradients and system font defaults.
@@ -20,7 +21,7 @@
 ## 2. Design System Snapshot
 
 ### Typography
-- **Display & Headings:** `Space Grotesk` (700/600) — geometric, high-legibility civic character.
+- **Display, Wordmark & Headings:** `Bricolage Grotesque` (600/700/800) — warm architectural hospitality character matching the logo `Q`.
 - **Tokens & Live Timers:** `JetBrains Mono` (`font-variant-numeric: tabular-nums`) — zero horizontal jitter when counters or wait timers update.
 - **Body & Controls:** `Plus Jakarta Sans` (400/500/600) — crisp readability at small mobile sizes.
 
@@ -30,21 +31,21 @@ Aligned with [queup_design_system.md](../mockups/queup_design_system.md) (`darkM
 ```css
 :root {
   /* Light Mode (Default for Customer PWA & Business Dashboard) */
-  --bg-canvas: #F9F8F4;       /* Warm paper / ivory */
-  --bg-surface: #FFFFFF;      /* Crisp ticket card */
+  --bg-canvas: #F8F5EE;       /* Warm Linen */
+  --bg-surface: #FFFFFF;      /* Crisp Porcelain ticket card */
   --bg-subtle: #EFECE6;       /* Perforation / secondary strip */
-  --text-primary: #111315;    /* High-contrast charcoal ink */
-  --text-muted: #5A6068;      /* Secondary metadata */
-  --border-outline: #C7C7C3;  /* Button / control borders */
-  --border-hairline: #DCD8CE; /* Structural grid lines */
+  --text-primary: #14171A;    /* High-contrast charcoal ink */
+  --text-muted: #5A6065;      /* Secondary metadata */
+  --border-outline: #C7C3B8;  /* Button / control borders */
+  --border-hairline: #DCD8CE; /* Structural 1px hairline borders */
 
   /* Semantic Signals (Light) */
-  --accent-signal: #E84A27;   /* Signal Vermilion: Primary CTA & "Your Turn" */
-  --accent-signal-soft: #FFEDE9;
+  --accent-signal: #D94826;   /* Terracotta Signal: Primary CTA & "Your Turn" */
+  --accent-signal-soft: #FDECE8;
   --accent-signal-ink: #8B1900;
-  --accent-ready: #15803D;    /* Civic Emerald: Live / Serving */
-  --accent-ready-soft: #DCFCE7;
-  --accent-ready-ink: #005323;
+  --accent-ready: #0F5C4A;    /* Deep Pine: Live / Serving */
+  --accent-ready-soft: #E6F0ED;
+  --accent-ready-ink: #0A4235;
   --accent-amber-soft: #FEF3C7;
   --accent-amber-ink: #92400E;
   --accent-amber-border: #D97706;
@@ -52,21 +53,21 @@ Aligned with [queup_design_system.md](../mockups/queup_design_system.md) (`darkM
 
 .dark {
   /* Dark Mode (Default for TV Board; toggleable on Customer PWA & Dashboard) */
-  --bg-canvas: #0D1014;       /* Obsidian board / slate ground */
-  --bg-surface: #171B22;      /* Elevated ticket / panel surface */
-  --bg-subtle: #202630;       /* Perforation / secondary strip */
-  --text-primary: #F9F8F4;    /* Warm off-white */
+  --bg-canvas: #0E1114;       /* Obsidian board / slate ground */
+  --bg-surface: #161A1F;      /* Elevated ticket / panel surface */
+  --bg-subtle: #1F252C;       /* Perforation / secondary strip */
+  --text-primary: #F8F5EE;    /* Warm off-white */
   --text-muted: #9CA3AF;      /* Cool slate metadata */
-  --border-outline: #3E4654;  /* Button / control borders */
-  --border-hairline: #2B323D; /* Structural grid lines */
+  --border-outline: #3C4450;  /* Button / control borders */
+  --border-hairline: #29303A; /* Structural grid lines */
 
   /* Semantic Signals (Dark) */
-  --accent-signal: #FF5C38;   /* Luminous Vermilion */
-  --accent-signal-soft: #3B1209;
+  --accent-signal: #D94826;   /* Terracotta Signal */
+  --accent-signal-soft: #3A170F;
   --accent-signal-ink: #FFB4A3;
-  --accent-ready: #22C55E;    /* Bright Emerald */
-  --accent-ready-soft: #052E16;
-  --accent-ready-ink: #86EFAC;
+  --accent-ready: #2EA888;    /* Luminous Deep Pine */
+  --accent-ready-soft: #0B2E26;
+  --accent-ready-ink: #86E6CC;
   --accent-amber-soft: #3B2506;
   --accent-amber-ink: #FCD34D;
   --accent-amber-border: #D97706;
@@ -127,8 +128,8 @@ Key Features:
 - Also show an alternate banner state design for "Your token was skipped" with a solid vermilion "Re-join Queue" CTA
 
 Visual Style:
-- Civic Swiss Ticket aesthetic: warm ivory background (#F9F8F4), crisp white ticket card with subtle perforated side notches, charcoal ink text (#111315), signal vermilion (#E84A27) primary accent, emerald (#15803D) live indicators
-- Typography: Space Grotesk headings, JetBrains Mono tabular numbers for token codes, Plus Jakarta Sans body
+- Meridian Ticket (Swiss Hospitality) aesthetic: warm linen background (#F8F5EE), crisp white ticket card with subtle perforated side notches, charcoal ink text (#14171A), terracotta signal (#D94826) primary accent, emerald (#0F5C4A) live indicators
+- Typography: Bricolage Grotesque headings, JetBrains Mono tabular numbers for token codes, Plus Jakarta Sans body
 - High contrast, zero clutter, generous white space
 
 Platform: Mobile web / PWA (375px width)
@@ -148,8 +149,8 @@ Key Features:
   - Tabbed waiting list & skipped list below with "Recall" button on skipped entries
 
 Visual Style:
-- Civic Swiss Ticket utilitarian style: warm ivory background (#F9F8F4), crisp white structured panels with 1px hairline borders (#DCD8CE), charcoal ink (#111315), signal vermilion (#E84A27) Call Next CTA
-- Typography: Space Grotesk + JetBrains Mono for all token numbers and wait timers
+- Meridian Ticket (Swiss Hospitality) utilitarian style: warm linen background (#F8F5EE), crisp white structured panels with 1px hairline borders (#DCD8CE), charcoal ink (#14171A), terracotta signal (#D94826) Call Next CTA
+- Typography: Bricolage Grotesque + JetBrains Mono for all token numbers and wait timers
 
 Platform: Responsive web dashboard (1280px desktop & tablet)
 ```
@@ -164,7 +165,7 @@ Key Features:
 - Right 40% panel: "NEXT IN LINE" clean vertical list of upcoming token numbers (no full phone numbers for privacy) plus a bottom card with a QR code ("Scan to Join Queue on Your Phone")
 
 Visual Style:
-- Dark obsidian mode (#0D1014 background, #171B22 cards, #F9F8F4 off-white text) with signal vermilion (#E84A27) highlight border on newly called tokens
+- Dark obsidian mode (#0E1114 background, #161A1F cards, #F8F5EE off-white text) with terracotta signal (#D94826) highlight border on newly called tokens
 - Ultra-high contrast readable from 15 feet away, JetBrains Mono tabular numbers, zero clutter
 
 Platform: Fullscreen TV / Kiosk Display (1920x1080)
@@ -190,7 +191,7 @@ Platform: Fullscreen TV / Kiosk Display (1920x1080)
 
 #### Prompt 4 — Customer Shop Directory & Search (Mobile 375px)
 ```text
-Mobile web app shop discovery directory screen for "QueUp" matching the existing "QueUp Civic Swiss Ticket" design system.
+Mobile web app shop discovery directory screen for "QueUp" matching the existing "QueUp Meridian Ticket (Swiss Hospitality)" design system.
 
 Key Features:
 - Top bar with "QueUp" monospace brand mark, logged-in customer pill ("Hi, Maya • Verified" or "Sign In"), and compact Sun/Moon Light/Dark mode toggle
@@ -199,8 +200,8 @@ Key Features:
 - Vertical list of onboarded shop cards; each card shows Shop Name, Category tag, Distance ("0.4 km"), live queue count ("2 queues open"), live estimated wait badge ("~12 min wait"), optional amber pill ("On-Site Geo-fenced") when proximity check is enabled, and a subtle arrow to open
 
 Visual Style:
-- Civic Swiss Ticket tokens with Light Mode (#F9F8F4 canvas, #FFFFFF cards, #111315 ink, #DCD8CE 1px hairline borders, #E84A27 vermilion CTA, #15803D live emerald) and Dark Mode (#0D1014 canvas, #171B22 cards, #F9F8F4 text, #2B323D borders, #FF5C38 vermilion, #22C55E emerald)
-- Space Grotesk headings, JetBrains Mono tabular-nums for wait times and counts, Plus Jakarta Sans body
+- Meridian Ticket (Swiss Hospitality) tokens with Light Mode (#F8F5EE canvas, #FFFFFF cards, #14171A ink, #DCD8CE 1px hairline borders, #D94826 vermilion CTA, #0F5C4A deep pine) and Dark Mode (#0E1114 canvas, #161A1F cards, #F8F5EE text, #29303A borders, #D94826 vermilion, #2EA888 emerald)
+- Bricolage Grotesque headings, JetBrains Mono tabular-nums for wait times and counts, Plus Jakarta Sans body
 - Clean architectural 1px borders, zero glassmorphism or purple gradients
 
 Platform: Mobile web / PWA (375px width)
@@ -208,25 +209,25 @@ Platform: Mobile web / PWA (375px width)
 
 #### Prompt 5 — Customer Shop Detail & One-Tap Queue Join (Mobile 375px)
 ```text
-Mobile web app shop landing and queue selection screen for "QueUp" (/s/city-dental-clinic), matching the "QueUp Civic Swiss Ticket" design system.
+Mobile web app shop landing and queue selection screen for "QueUp" (/s/city-dental-clinic), matching the "QueUp Meridian Ticket (Swiss Hospitality)" design system.
 
 Key Features:
 - Top header with Back button, "QueUp" mark, Sun/Moon theme toggle, Shop Name ("City Dental Clinic"), address, and verified status pill ("Logged in as Maya Patel — No OTP needed")
 - Segmented tab bar: "Live Queues" (active) and "Book Appointment"
 - Optional Geo-fence status strip ("Proximity verified: Within 250m of shop" in emerald, plus a subtle note state for "On-site check required")
 - Stack of selectable queue cards ("General Consultation — Prefix A • 4 waiting • ~16 min wait", "Priority Care — Prefix B • 1 waiting • ~5 min wait")
-- Each open queue card has a solid signal vermilion primary button: "Join Queue in 1 Tap"
+- Each open queue card has a solid terracotta signal primary button: "Join Queue in 1 Tap"
 - Closed queues appear muted with "CLOSED" badge
 
 Visual Style:
-- Exact QueUp Civic Swiss Ticket Light/Dark tokens (#F9F8F4/#FFFFFF/#E84A27 light; #0D1014/#171B22/#FF5C38 dark), 1px borders, Space Grotesk + JetBrains Mono tabular-nums + Plus Jakarta Sans
+- Exact QueUp Meridian Ticket (Swiss Hospitality) Light/Dark tokens (#F8F5EE/#FFFFFF/#D94826 light; #0E1114/#161A1F/#D94826 dark), 1px borders, Bricolage Grotesque + JetBrains Mono tabular-nums + Plus Jakarta Sans
 
 Platform: Mobile web / PWA (375px width)
 ```
 
 #### Prompt 6 — Customer One-Time Phone OTP Login & Profile Sheet (Mobile 375px)
 ```text
-Mobile web app one-time phone OTP login and profile setup screen for "QueUp", matching the "QueUp Civic Swiss Ticket" design system.
+Mobile web app one-time phone OTP login and profile setup screen for "QueUp", matching the "QueUp Meridian Ticket (Swiss Hospitality)" design system.
 
 Key Features:
 - Top bar with Back arrow, "QueUp" monospace badge, and Sun/Moon Light/Dark mode toggle
@@ -235,11 +236,11 @@ Key Features:
   - Phone number input with country code selector ("+1" / "+91") and inline "Send OTP" button
   - 6 individual monospace OTP digit input boxes with countdown ("Resend code in 00:42")
   - "Your Name" text input ("Used for queue callouts & ticket initials")
-- Full-width solid signal vermilion CTA button: "Verify & Save Profile"
+- Full-width solid terracotta signal CTA button: "Verify & Save Profile"
 - Subtle privacy footer: "Your phone number is hidden from public TV boards"
 
 Visual Style:
-- QueUp Civic Swiss Ticket Light/Dark theme (#F9F8F4/#FFFFFF/#E84A27 light; #0D1014/#171B22/#FF5C38 dark), crisp 1px borders on OTP input boxes, JetBrains Mono for OTP digits and timers, Space Grotesk headings, Plus Jakarta Sans body
+- QueUp Meridian Ticket (Swiss Hospitality) Light/Dark theme (#F8F5EE/#FFFFFF/#D94826 light; #0E1114/#161A1F/#D94826 dark), crisp 1px borders on OTP input boxes, JetBrains Mono for OTP digits and timers, Bricolage Grotesque headings, Plus Jakarta Sans body
 
 Platform: Mobile web / PWA (375px width)
 ```
@@ -252,7 +253,7 @@ Platform: Mobile web / PWA (375px width)
 
 #### Prompt 7 — Customer Appointment Slot Picker & Check-in Pass (Mobile 375px)
 ```text
-Mobile web app scheduled appointment booking and check-in pass screen for "QueUp", matching the "QueUp Civic Swiss Ticket" design system.
+Mobile web app scheduled appointment booking and check-in pass screen for "QueUp", matching the "QueUp Meridian Ticket (Swiss Hospitality)" design system.
 
 Key Features:
 - Top bar with Shop Name ("City Dental Clinic"), "Live Queues | Appointments" tab switcher ("Appointments" active), and Sun/Moon Light/Dark toggle
@@ -263,14 +264,14 @@ Key Features:
 - Below (or secondary confirmation card): Perforated "Confirmed Appointment Pass" showing booking code "APT-204", slot window "11:00 AM – 11:15 AM", and an emerald "Check In on Arrival" action button that converts the appointment into a live queue token
 
 Visual Style:
-- QueUp Civic Swiss Ticket Light/Dark tokens, perforated card motif for the appointment pass, JetBrains Mono tabular-nums for slot times and booking codes, Space Grotesk headings
+- QueUp Meridian Ticket (Swiss Hospitality) Light/Dark tokens, perforated card motif for the appointment pass, JetBrains Mono tabular-nums for slot times and booking codes, Bricolage Grotesque headings
 
 Platform: Mobile web / PWA (375px width)
 ```
 
 #### Prompt 8 — Business Shop Settings, Queues & Geo-Fence Setup (Desktop/Tablet 1280px)
 ```text
-Desktop and tablet settings and onboarding view inside the "QueUp" Business Operator Dashboard, matching the existing Operator Queue Dashboard and Civic Swiss Ticket design system.
+Desktop and tablet settings and onboarding view inside the "QueUp" Business Operator Dashboard, matching the existing Operator Queue Dashboard and Meridian Ticket (Swiss Hospitality) design system.
 
 Key Features:
 - Same compact top header ("QueUp | City Dental Clinic", "Open TV Board", "Download QR Poster", Sun/Moon Light/Dark toggle) and navigation tabs ("Live Deck", "Appointments", "Analytics", "Settings" active)
@@ -284,14 +285,14 @@ Key Features:
 - Sticky or bottom-right solid vermilion "Save Settings" button
 
 Visual Style:
-- Exact match to Operator Queue Dashboard Light/Dark tokens (#F9F8F4/#FFFFFF/#DCD8CE/#E84A27 light; #0D1014/#171B22/#2B323D/#FF5C38 dark), 1px structural borders, Space Grotesk + JetBrains Mono + Plus Jakarta Sans
+- Exact match to Operator Queue Dashboard Light/Dark tokens (#F8F5EE/#FFFFFF/#DCD8CE/#D94826 light; #0E1114/#161A1F/#29303A/#D94826 dark), 1px structural borders, Bricolage Grotesque + JetBrains Mono + Plus Jakarta Sans
 
 Platform: Responsive Web Dashboard (1280px desktop & tablet)
 ```
 
 #### Prompt 9 — Business Appointments Manager & Daily Analytics (Desktop/Tablet 1280px)
 ```text
-Desktop and tablet Appointments and Daily Analytics workspace inside the "QueUp" Business Operator Dashboard, matching the existing Operator Queue Dashboard and Civic Swiss Ticket design system.
+Desktop and tablet Appointments and Daily Analytics workspace inside the "QueUp" Business Operator Dashboard, matching the existing Operator Queue Dashboard and Meridian Ticket (Swiss Hospitality) design system.
 
 Key Features:
 - Same compact top header ("QueUp | City Dental Clinic", Sun/Moon Light/Dark toggle) and main workspace tabs ("Live Deck", "Appointments & Analytics" active, "Settings")

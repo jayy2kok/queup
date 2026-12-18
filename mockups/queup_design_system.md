@@ -1,50 +1,56 @@
 ---
-name: "QueUp Civic Swiss Ticket"
-description: "Tactile, high-contrast civic Swiss ticket design system for QueUp live queue tracking."
+name: "QueUp Meridian Ticket"
+description: "Meridian Ticket (Swiss Hospitality) design system for QueUp live queue tracking, operator control, and lobby TV boards."
 ---
 
 ## Overview
 
-QueUp uses a **Civic Swiss Ticket** aesthetic: warm ivory paper surfaces, a crisp white perforated physical-style ticket centerpiece, high-contrast charcoal ink typography, signal vermilion accents for primary actions and alerts, and emerald indicators for live connection status. The interface feels calm, legible at a glance, and clutter-free—like a precision-printed transit or civic service pass brought to life on mobile.
+QueUp uses the **Meridian Ticket (Swiss Hospitality)** aesthetic: warm linen paper surfaces (`#F8F5EE`), crisp porcelain perforated physical-style ticket cards (`#FFFFFF`), high-contrast charcoal ink typography (`#14171A`), **Terracotta Signal (`#D94826`)** accents for primary actions and alerts, **Deep Pine (`#0F5C4A`)** indicators for live connection status, and **Obsidian (`#0E1114`)** surfaces for dark operator and lobby TV displays. The brand mark features a bold geometric capital **Q** in **Bricolage Grotesque (800)** centered inside a horizontal perforated ticket stub with semicircular side notches.
 
 ## Colors
 
-The palette pairs warm paper neutrals with sharp Swiss signal colors. Color is always paired with explicit text or icon indicators so status is never conveyed by hue alone.
+The palette pairs warm linen neutrals with tactile Swiss hospitality signal colors. Color is always paired with explicit text or icon indicators so status is never conveyed by hue alone.
 
-- **Signal Vermilion (`#E84A27`)**: Primary brand accent and urgent/skipped-state action color.
-- **Live Emerald (`#15803D`)**: Dedicated exclusively to live connection status and active queue progress.
-- **Warm Ivory (`#F9F8F4`) & Crisp White (`#FFFFFF`)**: Paper-like canvas ground and elevated ticket surface.
-- **Charcoal Ink (`#111315`)**: High-contrast primary typography and crisp outlines.
+- **Terracotta Signal (`#D94826`)**: Primary brand accent and primary CTA / urgent-state action color.
+- **Deep Pine (`#0F5C4A`)**: Dedicated exclusively to live connection status and active queue progress.
+- **Warm Linen (`#F8F5EE`) & Crisp Porcelain (`#FFFFFF`)**: Paper-like canvas ground and elevated ticket surface.
+- **Charcoal Ink (`#14171A`)**: High-contrast primary typography and crisp outlines.
+- **Obsidian TV (`#0E1114`)**: Dark display surface for lobby TV boards and dark-mode surfaces.
 
 ```yaml
 colors:
-  signal-vermilion: "#E84A27"
-  signal-vermilion-soft: "#FFEDE9"
+  signal-vermilion: "#D94826"
+  signal-vermilion-soft: "#FDECE8"
   signal-vermilion-ink: "#8B1900"
-  live-emerald: "#15803D"
-  live-emerald-soft: "#DCFCE7"
-  live-emerald-ink: "#005323"
+  live-emerald: "#0F5C4A"
+  live-emerald-soft: "#E6F0ED"
+  live-emerald-ink: "#0A4235"
+  terracotta: "#D94826"
+  deep-pine: "#0F5C4A"
+  pine-soft: "#E6F0ED"
+  warm-linen: "#F8F5EE"
+  obsidian: "#0E1114"
   amber-soft: "#FEF3C7"
   amber-ink: "#92400E"
   amber-border: "#D97706"
-  warm-ivory: "#F9F8F4"
-  charcoal-ink: "#111315"
+  warm-ivory: "#F8F5EE"
+  charcoal-ink: "#14171A"
   light:
     primary: "#B52603"
     on-primary: "#FFFFFF"
-    surface: "#F9F8F4"
-    on-surface: "#111315"
+    surface: "#F8F5EE"
+    on-surface: "#14171A"
     surface-card: "#FFFFFF"
-    on-surface-card: "#111315"
+    on-surface-card: "#14171A"
     surface-muted: "#EFECE6"
-    on-surface-muted: "#5A6068"
-    outline: "#C7C7C3"
+    on-surface-muted: "#5A6065"
+    outline: "#C7C3B8"
     outline-subtle: "#DCD8CE"
-    cta-vermilion: "#E84A27"
-    ready-emerald: "#15803D"
-    emerald-soft: "#DCFCE7"
-    emerald-ink: "#005323"
-    vermilion-soft: "#FFEDE9"
+    cta-vermilion: "#D94826"
+    ready-emerald: "#0F5C4A"
+    emerald-soft: "#E6F0ED"
+    emerald-ink: "#0A4235"
+    vermilion-soft: "#FDECE8"
     vermilion-ink: "#8B1900"
     amber-soft: "#FEF3C7"
     amber-ink: "#92400E"
@@ -52,19 +58,19 @@ colors:
   dark:
     primary: "#FF8B70"
     on-primary: "#3D0600"
-    surface: "#0D1014"
-    on-surface: "#F9F8F4"
-    surface-card: "#171B22"
-    on-surface-card: "#F9F8F4"
-    surface-muted: "#202630"
+    surface: "#0E1114"
+    on-surface: "#F8F5EE"
+    surface-card: "#161A1F"
+    on-surface-card: "#F8F5EE"
+    surface-muted: "#1F252C"
     on-surface-muted: "#9CA3AF"
-    outline: "#3E4654"
-    outline-subtle: "#2B323D"
-    cta-vermilion: "#FF5C38"
-    ready-emerald: "#22C55E"
-    emerald-soft: "#052E16"
-    emerald-ink: "#86EFAC"
-    vermilion-soft: "#3B1209"
+    outline: "#3C4450"
+    outline-subtle: "#29303A"
+    cta-vermilion: "#D94826"
+    ready-emerald: "#2EA888"
+    emerald-soft: "#0B2E26"
+    emerald-ink: "#86E6CC"
+    vermilion-soft: "#3A170F"
     vermilion-ink: "#FFB4A3"
     amber-soft: "#3B2506"
     amber-ink: "#FCD34D"
@@ -73,8 +79,8 @@ colors:
 
 ## Typography
 
-Three Google Font families establish clear civic hierarchy:
-- **Space Grotesk** (`headline`) for clinic names, card titles, and primary action labels.
+Three Google Font families establish clear Swiss hospitality hierarchy:
+- **Bricolage Grotesque** (`headline`) for the QueUp wordmark, ticket-stub `Q` mark, clinic names, card titles, and primary action labels.
 - **JetBrains Mono** (`mono`) with `tabular-nums` for token numbers (`A-014`, `A-010`), initials, and live status micro-badges.
 - **Plus Jakarta Sans** (`body`) for wait-time summaries, notification copy, and supporting details.
 
@@ -105,19 +111,19 @@ typography:
     lineHeight: 36px
     letterSpacing: -1px
   headline-lg:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Bricolage Grotesque"
     fontSize: 24px
     fontWeight: 700
     lineHeight: 30px
     letterSpacing: -0.5px
   headline-md:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Bricolage Grotesque"
     fontSize: 18px
     fontWeight: 700
     lineHeight: 24px
     letterSpacing: -0.25px
   title-sm:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Bricolage Grotesque"
     fontSize: 15px
     fontWeight: 600
     lineHeight: 20px
@@ -135,7 +141,7 @@ typography:
     lineHeight: 18px
     letterSpacing: 0px
   label-md:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Bricolage Grotesque"
     fontSize: 14px
     fontWeight: 600
     lineHeight: 18px
@@ -170,11 +176,11 @@ spacing:
 
 ## Elevation & Depth
 
-Hierarchy relies on surface contrast (`#FFFFFF` ticket card resting on `#F9F8F4` warm ivory ground), crisp 1px structural borders (`#E3E2DF`), and a subtle physical paper shadow on the centerpiece ticket card. No heavy shadows, no glassmorphism, and no backdrop blurs.
+Hierarchy relies on surface contrast (`#FFFFFF` porcelain ticket card resting on `#F8F5EE` warm linen ground), crisp 1px structural borders (`#DCD8CE`), and a subtle physical paper shadow on the centerpiece ticket card. No heavy shadows, no glassmorphism, and no backdrop blurs.
 
 ## Shapes
 
-Architectural corners with restrained radii: crisp 8px–12px corners for cards and buttons, and pill (`9999px`) badges for live status and queue tags. The centerpiece ticket uses semicircular side notches and a dashed horizontal perforation divider to evoke a physical tear-off ticket.
+Architectural corners with restrained radii: crisp `8px` (`DEFAULT`) corners for cards and buttons, and pill (`9999px`) badges for live status and queue tags. The centerpiece ticket uses semicircular side notches and a dashed horizontal perforation divider to evoke a physical tear-off ticket.
 
 ```yaml
 rounded:
