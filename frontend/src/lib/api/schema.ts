@@ -358,6 +358,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tokens/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's active queue tokens across all businesses
+         * @description Returns every active (WAITING/CALLED/SERVING) queue token the authenticated customer holds today, across all businesses and queues, newest first. Each token carries its live position and wait estimate. Requires a customer session or customer bearer token; business owner tokens are rejected.
+         */
+        get: operations["getMyTokens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tokens/{tokenId}": {
         parameters: {
             query?: never;
@@ -2200,6 +2220,27 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getMyTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's active queue tokens, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueToken"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getToken: {

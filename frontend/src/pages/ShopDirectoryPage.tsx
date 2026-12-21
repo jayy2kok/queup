@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
-import { searchBusinesses } from '@/lib/api/endpoints';
-import { formatWait } from '@/lib/format';
+import { fetchMyTokens, searchBusinesses } from '@/lib/api/endpoints';
+import { formatWait, TOKEN_STATUS_LABELS } from '@/lib/format';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import AppHeader from '@/components/layout/AppHeader';
 import Button from '@/components/Button';
@@ -10,9 +10,11 @@ import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
 import Modal from '@/components/Modal';
 import Spinner from '@/components/Spinner';
+import StatusPill from '@/components/StatusPill';
 import styles from './ShopDirectoryPage.module.css';
 
 type BusinessDirectoryItem = components['schemas']['BusinessDirectoryItem'];
+type QueueToken = components['schemas']['QueueToken'];
 
 interface CategoryChip {
   label: string;
@@ -111,6 +113,7 @@ export default function ShopDirectoryPage() {
   const [qrModalMode, setQrModalMode] = useState<'closed' | 'camera' | 'fallback'>('closed');
   const [requestingCamera, setRequestingCamera] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [activeTokens, setActiveTokens] = useState<QueueToken[]>([]);
 
   const identityLabel = customer ? customer.displayName || 'Verified' : null;
 
@@ -273,6 +276,34 @@ export default function ShopDirectoryPage() {
     };
   }, [query, category]);
 
+  // Best-effort: signed-in customers see their active tickets across every business, above the
+  // directory and as compact indicators on matching cards. Guests never trigger this fetch; on
+  // failure the directory simply renders without the active-ticket surfaces.
+  useEffect(() => {
+    if (authLoading) {
+      return undefined;
+    }
+    if (customer === null) {
+      setActiveTokens([]);
+      return undefined;
+    }
+    let cancelled = false;
+    fetchMyTokens()
+      .then((tokens) => {
+        if (!cancelled) {
+          setActiveTokens(tokens);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActiveTokens([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, customer]);
+
   return (
     <div className={styles.screen}>
       <AppHeader
@@ -370,9 +401,32 @@ export default function ShopDirectoryPage() {
           />
         ) : null}
 
+        {activeTokens.length > 0 ? (
+          <section className={styles.activeTickets} aria-label="Your active tickets">
+            <h2 className={styles.activeTicketsTitle}>Your Active Tickets</h2>
+            <ul className={styles.activeTicketsList}>
+              {activeTokens.map((token) => (
+                <li key={token.id}>
+                  <Link to={`/t/${token.id}`} className={styles.activeTicketCard}>
+                    <div className={styles.activeTicketInfo}>
+                      <span className={styles.activeTicketBusiness}>{token.businessName}</span>
+                      <span className={styles.activeTicketQueue}>{token.queueName}</span>
+                    </div>
+                    <div className={styles.activeTicketRight}>
+                      <span className={styles.activeTicketCode}>{token.tokenCode}</span>
+                      <StatusPill status={token.status} />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         <ul className={styles.list}>
           {items.map((item) => {
             const distance = formatDistance(item.distanceKm);
+            const itemTokens = activeTokens.filter((token) => token.businessSlug === item.slug);
             return (
               <li key={item.businessId}>
                 <Link to={`/s/${item.slug}`} className={styles.card}>
@@ -394,6 +448,16 @@ export default function ShopDirectoryPage() {
                       <Icon name="location_on" size="0.8125rem" className={styles.geofenceIcon} />
                       On-Site Geo-fenced
                     </span>
+                  ) : null}
+
+                  {itemTokens.length > 0 ? (
+                    <div className={styles.inlineTickets}>
+                      {itemTokens.map((token) => (
+                        <span key={token.id} className={styles.inlineTicketPill}>
+                          Ticket {token.tokenCode} • {TOKEN_STATUS_LABELS[token.status]}
+                        </span>
+                      ))}
+                    </div>
                   ) : null}
 
                   <div className={styles.footer}>

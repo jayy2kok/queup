@@ -6,16 +6,23 @@ import ShopDirectoryPage, { parseQueUpQrRoute } from './ShopDirectoryPage';
 
 const mocks = vi.hoisted(() => ({
   searchBusinesses: vi.fn(),
+  fetchMyTokens: vi.fn(),
   useCustomerAuth: vi.fn(),
 }));
 
 vi.mock('@/lib/api/endpoints', () => ({
   searchBusinesses: mocks.searchBusinesses,
+  fetchMyTokens: mocks.fetchMyTokens,
 }));
 
 vi.mock('@/hooks/useCustomerAuth', () => ({
   useCustomerAuth: mocks.useCustomerAuth,
 }));
+
+beforeEach(() => {
+  // Guests have no active tokens; tests override this with their own fixture.
+  mocks.fetchMyTokens.mockResolvedValue([]);
+});
 
 function LocationProbe() {
   const location = useLocation();
@@ -226,5 +233,92 @@ describe('ShopDirectoryPage customer auth header', () => {
     await user.click(screen.getByRole('button', { name: 'Save name' }));
 
     expect(updateDisplayName).toHaveBeenCalledWith('Maya Sharma');
+  });
+});
+
+describe('ShopDirectoryPage active tickets', () => {
+  beforeEach(() => {
+    mocks.searchBusinesses.mockResolvedValue({
+      items: [
+        {
+          businessId: 'biz-a',
+          slug: 'clinic-a',
+          name: 'Clinic A',
+          category: 'Clinic',
+          address: '1 Main St',
+          latitude: 40.71,
+          longitude: -74.0,
+          distanceKm: 1.2,
+          geoFenced: false,
+          queuesOpen: 1,
+          estimatedWaitSec: 120,
+        },
+        {
+          businessId: 'biz-b',
+          slug: 'bank-b',
+          name: 'Bank B',
+          category: 'Bank',
+          address: '2 Main St',
+          latitude: 40.71,
+          longitude: -74.0,
+          distanceKm: 2.1,
+          geoFenced: false,
+          queuesOpen: 1,
+          estimatedWaitSec: 300,
+        },
+      ],
+      page: 0,
+      total: 2,
+    });
+    mocks.useCustomerAuth.mockReturnValue({
+      customer: { id: 'cust-1', phone: '+15550100', displayName: 'Maya' },
+      loading: false,
+      rememberedName: 'Maya',
+      logout: vi.fn(),
+      updateDisplayName: vi.fn(),
+    });
+    mocks.fetchMyTokens.mockResolvedValue([
+      {
+        id: 'token-a',
+        queueId: 'queue-a',
+        queueName: 'Check-in',
+        queuePrefix: 'A',
+        businessName: 'Clinic A',
+        businessSlug: 'clinic-a',
+        seqNumber: 1,
+        tokenCode: 'A-001',
+        source: 'ONLINE',
+        status: 'WAITING',
+        createdAt: '2026-12-05T00:00:00Z',
+      },
+      {
+        id: 'token-b',
+        queueId: 'queue-b',
+        queueName: 'Cashier',
+        queuePrefix: 'B',
+        businessName: 'Bank B',
+        businessSlug: 'bank-b',
+        seqNumber: 4,
+        tokenCode: 'B-001',
+        source: 'ONLINE',
+        status: 'CALLED',
+        createdAt: '2026-12-05T00:00:00Z',
+      },
+    ]);
+  });
+
+  it('lists the customer’s active tickets across businesses and tags the matching cards', async () => {
+    renderDirectory();
+
+    expect(await screen.findByRole('heading', { name: 'Your Active Tickets' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /A-001/ })).toHaveAttribute('href', '/t/token-a');
+    expect(screen.getByRole('link', { name: /B-001/ })).toHaveAttribute('href', '/t/token-b');
+    expect(screen.getByText('A-001')).toBeInTheDocument();
+
+    // Compact indicators on the matching directory cards after the search settles.
+    const pillA = await screen.findByText('Ticket A-001 • Waiting');
+    expect(pillA.closest('a')).toHaveAttribute('href', '/s/clinic-a');
+    const pillB = screen.getByText('Ticket B-001 • Your turn');
+    expect(pillB.closest('a')).toHaveAttribute('href', '/s/bank-b');
   });
 });
