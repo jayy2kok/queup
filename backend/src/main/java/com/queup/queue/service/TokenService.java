@@ -293,6 +293,17 @@ public class TokenService {
         .map(this::toDtoWithPosition);
   }
 
+  /** The customer's active tokens for today across every business and queue, newest first. */
+  @Transactional(readOnly = true)
+  public List<com.queup.api.model.QueueToken> getMyActiveTokens(String customerPhone) {
+    return tokenRepository
+        .findActiveByCustomerPhoneAndServiceDate(
+            customerPhone, ACTIVE_STATUSES, LocalDate.now(ZoneOffset.UTC))
+        .stream()
+        .map(this::toDtoWithPosition)
+        .toList();
+  }
+
   /**
    * Rejects a second active token for one phone in the same queue.
    *

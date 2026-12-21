@@ -50,6 +50,14 @@ public class TokensController implements TokensApi {
     return ResponseEntity.ok(tokenService.getToken(tokenId, null, business.id()));
   }
 
+  /** Lists the caller's active queue tokens across every business and queue, newest first. */
+  @Override
+  @GetMapping(path = "/tokens/me", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<QueueToken>> getMyTokens() {
+    CustomerPrincipal customer = CustomerGuard.requireCustomer();
+    return ResponseEntity.ok(tokenService.getMyActiveTokens(customer.phone()));
+  }
+
   /** Cancels the caller's own WAITING token. */
   @Override
   @PostMapping(path = "/tokens/{tokenId}/leave", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -644,6 +644,30 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /tokens/me:
+    get:
+      tags: [tokens]
+      operationId: getMyTokens
+      summary: List the caller's active queue tokens across all businesses
+      description: >-
+        Returns every active (WAITING/CALLED/SERVING) queue token the authenticated customer holds
+        today, across all businesses and queues, newest first. Each token carries its live position
+        and wait estimate. Requires a customer session or customer bearer token; business owner
+        tokens are rejected.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The caller's active queue tokens, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueueToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /tokens/{tokenId}:
     get:
       tags: [tokens]

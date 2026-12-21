@@ -54,4 +54,16 @@ public interface QueueTokenRepository extends JpaRepository<QueueToken, UUID> {
       + "and t.serviceDate = :serviceDate")
   List<QueueToken> findByBusinessIdAndServiceDate(
       @Param("businessId") UUID businessId, @Param("serviceDate") LocalDate serviceDate);
+
+  /**
+   * A customer's active tokens for one service day across every queue and business, newest first.
+   * Fetches the queue and its business eagerly so each row maps to a response DTO in one query.
+   */
+  @Query("select t from QueueToken t join fetch t.queue q join fetch q.business "
+      + "where t.customerPhone = :customerPhone and t.status in :activeStatuses "
+      + "and t.serviceDate = :serviceDate order by t.createdAt desc")
+  List<QueueToken> findActiveByCustomerPhoneAndServiceDate(
+      @Param("customerPhone") String customerPhone,
+      @Param("activeStatuses") Collection<TokenStatus> activeStatuses,
+      @Param("serviceDate") LocalDate serviceDate);
 }
