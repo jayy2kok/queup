@@ -349,6 +349,45 @@
   color: var(--accent-signal-ink);
 }
 
+/* Existing-ticket block on a queue card (replaces "Join Queue in 1 Tap") */
+.activeTicket {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border-outline);
+}
+
+.ticketCodeLabel {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ticketCode {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: 0.02em;
+  color: var(--accent-signal);
+}
+
+.ticketHint {
+  margin: 0 0 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
 /* Book appointment panel */
 .bookCard {
   display: flex;

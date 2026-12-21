@@ -203,6 +203,11 @@ export function addWalkIn(
   });
 }
 
+/** Customer: list the signed-in customer's active queue tokens across all businesses, newest first. */
+export function fetchMyTokens(): Promise<Schemas['QueueToken'][]> {
+  return apiFetch<Schemas['QueueToken'][]>('/tokens/me');
+}
+
 /** Customer: fetch a token with live position + estimate. */
 export function fetchToken(tokenId: string): Promise<Schemas['QueueToken']> {
   return apiFetch<Schemas['QueueToken']>(`/tokens/${tokenId}`);

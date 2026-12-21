@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -223,6 +225,59 @@ class TokenServiceTest {
   }
 
   @Test
+  void getMyActiveTokensMapsWaitingCalledAndServingAcrossTwoBusinesses() {
+    Queue secondQueue = secondQueue();
+    com.queup.queue.entity.QueueToken waiting = token(TokenStatus.WAITING, 4);
+    com.queup.queue.entity.QueueToken called = token(TokenStatus.CALLED, 2);
+    called.setQueue(secondQueue);
+    com.queup.queue.entity.QueueToken serving = token(TokenStatus.SERVING, 1);
+    serving.setQueue(secondQueue);
+    when(tokenRepository.findActiveByCustomerPhoneAndServiceDate(any(), any(), any()))
+        .thenReturn(List.of(waiting, called, serving));
+    when(tokenRepository.countByQueueIdAndServiceDateAndStatusAndSeqNumberLessThan(
+        any(), any(), any(), anyInt())).thenReturn(3L);
+
+    List<QueueToken> result = tokenService.getMyActiveTokens(PHONE);
+
+    assertThat(result).hasSize(3);
+    QueueToken first = result.get(0);
+    assertThat(first.getTokenCode()).isEqualTo("A-004");
+    assertThat(first.getStatus().getValue()).isEqualTo("WAITING");
+    assertThat(first.getBusinessName()).isEqualTo("Test Shop");
+    assertThat(first.getQueueName()).isEqualTo("General");
+    assertThat(first.getPeopleAhead()).isEqualTo(3);
+    assertThat(first.getEstimatedWaitSec()).isEqualTo(360);
+
+    QueueToken second = result.get(1);
+    assertThat(second.getStatus().getValue()).isEqualTo("CALLED");
+    assertThat(second.getBusinessSlug()).isEqualTo("second-shop");
+    assertThat(second.getQueueName()).isEqualTo("Priority");
+    assertThat(second.getPeopleAhead()).isZero();
+    assertThat(second.getEstimatedWaitSec()).isZero();
+
+    QueueToken third = result.get(2);
+    assertThat(third.getStatus().getValue()).isEqualTo("SERVING");
+    assertThat(third.getPeopleAhead()).isZero();
+    assertThat(third.getEstimatedWaitSec()).isZero();
+  }
+
+  @Test
+  void getMyActiveTokensQueriesOnlyActiveStatusesForToday() {
+    when(tokenRepository.findActiveByCustomerPhoneAndServiceDate(any(), any(), any()))
+        .thenReturn(List.of());
+
+    List<QueueToken> result = tokenService.getMyActiveTokens(PHONE);
+
+    assertThat(result).isEmpty();
+    verify(tokenRepository)
+        .findActiveByCustomerPhoneAndServiceDate(
+            eq(PHONE),
+            argThat(statuses -> statuses != null
+                && statuses.equals(TokenService.ACTIVE_STATUSES)),
+            eq(LocalDate.now(ZoneOffset.UTC)));
+  }
+
+  @Test
   void issuingOnNewServiceDayCancelsStaleActiveTokensAndResetsCounter() {
     LocalDate yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1);
     Queue queue = queue();
@@ -300,6 +355,25 @@ class TokenServiceTest {
     queue.setCurrentServiceDate(LocalDate.now(ZoneOffset.UTC));
     queue.setLastSeqNumber(0);
     queue.setAvgServiceSec(120);
+    queue.setNotifyAheadCount(2);
+    queue.setOpen(true);
+    return queue;
+  }
+
+  private static Queue secondQueue() {
+    Business business = new Business();
+    business.setId(UUID.randomUUID());
+    business.setSlug("second-shop");
+    business.setName("Second Shop");
+    business.setAddress("2 Test Street");
+    Queue queue = new Queue();
+    queue.setId(UUID.randomUUID());
+    queue.setBusiness(business);
+    queue.setName("Priority");
+    queue.setPrefix("B");
+    queue.setCurrentServiceDate(LocalDate.now(ZoneOffset.UTC));
+    queue.setLastSeqNumber(0);
+    queue.setAvgServiceSec(90);
     queue.setNotifyAheadCount(2);
     queue.setOpen(true);
     return queue;

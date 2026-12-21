@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { components } from '@/lib/api/schema';
 import { ApiError } from '@/lib/api/client';
-import { fetchBusinessBySlug, joinQueue } from '@/lib/api/endpoints';
+import { fetchBusinessBySlug, fetchMyTokens, joinQueue } from '@/lib/api/endpoints';
 import { formatWait } from '@/lib/format';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import { useGeolocation } from '@/hooks/useGeolocation';
@@ -13,10 +13,12 @@ import Icon from '@/components/Icon';
 import SegmentedTabs from '@/components/SegmentedTabs';
 import type { SegmentOption } from '@/components/SegmentedTabs';
 import Spinner from '@/components/Spinner';
+import StatusPill from '@/components/StatusPill';
 import styles from './ShopPage.module.css';
 
 type BusinessPublic = components['schemas']['BusinessPublic'];
 type QueueSummary = components['schemas']['QueueSummary'];
+type QueueToken = components['schemas']['QueueToken'];
 type CustomerProfile = components['schemas']['CustomerProfile'];
 
 type ServiceTab = 'live' | 'book';
@@ -72,12 +74,13 @@ interface QueueJoinProps {
   queue: QueueSummary;
   /** Shared auth state — hoisted so every queue card uses one `/auth/me` lookup. */
   customer: CustomerProfile | null;
-  authLoading: boolean;
+  /** True while auth is resolving or the customer's active tokens are loading. */
+  actionLoading: boolean;
   rememberedName: string;
 }
 
 /** One-tap join control for a single queue, with geo-fence enforcement. */
-function QueueJoin({ shop, queue, customer, authLoading, rememberedName }: QueueJoinProps) {
+function QueueJoin({ shop, queue, customer, actionLoading, rememberedName }: QueueJoinProps) {
   const navigate = useNavigate();
   const { locate, isLocating } = useGeolocation();
   const [joining, setJoining] = useState(false);
@@ -131,7 +134,7 @@ function QueueJoin({ shop, queue, customer, authLoading, rememberedName }: Queue
     }
   };
 
-  if (authLoading) {
+  if (actionLoading) {
     return (
       <Button variant="primary" size="lg" block loading>
         Join Queue in 1 Tap
@@ -170,6 +173,42 @@ function QueueJoin({ shop, queue, customer, authLoading, rememberedName }: Queue
           ) : null}
         </>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Position / wait hint for a customer's active token: "You're next!", "N ahead • ~12 min wait"
+ * when waiting, or the turn-served copy for CALLED / SERVING.
+ */
+function activeTokenHint(token: QueueToken): string {
+  if (token.status === 'CALLED') {
+    return "It's your turn!";
+  }
+  if (token.status === 'SERVING') {
+    return 'Serving now — head to the counter.';
+  }
+  const ahead = token.peopleAhead ?? 0;
+  if (ahead <= 0) {
+    return "You're next!";
+  }
+  const headcount = `${ahead} ${ahead === 1 ? 'person' : 'people'} ahead`;
+  if (token.estimatedWaitSec === null || token.estimatedWaitSec === undefined) {
+    return headcount;
+  }
+  return `${headcount} • ${formatWait(token.estimatedWaitSec)} wait`;
+}
+
+/** The customer's existing ticket for a queue, rendered inline on the queue card. */
+function QueueTokenCard({ token }: { token: QueueToken }) {
+  return (
+    <div className={styles.activeTicket}>
+      <span className={styles.ticketCodeLabel}>Your Queue Token</span>
+      <span className={styles.ticketCode}>{token.tokenCode}</span>
+      <p className={styles.ticketHint}>{activeTokenHint(token)}</p>
+      <Button to={`/t/${token.id}`} variant="primary" size="lg" block>
+        View your ticket
+      </Button>
     </div>
   );
 }
@@ -281,6 +320,8 @@ export default function ShopPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [tab, setTab] = useState<ServiceTab>('live');
+  const [activeTokens, setActiveTokens] = useState<QueueToken[]>([]);
+  const [activeTokensLoading, setActiveTokensLoading] = useState(true);
 
   const customerName = customer?.displayName || rememberedName;
   const headerIdentity = customer ? `Hi, ${customer.displayName || 'Verified'}` : null;
@@ -320,6 +361,45 @@ export default function ShopPage() {
       cancelled = true;
     };
   }, [slug]);
+
+  // Best-effort: a signed-in customer's active tokens across every business, so a queue card can
+  // show their existing ticket instead of "Join Queue in 1 Tap". Guests never trigger this fetch;
+  // on failure it falls back to the plain join flow (and the 409 fallback still works).
+  useEffect(() => {
+    if (authLoading) {
+      return undefined;
+    }
+    if (customer === null) {
+      setActiveTokens([]);
+      setActiveTokensLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setActiveTokensLoading(true);
+    fetchMyTokens()
+      .then((tokens) => {
+        if (!cancelled) {
+          setActiveTokens(tokens);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActiveTokens([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setActiveTokensLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, customer]);
+
+  // The queue action stays loading while auth resolves and, once signed in, until the active
+  // tokens land — so "Join Queue in 1 Tap" never flashes before the existing ticket resolves.
+  const actionLoading = authLoading || (customer !== null && activeTokensLoading);
 
   const anyQueueOpen = shop?.queues.some((queue) => queue.isOpen) ?? false;
 
@@ -395,6 +475,34 @@ export default function ShopPage() {
 
                 <ul className={styles.queueList}>
                   {shop.queues.map((queue) => {
+                    const activeToken = activeTokens.find(
+                      (token) => token.queueId === queue.queueId,
+                    );
+
+                    // An active token wins over the closed/join states — even a closed or
+                    // geo-fenced queue must surface the customer's existing ticket.
+                    if (activeToken) {
+                      return (
+                        <li key={queue.queueId}>
+                          <article className={styles.queueCard}>
+                            <div className={styles.queueTop}>
+                              <div className={styles.queueTitleWrap}>
+                                <div className={styles.queueMetaRow}>
+                                  <span className={styles.prefix}>Prefix {queue.prefix}</span>
+                                  <span className={styles.waitingCount}>
+                                    • {queue.peopleWaiting} waiting
+                                  </span>
+                                </div>
+                                <h2 className={styles.queueName}>{queue.name}</h2>
+                              </div>
+                              <StatusPill status={activeToken.status} />
+                            </div>
+                            <QueueTokenCard token={activeToken} />
+                          </article>
+                        </li>
+                      );
+                    }
+
                     if (!queue.isOpen) {
                       return (
                         <li key={queue.queueId}>
@@ -438,7 +546,7 @@ export default function ShopPage() {
                             shop={shop}
                             queue={queue}
                             customer={customer}
-                            authLoading={authLoading}
+                            actionLoading={actionLoading}
                             rememberedName={rememberedName}
                           />
                         </article>

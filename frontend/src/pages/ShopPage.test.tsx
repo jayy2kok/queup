@@ -12,6 +12,7 @@ type QueueSummary = components['schemas']['QueueSummary'];
 const mocks = vi.hoisted(() => ({
   fetchBusinessBySlug: vi.fn(),
   joinQueue: vi.fn(),
+  fetchMyTokens: vi.fn(),
   useCustomerAuth: vi.fn(),
   useGeolocation: vi.fn(),
 }));
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api/endpoints', () => ({
   fetchBusinessBySlug: mocks.fetchBusinessBySlug,
   joinQueue: mocks.joinQueue,
+  fetchMyTokens: mocks.fetchMyTokens,
 }));
 
 vi.mock('@/hooks/useCustomerAuth', () => ({
@@ -78,6 +80,8 @@ function renderShop(shop: BusinessPublic) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Guests have no tokens; signed-in tests override this with their own fixture.
+  mocks.fetchMyTokens.mockResolvedValue([]);
 });
 
 describe('ShopPage — one-tap join vs OTP login', () => {
@@ -390,6 +394,45 @@ function mockIdleGeolocation() {
   });
 }
 
+/** A verified customer session; `fetchMyTokens` still needs a per-test fixture. */
+function mockSignedInCustomer(displayName: string | null = 'Maya Patel') {
+  mocks.useCustomerAuth.mockReturnValue({
+    customer: {
+      id: 'cust-1',
+      phone: '+15550100',
+      displayName,
+      lastLoginAt: '2026-12-01T00:00:00Z',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    },
+    loading: false,
+    error: null,
+    rememberedName: displayName ?? '',
+    login: vi.fn(),
+    sendOtp: vi.fn(),
+    logout: vi.fn(),
+    setRememberedName: vi.fn(),
+  });
+}
+
+/** A minimal WAITING token record for the mocked `/tokens/me` response. */
+function activeToken(overrides: Partial<components['schemas']['QueueToken']> = {}) {
+  return {
+    id: 'token-1',
+    queueId: 'queue-1',
+    queueName: 'Walk-in',
+    queuePrefix: 'A',
+    seqNumber: 3,
+    tokenCode: 'A-003',
+    source: 'ONLINE' as const,
+    status: 'WAITING' as const,
+    createdAt: '2026-12-05T00:00:00Z',
+    peopleAhead: 0,
+    estimatedWaitSec: 0,
+    ...overrides,
+  };
+}
+
 describe('ShopPage — queue cards', () => {
   it('renders an open queue with a join control and a closed queue without one', async () => {
     mockSignedOutAuth();
@@ -425,6 +468,97 @@ describe('ShopPage — queue cards', () => {
 
     await screen.findByTestId('path');
     expect(screen.getByTestId('path').textContent).toBe('/s/test-cafe/book');
+  });
+});
+
+describe('ShopPage — existing tickets for a queued customer', () => {
+  it('shows the existing ticket on the matching queue and keeps the join button on the other', async () => {
+    const secondQueue: QueueSummary = {
+      ...OPEN_QUEUE,
+      queueId: 'queue-2',
+      name: 'Hygiene & Cleaning',
+      prefix: 'C',
+    };
+    mockSignedInCustomer();
+    mockIdleGeolocation();
+    mocks.fetchMyTokens.mockResolvedValue([activeToken({ id: 'token-q1', tokenCode: 'A-003' })]);
+
+    renderShop(buildShop({ queues: [OPEN_QUEUE, secondQueue] }));
+
+    const ticketLink = await screen.findByRole('link', { name: 'View your ticket' });
+    expect(ticketLink.getAttribute('href')).toBe('/t/token-q1');
+    expect(screen.getByText('A-003')).toBeInTheDocument();
+    expect(screen.getByText("You're next!")).toBeInTheDocument();
+    expect(screen.getByText('Waiting')).toBeInTheDocument();
+    // Queue 2 still offers one-tap join.
+    expect(screen.getAllByRole('button', { name: 'Join Queue in 1 Tap' })).toHaveLength(1);
+  });
+
+  it('shows the existing ticket even when the queue is closed', async () => {
+    const closedQueue: QueueSummary = {
+      ...OPEN_QUEUE,
+      queueId: 'queue-closed',
+      name: 'Cleaning',
+      prefix: 'C',
+      isOpen: false,
+      peopleWaiting: 0,
+      estimatedWaitSec: 0,
+    };
+    mockSignedInCustomer();
+    mockIdleGeolocation();
+    mocks.fetchMyTokens.mockResolvedValue([
+      activeToken({
+        id: 'token-closed',
+        queueId: 'queue-closed',
+        queueName: 'Cleaning',
+        queuePrefix: 'C',
+        tokenCode: 'C-002',
+        source: 'WALK_IN',
+        status: 'CALLED',
+      }),
+    ]);
+
+    renderShop(buildShop({ queues: [OPEN_QUEUE, closedQueue] }));
+
+    const ticketLink = await screen.findByRole('link', { name: 'View your ticket' });
+    expect(ticketLink.getAttribute('href')).toBe('/t/token-closed');
+    expect(screen.getByText('C-002')).toBeInTheDocument();
+    expect(screen.getByText("It's your turn!")).toBeInTheDocument();
+    expect(screen.getByText('Your turn')).toBeInTheDocument();
+    expect(screen.queryByText('CLOSED')).not.toBeInTheDocument();
+    expect(screen.queryByText('This queue is closed')).not.toBeInTheDocument();
+  });
+
+  it('shows the existing ticket on a geo-fenced shop instead of the join flow', async () => {
+    mockSignedInCustomer();
+    mockIdleGeolocation();
+    mocks.fetchMyTokens.mockResolvedValue([
+      activeToken({
+        id: 'token-fence',
+        tokenCode: 'A-007',
+        peopleAhead: 2,
+        estimatedWaitSec: 180,
+      }),
+    ]);
+
+    renderShop(buildShop({ geofenceEnabled: true, geofenceRadiusM: 500 }));
+
+    const ticketLink = await screen.findByRole('link', { name: 'View your ticket' });
+    expect(ticketLink.getAttribute('href')).toBe('/t/token-fence');
+    expect(screen.getByText('A-007')).toBeInTheDocument();
+    expect(screen.getByText('2 people ahead • ~3 min wait')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join Queue in 1 Tap' })).not.toBeInTheDocument();
+  });
+
+  it('never fetches active tokens for an unauthenticated guest and keeps the login link', async () => {
+    mockSignedOutAuth();
+    mockIdleGeolocation();
+
+    renderShop(buildShop());
+
+    const joinLink = await screen.findByRole('link', { name: 'Join Queue in 1 Tap' });
+    expect(joinLink.getAttribute('href')).toBe('/login?returnTo=/s/test-cafe');
+    expect(mocks.fetchMyTokens).not.toHaveBeenCalled();
   });
 });
 

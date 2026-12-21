@@ -24,6 +24,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * End-to-end queue lifecycle against PostgreSQL 17.
@@ -77,6 +79,7 @@ class QueueLifecycleIntegrationTest {
   @Autowired private QueueRepository queueRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private JwtService jwtService;
+  @Autowired private ObjectMapper objectMapper;
   @LocalServerPort private int port;
 
   private UUID businessId;
@@ -263,9 +266,145 @@ class QueueLifecycleIntegrationTest {
     assertThat(lines).contains("event:queue.snapshot", "event:token.status");
   }
 
+  @Test
+  void getMyTokensReturnsActiveTokensAcrossTwoBusinesses() throws Exception {
+    String phone = "+60102020202";
+    join(phone, "Rina");
+    QueueToken called = queueService.callNext(queueId, businessId);
+    assertThat(called.getStatus().getValue()).isEqualTo("CALLED");
+
+    SecondQueue second = createSecondQueue();
+    QueueToken secondToken = joinAt(second.queueId(), phone, "Rina");
+    assertThat(secondToken.getTokenCode()).isEqualTo("B-001");
+
+    // Force a deterministic newest-first order; the default now() timestamps can tie.
+    jdbcTemplate.update(
+        "update queue_token set created_at = ? where id = ?",
+        OffsetDateTime.now().minusHours(1), called.getId());
+    jdbcTemplate.update(
+        "update queue_token set created_at = ? where id = ?",
+        OffsetDateTime.now(), secondToken.getId());
+
+    String jwt = jwtService.issueCustomerToken(UUID.randomUUID(), phone, "Rina");
+    HttpResponse<String> response = getTokensMe(jwt);
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    QueueToken[] tokens = objectMapper.readValue(response.body(), QueueToken[].class);
+    assertThat(tokens).hasSize(2);
+    assertThat(tokens[0].getTokenCode()).isEqualTo("B-001");
+    assertThat(tokens[0].getStatus().getValue()).isEqualTo("WAITING");
+    assertThat(tokens[0].getQueueName()).isEqualTo("Priority");
+    assertThat(tokens[0].getBusinessSlug()).isEqualTo(second.businessSlug());
+    assertThat(tokens[0].getPeopleAhead()).isZero();
+    assertThat(tokens[1].getTokenCode()).isEqualTo("A-001");
+    assertThat(tokens[1].getStatus().getValue()).isEqualTo("CALLED");
+    assertThat(tokens[1].getQueueName()).isEqualTo("Main");
+    assertThat(tokens[1].getPeopleAhead()).isZero();
+  }
+
+  @Test
+  void getMyTokensReturnsEmptyArrayWhenTheCustomerHasNoActiveTokens() throws Exception {
+    String jwt = jwtService.issueCustomerToken(UUID.randomUUID(), "+60104040404", "Rina");
+
+    HttpResponse<String> response = getTokensMe(jwt);
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.body().trim()).isEqualTo("[]");
+  }
+
+  @Test
+  void getMyTokensRejectsAnonymousAndBusinessCallers() throws Exception {
+    HttpResponse<String> anonymous = getTokensMe(null);
+    assertThat(anonymous.statusCode()).isEqualTo(401);
+
+    String businessJwt =
+        jwtService.issueBusinessToken(businessId, "+60120000000", "owner@cafe.example");
+    HttpResponse<String> business = getTokensMe(businessJwt);
+    // A business owner token is authenticated but not a customer, so CustomerGuard answers 403.
+    assertThat(business.statusCode()).isEqualTo(403);
+  }
+
+  @Test
+  void getMyTokensExcludesTerminalAndPriorDayTokens() throws Exception {
+    String phone = "+60103030303";
+    // Today's terminal token: WAITING -> CALLED -> SERVING -> SERVED.
+    QueueToken waiting = join(phone, "Rina");
+    queueService.callNext(queueId, businessId);
+    QueueToken serving = tokenService.serveToken(waiting.getId(), businessId);
+    tokenService.completeToken(serving.getId(), businessId);
+    // A prior-day WAITING token for the same phone that must stay invisible.
+    jdbcTemplate.update(
+        "insert into queue_token "
+            + "(id, queue_id, service_date, seq_number, token_code, customer_phone, "
+            + "customer_name, source, status, created_at) "
+            + "values (?, ?, ?, ?, ?, ?, ?, 'ONLINE', 'WAITING', now())",
+        UUID.randomUUID(),
+        queueId,
+        LocalDate.now(ZoneOffset.UTC).minusDays(1),
+        98,
+        "A-098",
+        phone,
+        "Rina");
+
+    SecondQueue second = createSecondQueue();
+    joinAt(second.queueId(), phone, "Rina");
+
+    String jwt = jwtService.issueCustomerToken(UUID.randomUUID(), phone, "Rina");
+    HttpResponse<String> response = getTokensMe(jwt);
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    QueueToken[] tokens = objectMapper.readValue(response.body(), QueueToken[].class);
+    assertThat(tokens).hasSize(1);
+    assertThat(tokens[0].getTokenCode()).isEqualTo("B-001");
+    assertThat(tokens[0].getStatus().getValue()).isEqualTo("WAITING");
+    assertThat(response.body()).doesNotContain("A-001", "A-098");
+  }
+
   private QueueToken join(String phone, String name) {
     return queueService.joinQueue(queueId, phone, name, new JoinQueueRequest());
   }
+
+  private QueueToken joinAt(UUID targetQueueId, String phone, String name) {
+    return queueService.joinQueue(targetQueueId, phone, name, new JoinQueueRequest());
+  }
+
+  private HttpResponse<String> getTokensMe(String jwt) throws Exception {
+    HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder()
+            .uri(URI.create("http://localhost:" + port + "/api/v1/tokens/me"))
+            .header("Accept", "application/json")
+            .GET();
+    if (jwt != null) {
+      builder.header("Authorization", "Bearer " + jwt);
+    }
+    return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private SecondQueue createSecondQueue() {
+    Business business = new Business();
+    business.setOwnerPhone("+6013" + String.format("%07d", System.nanoTime() % 10_000_000));
+    business.setOwnerEmail("owner2-" + UUID.randomUUID() + "@test.example");
+    business.setName("Second Shop");
+    business.setCategory("cafe");
+    business.setSlug("second-shop-" + UUID.randomUUID());
+    business.setAddress("2 Test Street");
+    businessRepository.saveAndFlush(business);
+
+    Queue queue = new Queue();
+    queue.setBusiness(business);
+    queue.setName("Priority");
+    queue.setPrefix("B");
+    queue.setCurrentServiceDate(LocalDate.now(ZoneOffset.UTC));
+    queue.setLastSeqNumber(0);
+    queue.setAvgServiceSec(90);
+    queue.setNotifyAheadCount(2);
+    queue.setOpen(true);
+    queue.setAppointmentCapacity(1);
+    return new SecondQueue(queueRepository.saveAndFlush(queue).getId(), business.getSlug());
+  }
+
+  private record SecondQueue(UUID queueId, String businessSlug) {}
 
   private List<QueueToken> joinConcurrently(int joiners) throws Exception {
     ExecutorService pool = Executors.newFixedThreadPool(joiners);
