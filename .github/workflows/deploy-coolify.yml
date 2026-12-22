@@ -72,7 +72,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const deadline = Date.now() + 15 * 60 * 1000;
+            const deadline = Date.now() + 30 * 60 * 1000;
             while (Date.now() < deadline) {
               await new Promise(r => setTimeout(r, 15000));
               const res = await fetch(
@@ -97,7 +97,7 @@ jobs:
               }
             }
             core.exportVariable('DEPLOY_STATUS', 'timed_out');
-            core.setFailed('Timed out waiting for Coolify deployment after 15 minutes');
+            core.setFailed('Timed out waiting for Coolify deployment after 30 minutes');
         env:
           COOLIFY_INSTANCE_URL: ${{ vars.COOLIFY_INSTANCE_URL }}
           COOLIFY_APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
@@ -115,7 +115,7 @@ jobs:
             const summary = status === 'success'
               ? 'Coolify deployment succeeded ✅'
               : status === 'timed_out'
-                ? 'Coolify deployment did not finish within 15 minutes ⏱'
+                ? 'Coolify deployment did not finish within 30 minutes ⏱'
                 : `Coolify deployment ${status} ❌`;
             await github.rest.checks.update({
               owner: context.repo.owner,
