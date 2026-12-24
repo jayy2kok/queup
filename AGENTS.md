@@ -1,4 +1,4 @@
-# Engineering Standards & Agent Rules
+﻿# Engineering Standards & Agent Rules
 
 ## Tech Stack & Dependencies
 - **Target Stack**: Java 25, Spring Boot 4.x, Maven, React, and Flutter.
@@ -155,3 +155,8 @@ this repo goes in `.trail/learnings/`: commit it with the change, so your
 teammates' agent starts from it. Run `trail check` before you commit or open
 a PR: it flags a change that goes against a learning.
 <!-- trail:end -->
+<!-- llm-wiki:start -->
+## Long-Term Knowledge (LLM Wiki)
+- **Read-only lookup**: Query `D:\git\wiki` via the `wiki-query` skill (`_index.md` first) for cross-repo conventions, homelab topology, and prior decisions.
+- **Keep repo docs in-repo**: Never move `docs/` or `.trail/` out of this repo. Drop cross-repo lessons into `D:\git\wiki\topics\engineering\inbox\` instead of editing `wiki/` directly.
+<!-- llm-wiki:end -->

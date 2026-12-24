@@ -181,8 +181,8 @@ Following [AGENTS.md](../AGENTS.md), testing focuses on high-signal domain logic
 
 ```mermaid
 flowchart LR
-    PWA["Customer PWA & Dashboard\n(https://queup-ui.vercel.app)"]
-    TV["TV Display /tv/:slug\n(https://queup-ui.vercel.app)"]
+    PWA["Customer PWA & Dashboard\n(https://queup.jm360.in\nalso https://queup-ui.vercel.app)"]
+    TV["TV Display /tv/:slug\n(https://queup.jm360.in)"]
     PROXY["Coolify Reverse Proxy\n(https://queup-api.duckdns.org · TLS + SSE No-Buffer)"]
     API["queup-api (Spring Boot 4.x / Java 25)\nprofile: prod · :8080/api/v1"]
     DB[("Coolify Managed PostgreSQL 17\nPrivate Network + Flyway")]
@@ -198,6 +198,6 @@ flowchart LR
 
 See the [Production Deployment Plan](./plans/prod-deployment-plan.md) for environment variables, CORS/cookie configuration, and Coolify/Vercel setup steps. Local development remains isolated on Docker Compose (`docker-compose.yml` + `.env`).
 
-> **Live deployment (`2026-12-14`):** Frontend served at `https://queup-ui.vercel.app` (Vercel project `queup`) and backend API served at `https://queup-api.duckdns.org` (Coolify `queup` / `production`, backed by PostgreSQL `17.12` `queup-db` and Let's Encrypt TLS via Traefik + DuckDNS updater).
+> **Live deployment (`2026-12-14`, updated `2026-12-24`):** Frontend served at `https://queup.jm360.in` (Cloudflare DNS-only CNAME `d1ed9f3c66354ad9.vercel-dns-017.com` → Vercel project `queup` / `https://queup-ui.vercel.app`) and backend API served at `https://queup-api.duckdns.org` (Coolify `queup` / `production`, `QUEUP_CORS_ALLOWED_ORIGINS=https://queup.jm360.in,https://queup-ui.vercel.app`, backed by PostgreSQL `17.12` `queup-db` and Let's Encrypt TLS via Traefik + DuckDNS updater).
 >
 > **Initial live phase (pre-SMS-provider):** until an external SMS provider is wired, the Coolify `prod` deployment opts in to a fixed OTP (`QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true` + `QUEUP_OTP_DEV_CODE=222222` + `QUEUP_NOTIFICATION_CHANNEL=dev`, `QUEUP_OTP_MAX_REQUESTS_PER_IP` at default `5`). The override defaults to `false` and is never enabled by the `prod` profile itself; `OtpService` logs a `WARN` while it is active. See ADR **D11**.
