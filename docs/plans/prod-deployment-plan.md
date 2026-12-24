@@ -400,12 +400,16 @@ Add a **Production Deployment Architecture (Vercel + Coolify)** section with the
 
 ---
 
-## Live Deployment Status (Completed `2026-12-14`)
+## Live Deployment Status (Completed `2026-12-14`, Custom Domain Updated `2026-12-24`)
 
 - **Vercel (`queup`)**: Deployed from `master` (`dfa14c5`) at `https://queup-ui.vercel.app` (with `VITE_API_BASE_URL=https://queup-api.duckdns.org` in Production).
+- **Custom Domain (`2026-12-24`)**: `https://queup.jm360.in` mapped via Cloudflare DNS-only CNAME `d1ed9f3c66354ad9.vercel-dns-017.com` → Vercel project `queup` (`queup-ui.vercel.app`).
 - **Coolify (`queup` / `production`)**:
   - `queup-db`: PostgreSQL `17.12` (`postgres:17-alpine`), private network only, daily backup schedule enabled, Flyway applied up to `v2`.
-  - `queup-api`: Running from `master` at `https://queup-api.duckdns.org` behind Traefik with Let's Encrypt TLS (`CN=queup-api.duckdns.org`) and DuckDNS cron updater (`/home/ubuntu/duckdns/duck.sh`).
+  - `queup-api`: Running at `https://queup-api.duckdns.org` (redeployed commit `d70cb85` on `2026-12-24`) behind Traefik with Let's Encrypt TLS (`CN=queup-api.duckdns.org`) and DuckDNS cron updater (`/home/ubuntu/duckdns/duck.sh`).
+  - CORS allowlist: `QUEUP_CORS_ALLOWED_ORIGINS=https://queup.jm360.in,https://queup-ui.vercel.app`.
   - Temporary OTP mode active: `QUEUP_NOTIFICATION_CHANNEL=dev`, `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true`, `QUEUP_OTP_DEV_CODE=222222`, `QUEUP_OTP_MAX_REQUESTS_PER_IP=5`.
-- **Strict-TLS Live E2E Verification**: Passed in Chromium (`ignoreHTTPSErrors: false`) against `https://queup-ui.vercel.app` → `https://queup-api.duckdns.org` (business onboarding, queue creation, `111111` OTP rejection + `222222` login + `queup.customerToken` persistence, queue join + live SSE, staff transitions, TV PII masking, `/actuator/health` `200 UP`, `/swagger-ui.html` & `/v3/api-docs` `401`).
+- **Strict-TLS Live E2E Verification**:
+  - `2026-12-14`: Passed in Chromium (`ignoreHTTPSErrors: false`) against `https://queup-ui.vercel.app` → `https://queup-api.duckdns.org` (business onboarding, queue creation, `111111` OTP rejection + `222222` login + `queup.customerToken` persistence, queue join + live SSE, staff transitions, TV PII masking, `/actuator/health` `200 UP`, `/swagger-ui.html` & `/v3/api-docs` `401`).
+  - `2026-12-24`: Verified `https://queup.jm360.in` CORS preflight & `GET /api/v1/businesses` return `200 OK` with `Access-Control-Allow-Origin: https://queup.jm360.in` and `Access-Control-Allow-Credentials: true` (while `https://queup-ui.vercel.app` remains `200 OK`), and verified live UI + shop detail + authenticated session on `https://queup.jm360.in` with zero console errors.
 - **Remaining Follow-Up**: Replace temporary `222222` OTP with an external SMS provider (or Tailscale `android-sms-gateway`), set `QUEUP_NOTIFICATION_CHANNEL=sms`, and unset `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD` and `QUEUP_OTP_DEV_CODE`.

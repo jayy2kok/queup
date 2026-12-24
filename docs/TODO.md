@@ -94,9 +94,10 @@
 
 ## Milestone 4.6: Live Production Deployment & Verification (Vercel + Coolify)
 - [x] Provision Coolify `queup` (`production`) PostgreSQL 17 (`queup-db`, private network, daily backup schedule) with Flyway migrations (`v2`)
-- [x] Deploy Coolify `queup-api` (`https://queup-api.duckdns.org`, `SPRING_PROFILES_ACTIVE=prod`, CORS `https://queup-ui.vercel.app`, `SameSite=None; Secure`, Swagger/OpenAPI locked down, temporary `222222` fixed OTP via `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true`, IP OTP limit `5/10min`)
+- [x] Deploy Coolify `queup-api` (`https://queup-api.duckdns.org`, `SPRING_PROFILES_ACTIVE=prod`, CORS `https://queup.jm360.in,https://queup-ui.vercel.app`, `SameSite=None; Secure`, Swagger/OpenAPI locked down, temporary `222222` fixed OTP via `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD=true`, IP OTP limit `5/10min`)
 - [x] Configure Coolify host DuckDNS updater (`/home/ubuntu/duckdns/duck.sh` cron) and verify Let's Encrypt TLS certificate on `queup-api.duckdns.org`
 - [x] Deploy Vercel `queup` project (`https://queup-ui.vercel.app`) with `VITE_API_BASE_URL=https://queup-api.duckdns.org`
+- [x] Attach custom domain `https://queup.jm360.in` (Cloudflare DNS-only CNAME `d1ed9f3c66354ad9.vercel-dns-017.com` → Vercel `queup`), add it to Coolify `QUEUP_CORS_ALLOWED_ORIGINS`, redeploy `queup-api`, and verify CORS (`200 OK`) + live UI (`2026-12-24`)
 - [x] Run strict-TLS live E2E production verification (health `200 UP`, Swagger/OpenAPI `401`, CORS preflight, SPA routing, business onboarding & queue creation, `111111` rejection + `222222` login + Bearer persistence, queue join + live SSE, control deck transitions, TV board PII masking)
 - [ ] Wire external SMS provider (or Tailscale `android-sms-gateway`) and remove `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD` / `QUEUP_OTP_DEV_CODE`
 
