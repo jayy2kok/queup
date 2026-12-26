@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Icon from '@/components/Icon';
 import Logo from '@/components/Logo';
 import AppHeader from '@/components/layout/AppHeader';
+import BrandFooter from '@/components/layout/BrandFooter';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Modal from '@/components/Modal';
@@ -2807,6 +2808,7 @@ export default function DashboardPage() {
   return (
     <div className={styles.page}>
       <DashboardBody auth={auth} />
+      <BrandFooter variant="wide" />
     </div>
   );
 }

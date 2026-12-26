@@ -38,6 +38,7 @@ import {
   showLocalNotification,
 } from '@/lib/push';
 import AppHeader from '@/components/layout/AppHeader';
+import BrandFooter from '@/components/layout/BrandFooter';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import Modal from '@/components/Modal';
@@ -1237,6 +1238,7 @@ export default function LiveTicketPage() {
           <LiveTicket token={token} snapshot={snapshot} onTokenUpdate={updateToken} />
         ) : null}
       </main>
+      <BrandFooter />
     </div>
   );
 }

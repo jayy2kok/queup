@@ -180,6 +180,14 @@ describe('ShopDirectoryPage customer auth header', () => {
       'href',
       '/dashboard',
     );
+    const brandLink = screen.getByRole('link', { name: /JM360 \(opens in a new tab\)/i });
+    expect(brandLink).toHaveAttribute('href', 'https://jm360.in');
+    expect(brandLink).toHaveAttribute('target', '_blank');
+    expect(brandLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('link', { name: 'Send feedback' })).toHaveAttribute(
+      'href',
+      'mailto:queup@jm360.in?subject=QueUp%20Feedback',
+    );
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });
 
