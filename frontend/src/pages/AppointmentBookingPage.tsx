@@ -10,6 +10,7 @@ import {
 } from '@/lib/api/endpoints';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import AppHeader from '@/components/layout/AppHeader';
+import BrandFooter from '@/components/layout/BrandFooter';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
@@ -338,7 +339,7 @@ export default function AppointmentBookingPage() {
   const statusIsBooked = appointmentStatus === 'BOOKED';
 
   return (
-    <div>
+    <div className={styles.screen}>
       <AppHeader
         backTo={shopBackLink}
         identity={customer ? `Hi, ${customer.displayName || 'Verified'}` : null}
@@ -580,6 +581,7 @@ export default function AppointmentBookingPage() {
           </section>
         ) : null}
       </main>
+      <BrandFooter />
     </div>
   );
 }
