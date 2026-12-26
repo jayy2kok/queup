@@ -58,6 +58,10 @@ services:
       # honor it instead of silently falling back to the built-in dev default. The
       # fallback keeps compose up working when .env omits JWT_SECRET entirely.
       QUEUP_JWT_SECRET: ${JWT_SECRET:-queup-dev-secret-0123456789abcdefghijklmnopqrstuv}
+      # Optional Web Push VAPID keypair (disabled cleanly when blank).
+      QUEUP_VAPID_PUBLIC_KEY: ${QUEUP_VAPID_PUBLIC_KEY:-}
+      QUEUP_VAPID_PRIVATE_KEY: ${QUEUP_VAPID_PRIVATE_KEY:-}
+      QUEUP_VAPID_SUBJECT: ${QUEUP_VAPID_SUBJECT:-mailto:alerts@queup.jm360.in}
     ports:
       - "8080:8080"
     healthcheck:

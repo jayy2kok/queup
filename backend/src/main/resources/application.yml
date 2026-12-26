@@ -101,3 +101,9 @@ queup:
     ttl-seconds: ${QUEUP_SWAP_TTL_SECONDS:120s}
     rate-limit-window: ${QUEUP_SWAP_RATE_LIMIT_WINDOW:10m}
     rate-limit-max: ${QUEUP_SWAP_RATE_LIMIT_MAX:5}
+  push:
+    vapid:
+      # URL-safe Base64 ECDSA P-256 keypair. When blank, Web Push delivery stays disabled.
+      public-key: ${QUEUP_VAPID_PUBLIC_KEY:}
+      private-key: ${QUEUP_VAPID_PRIVATE_KEY:}
+      subject: ${QUEUP_VAPID_SUBJECT:mailto:alerts@queup.jm360.in}

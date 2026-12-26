@@ -26,6 +26,8 @@ class NotificationMessageFormatter {
           + " is coming up (" + param(outbound, "position") + " ahead).";
       case TOKEN_CALLED -> "QueUp: Token " + param(outbound, "tokenCode")
           + " is now being called at the counter.";
+      case TOKEN_RECALLED -> "QueUp: Token " + param(outbound, "tokenCode")
+          + " is being recalled to the counter.";
     };
   }
 
