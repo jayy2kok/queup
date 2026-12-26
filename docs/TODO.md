@@ -101,6 +101,13 @@
 - [x] Run strict-TLS live E2E production verification (health `200 UP`, Swagger/OpenAPI `401`, CORS preflight, SPA routing, business onboarding & queue creation, `111111` rejection + `222222` login + Bearer persistence, queue join + live SSE, control deck transitions, TV board PII masking)
 - [ ] Wire external SMS provider (or Tailscale `android-sms-gateway`) and remove `QUEUP_OTP_ALLOW_DEV_CODE_IN_PROD` / `QUEUP_OTP_DEV_CODE`
 
+## Milestone 4.7: Customer Alert Enhancements (Web Push, OS Notifications, Vibration & Audio)
+- [x] Save plan to `docs/plans/web-push-alerts.md` and index in `docs/README.md`
+- [x] Add `/push/vapid-public-key` and `/push/subscriptions` (`POST`/`DELETE`) to `openapi.yaml` and regenerate Java/TS types
+- [x] Add `V4__web_push_subscriptions.sql`, `PushController`, `WebPushService`, `HttpWebPushTransport`, and `WebPushAlertListener` (`TURN_APPROACHING`, `TOKEN_CALLED`, `TOKEN_RECALLED`, and `TokenSwapEvent` `SWAP_OFFER` / `SWAP_ACCEPTED`)
+- [x] Register `/sw.js` with `push` and `notificationclick` handlers, upgrade `audio.ts` (compressor + harmonic overtones + `navigator.vibrate` + audio unlock), and add browser notification permission, Web Push subscription, approaching alert, repeating `CALLED` dismiss, and **Test** button on `LiveTicketPage`
+- [x] Verify backend `mvn clean verify`, frontend lint/prettier/build/Vitest, and Docker Compose Playwright E2E
+
 ---
 
 ## Milestone 5: Future Mobile App (v2)
