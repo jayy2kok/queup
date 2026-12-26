@@ -7,6 +7,7 @@ import { formatWait } from '@/lib/format';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import AppHeader from '@/components/layout/AppHeader';
+import BrandFooter from '@/components/layout/BrandFooter';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
@@ -599,6 +600,7 @@ export default function ShopPage() {
           </>
         ) : null}
       </main>
+      <BrandFooter />
     </div>
   );
 }

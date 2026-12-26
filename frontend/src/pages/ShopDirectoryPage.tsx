@@ -5,6 +5,7 @@ import { fetchMyTokens, searchBusinesses } from '@/lib/api/endpoints';
 import { formatWait, TOKEN_STATUS_LABELS } from '@/lib/format';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import AppHeader from '@/components/layout/AppHeader';
+import BrandFooter from '@/components/layout/BrandFooter';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
 import Icon from '@/components/Icon';
@@ -488,6 +489,8 @@ export default function ShopDirectoryPage() {
           </Link>
         </footer>
       </main>
+
+      <BrandFooter />
 
       <Modal open={qrModalMode !== 'closed'} onClose={closeQrModal} title="Scan Lobby QR Code">
         {qrModalMode === 'camera' ? (

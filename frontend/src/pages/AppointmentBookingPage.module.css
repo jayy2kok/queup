@@ -1,9 +1,18 @@
 /* Appointment booking & confirmed check-in pass — Civic Swiss Ticket. */
 
+.screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+}
+
 .page {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 1.5rem;
+  width: 100%;
   max-width: 28rem;
   margin: 0 auto;
   padding: 0 1.5rem 2rem;

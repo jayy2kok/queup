@@ -10,6 +10,7 @@ import {
 } from '@/lib/otp';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import AppHeader from '@/components/layout/AppHeader';
+import BrandFooter from '@/components/layout/BrandFooter';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import OtpInput from '@/components/OtpInput';
@@ -402,6 +403,7 @@ export default function LoginPage() {
         }
       />
       <main className={styles.main}>{mainContent}</main>
+      <BrandFooter />
     </div>
   );
 }
