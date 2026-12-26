@@ -15,8 +15,11 @@ import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
 
 import App from './App';
+import { registerServiceWorker } from './lib/push';
 import './styles/tokens.css';
 import './styles/global.css';
+
+registerServiceWorker();
 
 const rootElement = document.getElementById('root');
 

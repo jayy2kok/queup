@@ -41,6 +41,8 @@ tags:
     description: Daily queue metrics for business owners.
   - name: streaming
     description: Public and authenticated Server-Sent Events streams.
+  - name: push
+    description: Web Push notification subscriptions and VAPID public configuration.
 paths:
   /auth/otp/request:
     post:
@@ -1292,6 +1294,70 @@ paths:
                 $ref: '#/components/schemas/TvSnapshot'
         '404':
           $ref: '#/components/responses/NotFound'
+  /push/vapid-public-key:
+    get:
+      tags: [push]
+      operationId: getVapidPublicKey
+      summary: Get Web Push VAPID public key and availability
+      description: >-
+        Returns whether Web Push is configured on the server and, when enabled, the
+        URL-safe Base64 VAPID public key used by browsers to subscribe via PushManager.
+      responses:
+        '200':
+          description: Web Push availability and public key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushConfigResponse'
+  /push/subscriptions:
+    post:
+      tags: [push]
+      operationId: registerPushSubscription
+      summary: Register or refresh a customer Web Push subscription
+      description: >-
+        Stores or updates the authenticated customer's browser PushManager subscription
+        so turn-approaching, token-called, and token-swap alerts reach locked or
+        backgrounded phones.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscriptionRequest'
+      responses:
+        '204':
+          description: Subscription stored.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [push]
+      operationId: unregisterPushSubscription
+      summary: Remove a customer Web Push subscription
+      description: Deletes the matching push subscription owned by the authenticated customer.
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: The PushManager subscription endpoint URL to remove.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+      responses:
+        '204':
+          description: Subscription removed (idempotent if already absent).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     bearerAuth:
@@ -2242,6 +2308,39 @@ components:
               skipped:
                 type: integer
                 format: int32
+    PushConfigResponse:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: True when the server has VAPID keys configured for Web Push delivery.
+        publicKey:
+          type: string
+          description: URL-safe Base64-encoded ECDSA P-256 VAPID public key (present when enabled).
+    PushSubscriptionRequest:
+      type: object
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: Push service endpoint URL from PushSubscription.endpoint.
+        p256dh:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: Base64url-encoded P-256 ECDH public key from PushSubscription.getKey('p256dh').
+        auth:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Base64url-encoded authentication secret from PushSubscription.getKey('auth').
+        userAgent:
+          type: string
+          maxLength: 512
+          description: Optional client user agent hint for debugging multi-device subscriptions.
   responses:
     BadRequest:
       description: The request body or parameters are invalid.

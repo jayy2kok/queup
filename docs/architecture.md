@@ -25,12 +25,15 @@ flowchart LR
     end
 
     EXT["Notification Gateway\n(Twilio / WhatsApp / Dev Mock)"]
+    PUSH["Browser Push Services\n(FCM / Mozilla / Apple Web Push)"]
 
     C & B & T -->|HTTPS REST + SSE| W
     F -->|HTTPS REST + SSE| A
     W -->|/api/*| A
     A -->|Spring Data JPA / JDBC| DB
     A -->|Async ApplicationEvent| EXT
+    A -->|VAPID Web Push| PUSH
+    PUSH -.->|Service Worker push| C
 ```
 
 ### Why No Redis & No STOMP in v1?
@@ -50,7 +53,7 @@ flowchart TB
         BIZ["business\n(Onboarding, Directory Search, Slugs, Geo-fence Config)"]
         QUE["queue\n(Multi-Queue, Atomic Tokens, Call/Skip/Serve/Recall, SSE)"]
         APPT["appointment\n(Time Slots, Bookings, Staff Day List, Check-in to Token)"]
-        NOTIF["notification\n(Sms/WhatsApp Provider Abstraction + Deduplication)"]
+        NOTIF["notification\n(Sms/WhatsApp + Web Push VAPID + Deduplication)"]
         ANALYT["analytics\n(Daily Served, Skipped, Avg Wait Time, Hourly Buckets)"]
     end
 

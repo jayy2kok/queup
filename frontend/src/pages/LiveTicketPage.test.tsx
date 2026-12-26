@@ -22,8 +22,21 @@ const mocks = vi.hoisted(() => ({
   useQueueStream: vi.fn(),
   connectSse: vi.fn(),
   playYourTurnChime: vi.fn(),
+  playApproachingChime: vi.fn(),
   playServedChime: vi.fn(),
   playSwapOfferChime: vi.fn(),
+  playTestAlert: vi.fn(),
+  unlockAudio: vi.fn(),
+  vibratePattern: vi.fn(() => true),
+  isVibrationSupported: vi.fn(() => true),
+  getNotificationPermission: vi.fn<() => NotificationPermission | 'unsupported'>(() => 'default'),
+  enableBrowserAlerts: vi.fn(async () => ({
+    permission: 'granted' as NotificationPermission,
+    pushSubscribed: true,
+  })),
+  disableBrowserAlerts: vi.fn(async () => undefined),
+  ensurePushSubscription: vi.fn(async () => false),
+  showLocalNotification: vi.fn(async () => undefined),
   isCrossOriginApi: vi.fn<() => boolean>(() => false),
   getCustomerToken: vi.fn<() => string | null>(() => null),
 }));
@@ -59,9 +72,26 @@ vi.mock('@/lib/sse', () => ({
 }));
 
 vi.mock('@/lib/audio', () => ({
+  VIBRATE_TURN_CALLED: [300, 120, 300, 120, 500],
+  VIBRATE_APPROACHING: [180, 100, 180],
+  VIBRATE_SWAP_OFFER: [200, 100, 200],
+  VIBRATE_TEST: [140, 80, 140],
   playYourTurnChime: mocks.playYourTurnChime,
+  playApproachingChime: mocks.playApproachingChime,
   playServedChime: mocks.playServedChime,
   playSwapOfferChime: mocks.playSwapOfferChime,
+  playTestAlert: mocks.playTestAlert,
+  unlockAudio: mocks.unlockAudio,
+  vibratePattern: mocks.vibratePattern,
+  isVibrationSupported: mocks.isVibrationSupported,
+}));
+
+vi.mock('@/lib/push', () => ({
+  getNotificationPermission: mocks.getNotificationPermission,
+  enableBrowserAlerts: mocks.enableBrowserAlerts,
+  disableBrowserAlerts: mocks.disableBrowserAlerts,
+  ensurePushSubscription: mocks.ensurePushSubscription,
+  showLocalNotification: mocks.showLocalNotification,
 }));
 
 const WAITING_TOKEN: QueueToken = {
@@ -185,7 +215,9 @@ describe('LiveTicketPage — SSE snapshot', () => {
     expect(screen.getByText('GUEST')).toBeInTheDocument();
     expect(screen.getByText('Your Queue Token')).toBeInTheDocument();
     expect(screen.getByText('Turn Alert Active')).toBeInTheDocument();
-    expect(screen.getByText('SMS & Web alert set for 2 turns ahead')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tap to allow notifications so your turn rings even when locked'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Leave Queue' })).toBeInTheDocument();
   });
 
@@ -692,5 +724,81 @@ describe('LiveTicketPage — token.swap events on the existing stream', () => {
       ).not.toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Swap my position' })).not.toBeInTheDocument();
+  });
+
+  it('triggers approaching chime, vibration, and OS notification when entering <= 2 ahead', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', SNAPSHOT);
+    registerSse();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('2 people ahead • ~3 min wait');
+
+    await waitFor(() => {
+      expect(mocks.playApproachingChime).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.vibratePattern).toHaveBeenCalledWith([180, 100, 180]);
+    expect(mocks.showLocalNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Almost your turn! Token A-007',
+      }),
+    );
+  });
+
+  it('tests alerts and enables browser notifications when Test is tapped', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', null);
+    registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('5 people ahead • ~10 min wait');
+
+    await user.click(screen.getByRole('button', { name: 'Test alert sound and vibration' }));
+
+    expect(mocks.playTestAlert).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(mocks.enableBrowserAlerts).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(mocks.showLocalNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'QueUp test alert',
+        }),
+      );
+    });
+  });
+
+  it('allows dismissing the active CALLED alert ring', async () => {
+    mocks.fetchToken.mockResolvedValue(WAITING_TOKEN);
+    mockStream('connected', SNAPSHOT);
+    const registrations = registerSse();
+    const user = userEvent.setup();
+
+    renderTicket(WAITING_TOKEN);
+    await screen.findByText('2 people ahead • ~3 min wait');
+
+    const registration = await waitForSse(registrations);
+    registration.onEvent({
+      tokenId: 'token-1',
+      tokenCode: 'A-007',
+      status: 'CALLED',
+    });
+
+    const dismissBtn = await screen.findByRole('button', {
+      name: /i'm on my way — dismiss alert/i,
+    });
+    expect(mocks.vibratePattern).toHaveBeenCalledWith([300, 120, 300, 120, 500]);
+    expect(mocks.showLocalNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "It's your turn! Token A-007",
+        requireInteraction: true,
+      }),
+    );
+
+    await user.click(dismissBtn);
+    expect(
+      screen.queryByRole('button', { name: /i'm on my way — dismiss alert/i }),
+    ).not.toBeInTheDocument();
   });
 });

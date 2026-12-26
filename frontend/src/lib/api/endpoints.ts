@@ -341,3 +341,24 @@ export function checkInAppointment(
     { method: 'POST' },
   );
 }
+
+/** Fetch Web Push availability and public VAPID key. */
+export function fetchPushConfig(): Promise<Schemas['PushConfigResponse']> {
+  return apiFetch<Schemas['PushConfigResponse']>('/push/vapid-public-key', {}, { auth: 'none' });
+}
+
+/** Register or refresh a browser Web Push subscription for the authenticated customer. */
+export function registerPushSubscription(body: Schemas['PushSubscriptionRequest']): Promise<void> {
+  return apiFetch<void>('/push/subscriptions', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Unregister a browser Web Push subscription for the authenticated customer. */
+export function unregisterPushSubscription(endpoint: string): Promise<void> {
+  const qs = new URLSearchParams({ endpoint }).toString();
+  return apiFetch<void>(`/push/subscriptions?${qs}`, {
+    method: 'DELETE',
+  });
+}

@@ -310,17 +310,28 @@
 .alertCard {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   width: 100%;
-  padding: 1rem;
-  text-align: left;
+  padding: 0.75rem 1rem;
   border-radius: 0.75rem;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  cursor: pointer;
   transition:
     background-color 120ms ease-out,
     opacity 120ms ease-out;
+}
+
+.alertToggle {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
 
 .alertCard:hover {
@@ -328,7 +339,25 @@
 }
 
 .alertCardMuted {
-  opacity: 0.6;
+  opacity: 0.65;
+}
+
+.alertTestButton {
+  flex-shrink: 0;
+  padding: 0.4375rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-outline);
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.alertTestButton:hover {
+  background-color: var(--bg-surface);
 }
 
 .alertIcon {

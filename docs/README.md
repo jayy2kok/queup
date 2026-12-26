@@ -5,6 +5,7 @@ All QueUp documentation lives in this `docs/` directory. Planning documents belo
 
 ## Active Plans
 - [Production Deployment Plan (Vercel UI + Coolify API & PostgreSQL 17)](./plans/prod-deployment-plan.md)
+- [Web Push, Browser Notifications, Vibration & Audio Alert Plan](./plans/web-push-alerts.md)
 
 ## Living Architecture & Specification Docs
 - [Requirements](./requirements.md) — functional & non-functional requirements (v1 MVP)

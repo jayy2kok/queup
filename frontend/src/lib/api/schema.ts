@@ -740,6 +740,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/push/vapid-public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Web Push VAPID public key and availability
+         * @description Returns whether Web Push is configured on the server and, when enabled, the URL-safe Base64 VAPID public key used by browsers to subscribe via PushManager.
+         */
+        get: operations["getVapidPublicKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register or refresh a customer Web Push subscription
+         * @description Stores or updates the authenticated customer's browser PushManager subscription so turn-approaching, token-called, and token-swap alerts reach locked or backgrounded phones.
+         */
+        post: operations["registerPushSubscription"];
+        /**
+         * Remove a customer Web Push subscription
+         * @description Deletes the matching push subscription owned by the authenticated customer.
+         */
+        delete: operations["unregisterPushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1366,6 +1410,22 @@ export interface components {
                 /** Format: int32 */
                 skipped: number;
             }[];
+        };
+        PushConfigResponse: {
+            /** @description True when the server has VAPID keys configured for Web Push delivery. */
+            enabled: boolean;
+            /** @description URL-safe Base64-encoded ECDSA P-256 VAPID public key (present when enabled). */
+            publicKey?: string;
+        };
+        PushSubscriptionRequest: {
+            /** @description Push service endpoint URL from PushSubscription.endpoint. */
+            endpoint: string;
+            /** @description Base64url-encoded P-256 ECDH public key from PushSubscription.getKey('p256dh'). */
+            p256dh: string;
+            /** @description Base64url-encoded authentication secret from PushSubscription.getKey('auth'). */
+            auth: string;
+            /** @description Optional client user agent hint for debugging multi-device subscriptions. */
+            userAgent?: string;
         };
     };
     responses: {
@@ -2743,6 +2803,73 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getVapidPublicKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Web Push availability and public key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushConfigResponse"];
+                };
+            };
+        };
+    };
+    registerPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Subscription stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    unregisterPushSubscription: {
+        parameters: {
+            query: {
+                /** @description The PushManager subscription endpoint URL to remove. */
+                endpoint: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Subscription removed (idempotent if already absent). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

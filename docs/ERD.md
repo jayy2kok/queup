@@ -16,12 +16,24 @@ erDiagram
     QUEUE_TOKEN ||--o{ NOTIFICATION_LOG : triggers
     CUSTOMER_PROFILE ||--o{ QUEUE_TOKEN : joins
     CUSTOMER_PROFILE ||--o{ APPOINTMENT : books
+    CUSTOMER_PROFILE ||--o{ PUSH_SUBSCRIPTION : registers
 
     CUSTOMER_PROFILE {
         uuid id PK
         varchar phone UK
         varchar display_name
         timestamptz last_login_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PUSH_SUBSCRIPTION {
+        uuid id PK
+        uuid customer_id FK
+        text endpoint UK
+        varchar p256dh
+        varchar auth
+        varchar user_agent
         timestamptz created_at
         timestamptz updated_at
     }
@@ -176,8 +188,13 @@ stateDiagram-v2
 - Stores `BCrypt`/`SHA-256` hashed OTP (`otp_hash`), never plaintext.
 - Index on `(phone, created_at DESC)` for rate-limit checks and latest-OTP verification.
 
+### `push_subscription`
+- **Foreign Keys:** `customer_id REFERENCES customer_profile(id) ON DELETE CASCADE`
+- **Unique Constraints:** `UNIQUE (endpoint)` — upserted on subscription refresh so a browser always points to the active customer on that device.
+- **Indexes:** `idx_push_subscription_customer` on `(customer_id)` for fast multi-device Web Push fan-out, with automatic cleanup when a push service returns HTTP 404/410.
+
 ### `notification_log`
-- **Unique Constraint:** `UNIQUE (token_id, channel, event_type)` — prevents duplicate approaching-turn SMS/WhatsApp alerts if multiple queue updates occur rapidly.
+- **Unique Constraint:** `UNIQUE (token_id, channel, event_type)` — prevents duplicate approaching-turn SMS/WhatsApp (`dev`/`sms`) or Web Push (`web_push`) alerts if multiple queue updates occur rapidly.
 
 ---
 

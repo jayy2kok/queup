@@ -38,6 +38,15 @@ class NotificationMessageFormatterTest {
   }
 
   @Test
+  void rendersRecalledToken() {
+    NotificationOutbound outbound = new NotificationOutbound(
+        "+601234567890", NotificationType.TOKEN_RECALLED, Map.of("tokenCode", "A012"));
+
+    assertThat(formatter.format(outbound))
+        .isEqualTo("QueUp: Token A012 is being recalled to the counter.");
+  }
+
+  @Test
   void missingTemplateParameterRendersEmptyRatherThanNull() {
     NotificationOutbound outbound = new NotificationOutbound(
         "+601234567890", NotificationType.TOKEN_CALLED, Map.of());

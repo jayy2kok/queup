@@ -156,6 +156,9 @@ public class SecurityConfig {
               // availability (GET only, matching the contract's read-only intent).
               .requestMatchers(org.springframework.http.HttpMethod.GET,
                   "/businesses", "/businesses/*", "/businesses/*/slots").permitAll()
+              // Public Web Push VAPID public key config (non-secret metadata).
+              .requestMatchers(org.springframework.http.HttpMethod.GET,
+                  "/push/vapid-public-key").permitAll()
               // Public, PII-masked Now Serving TV board. The customer queue stream
               // (/queues/*/stream) requires a session per the contract and is not listed here.
               .requestMatchers(org.springframework.http.HttpMethod.GET, "/tv/*/stream").permitAll()

@@ -75,6 +75,18 @@ Use `orca` whenever Orca's running IDE/runtime, worktrees, terminals, browser, o
 - **Load Version-Matched Guides**: Run `orca skills get orca-cli` or `orca skills get orchestration` (without `--json`) before unfamiliar Orca workflows. Pass `--json` on operational commands for structured output.
 - **Discovery**: Inspect available agents and active workspaces with `orca agent installed --json`, `orca worktree ps --json`, and `orca worktree current --json`.
 
+### Agent Role Routing
+Route delegated work according to task type (matching the agents reported by `orca agent installed --json`):
+
+| Activity | Assigned Agent | Orca `--agent` ID | Scope |
+| --- | --- | --- | --- |
+| **Coding & Bug Fixing** | **Claude Agent** | `claude` | Feature implementation, refactoring, schema/API changes, and bug fixes. |
+| **Testing & Code Review** | **Antigravity Agent** | `antigravity` | Unit/integration/E2E test authoring and execution, verification gates, and code reviews. |
+| **Read-Only Research** | Local / Native Subagent | *(native)* | Quick read-only codebase searches, file reads, and single-workspace exploration. |
+
+- When delegating coding or bug-fixing tasks via Orca orchestration or handoffs, pass `--agent claude`.
+- When delegating testing, E2E verification, or code review tasks via Orca orchestration or handoffs, pass `--agent antigravity`.
+
 ### Choosing Local Subagents vs. Orca Workers vs. Handoffs
 - **Local / Native Subagents**: Keep read-only codebase searches, file reads, and single-workspace research with native subagents unless the user asks for Orca workers or a named external agent (e.g., Codex, Claude).
 - **Supervised Orca Workers (`orchestration` skill)**: Use Orca workers when splitting or parallelizing code changes across agents/worktrees/branches, delegating tasks or cross-agent reviews where results must report back, or coordinating task DAGs, ask/reply flows, and decision gates:

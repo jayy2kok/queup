@@ -7,5 +7,7 @@ public enum NotificationType {
   /** The customer's turn is approaching (position &le; notifyAheadCount). */
   TURN_APPROACHING,
   /** The customer's token has been called to the counter. */
-  TOKEN_CALLED
+  TOKEN_CALLED,
+  /** A previously skipped token has been recalled to the counter. */
+  TOKEN_RECALLED
 }
