@@ -15,7 +15,28 @@ import { buildApiUrl, getCustomerToken, isCrossOriginApi } from '@/lib/api/clien
 import { connectSse, type SseConnectionState } from '@/lib/sse';
 import { useQueueStream } from '@/hooks/useQueueStream';
 import { formatWait, readStorage, writeStorage, type TokenStatus } from '@/lib/format';
-import { playServedChime, playSwapOfferChime, playYourTurnChime } from '@/lib/audio';
+import {
+  isVibrationSupported,
+  playApproachingChime,
+  playServedChime,
+  playSwapOfferChime,
+  playTestAlert,
+  playYourTurnChime,
+  unlockAudio,
+  VIBRATE_APPROACHING,
+  VIBRATE_SWAP_OFFER,
+  VIBRATE_TEST,
+  VIBRATE_TURN_CALLED,
+  vibratePattern,
+} from '@/lib/audio';
+import {
+  type BrowserNotificationPermission,
+  disableBrowserAlerts,
+  enableBrowserAlerts,
+  ensurePushSubscription,
+  getNotificationPermission,
+  showLocalNotification,
+} from '@/lib/push';
 import AppHeader from '@/components/layout/AppHeader';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -239,32 +260,80 @@ function QueueProgress({ peopleAhead }: { peopleAhead: number }) {
   );
 }
 
-/** Turn-alert status card; tapping it mutes/unmutes the turn chime. */
-function TurnAlertCard({ active, onToggle }: { active: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      className={[styles.alertCard, active ? '' : styles.alertCardMuted].filter(Boolean).join(' ')}
-      onClick={onToggle}
-      aria-pressed={active}
-      aria-label={
-        active
-          ? 'Turn alert active. Tap to mute alerts.'
-          : 'Turn alert muted. Tap to enable alerts.'
+/** Turn-alert status card; toggling enables/mutes audio, vibration, and Web Push. */
+function TurnAlertCard({
+  active,
+  permission,
+  pushSubscribed,
+  vibrationSupported,
+  onToggle,
+  onTest,
+}: {
+  active: boolean;
+  permission: BrowserNotificationPermission;
+  pushSubscribed: boolean;
+  vibrationSupported: boolean;
+  onToggle: () => void;
+  onTest: () => void;
+}) {
+  let title = 'Turn Alert Muted';
+  let body = 'Tap to enable chime, vibration & lock-screen alerts';
+
+  if (active) {
+    title = 'Turn Alert Active';
+    if (permission === 'granted') {
+      if (pushSubscribed) {
+        body = vibrationSupported
+          ? 'Sound, vibration & lock-screen push active'
+          : 'Loud chime & lock-screen push active';
+      } else {
+        body = vibrationSupported
+          ? 'Sound, vibration & browser notifications active'
+          : 'Loud chime & browser notifications active';
       }
+    } else if (permission === 'denied') {
+      body = 'Chime active here. Allow notifications in browser settings for lock-screen alerts.';
+    } else if (permission === 'default') {
+      body = 'Tap to allow notifications so your turn rings even when locked';
+    } else {
+      body = vibrationSupported
+        ? 'Sound & vibration active while page is open'
+        : 'Loud chime active while page is open';
+    }
+  }
+
+  return (
+    <div
+      className={[styles.alertCard, active ? '' : styles.alertCardMuted].filter(Boolean).join(' ')}
     >
-      <span className={styles.alertIcon}>
-        <Icon name={active ? 'notifications_active' : 'notifications_off'} size="1.375rem" />
-      </span>
-      <span className={styles.alertCopy}>
-        <span className={styles.alertTitle}>
-          {active ? 'Turn Alert Active' : 'Turn Alert Muted'}
+      <button
+        type="button"
+        className={styles.alertToggle}
+        onClick={onToggle}
+        aria-pressed={active}
+        aria-label={
+          active
+            ? 'Turn alert active. Tap to mute alerts.'
+            : 'Turn alert muted. Tap to enable alerts.'
+        }
+      >
+        <span className={styles.alertIcon}>
+          <Icon name={active ? 'notifications_active' : 'notifications_off'} size="1.375rem" />
         </span>
-        <span className={styles.alertBody}>
-          {active ? 'SMS & Web alert set for 2 turns ahead' : 'Tap to re-enable SMS & Web alerts'}
+        <span className={styles.alertCopy}>
+          <span className={styles.alertTitle}>{title}</span>
+          <span className={styles.alertBody}>{body}</span>
         </span>
-      </span>
-    </button>
+      </button>
+      <button
+        type="button"
+        className={styles.alertTestButton}
+        onClick={onTest}
+        aria-label="Test alert sound and vibration"
+      >
+        Test
+      </button>
+    </div>
   );
 }
 
@@ -280,6 +349,11 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<TokenStatus>(token.status);
   const [soundOn, setSoundOn] = useState(() => readStorage('queup.sound') !== 'off');
+  const [notifPermission, setNotifPermission] = useState<BrowserNotificationPermission>(() =>
+    getNotificationPermission(),
+  );
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [calledRingActive, setCalledRingActive] = useState(token.status === 'CALLED');
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -298,10 +372,28 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
 
   const statusRef = useRef<TokenStatus>(token.status);
   const soundOnRef = useRef(soundOn);
+  const approachingAlertedRef = useRef(false);
 
   useEffect(() => {
     soundOnRef.current = soundOn;
   }, [soundOn]);
+
+  useEffect(() => {
+    if (!soundOn || notifPermission !== 'granted') {
+      return undefined;
+    }
+    let cancelled = false;
+    ensurePushSubscription()
+      .then((ok) => {
+        if (!cancelled) {
+          setPushSubscribed(ok);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [soundOn, notifPermission]);
 
   /** Apply the swap-derived token patch immediately, then reconcile with the server. */
   const applyAcceptedPatch = useCallback(
@@ -388,6 +480,15 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
         });
         if (soundOnRef.current) {
           playSwapOfferChime();
+          vibratePattern(VIBRATE_SWAP_OFFER);
+          showLocalNotification({
+            title: `Swap offer for token ${tokenCode ?? token.tokenCode}`,
+            body: `Ticket ${peerTokenCode ?? ''} wants to swap to position #${position ?? ''}.`,
+            url: `/tickets/${token.id}`,
+            tag: `queup-swap-${requestId ?? token.id}`,
+            requireInteraction: true,
+            vibrate: VIBRATE_SWAP_OFFER,
+          });
         }
         return;
       }
@@ -424,6 +525,17 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
           message: `Swap accepted — you are now ${tokenCode ?? ''} at Position ${position ?? '—'}`,
         });
         applyAcceptedPatch(patch);
+        if (soundOnRef.current && role === 'REQUESTER') {
+          playApproachingChime();
+          vibratePattern(VIBRATE_APPROACHING);
+          showLocalNotification({
+            title: `Swap accepted! New token ${tokenCode ?? token.tokenCode}`,
+            body: `Your swap with ${peerTokenCode ?? ''} is confirmed.`,
+            url: `/tickets/${token.id}`,
+            tag: `queup-swap-accepted-${requestId ?? token.id}`,
+            vibrate: VIBRATE_APPROACHING,
+          });
+        }
         return;
       }
 
@@ -473,10 +585,23 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
           setSwapOpen(false);
           setSwapNotice((prev) => (prev?.kind === 'accepted' ? prev : null));
         }
-        if (soundOnRef.current) {
-          if (event.status === 'CALLED') {
+        if (event.status === 'CALLED') {
+          setCalledRingActive(true);
+          if (soundOnRef.current) {
             playYourTurnChime();
-          } else if (event.status === 'SERVED') {
+            vibratePattern(VIBRATE_TURN_CALLED);
+            showLocalNotification({
+              title: `It's your turn! Token ${event.tokenCode ?? token.tokenCode}`,
+              body: 'Please proceed to the counter now.',
+              url: `/tickets/${token.id}`,
+              tag: `queup-token-${token.id}-called`,
+              requireInteraction: true,
+              vibrate: VIBRATE_TURN_CALLED,
+            });
+          }
+        } else {
+          setCalledRingActive(false);
+          if (event.status === 'SERVED' && soundOnRef.current) {
             playServedChime();
           }
         }
@@ -493,7 +618,7 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
       onStateChange: setStreamState,
     });
     return () => handle.close();
-  }, [token.queueId, token.id, applyAcceptedPatch]);
+  }, [token.queueId, token.id, token.tokenCode, applyAcceptedPatch]);
 
   // Local countdown for the pending swap request TTL (server expiry is lazy, §12).
   useEffect(() => {
@@ -531,6 +656,61 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
   const isCalled = status === 'CALLED';
   const isSkipped = status === 'SKIPPED';
 
+  useEffect(() => {
+    if (typeof document === 'undefined' || !isCalled) {
+      return undefined;
+    }
+    const previousTitle = document.title;
+    document.title = `YOUR TURN (${token.tokenCode}) — QueUp`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [isCalled, token.tokenCode]);
+
+  useEffect(() => {
+    if (!soundOn || !isCalled || !calledRingActive) {
+      return undefined;
+    }
+    let repeats = 0;
+    const id = window.setInterval(() => {
+      repeats += 1;
+      if (repeats >= 5) {
+        window.clearInterval(id);
+        return;
+      }
+      playYourTurnChime();
+      vibratePattern(VIBRATE_TURN_CALLED);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [soundOn, isCalled, calledRingActive]);
+
+  useEffect(() => {
+    if (!isWaiting || peopleAhead === null || peopleAhead === undefined) {
+      return;
+    }
+    if (peopleAhead > 2) {
+      approachingAlertedRef.current = false;
+      return;
+    }
+    if (peopleAhead > 0 && peopleAhead <= 2 && !approachingAlertedRef.current) {
+      approachingAlertedRef.current = true;
+      if (soundOnRef.current) {
+        playApproachingChime();
+        vibratePattern(VIBRATE_APPROACHING);
+        showLocalNotification({
+          title: `Almost your turn! Token ${token.tokenCode}`,
+          body:
+            peopleAhead === 1
+              ? "You're next in line! Head toward the counter."
+              : `${peopleAhead} people ahead of you.`,
+          url: `/tickets/${token.id}`,
+          tag: `queup-token-${token.id}-approaching`,
+          vibrate: VIBRATE_APPROACHING,
+        });
+      }
+    }
+  }, [isWaiting, peopleAhead, token.id, token.tokenCode]);
+
   const headline = business.businessName ?? queueName;
   const queueLine =
     business.businessName && business.businessName !== queueName
@@ -558,6 +738,38 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
     const next = !soundOn;
     setSoundOn(next);
     writeStorage('queup.sound', next ? 'on' : 'off');
+    if (next) {
+      unlockAudio();
+      enableBrowserAlerts().then((result) => {
+        setNotifPermission(result.permission);
+        setPushSubscribed(result.pushSubscribed);
+      });
+    } else {
+      setCalledRingActive(false);
+      setPushSubscribed(false);
+      disableBrowserAlerts();
+    }
+  };
+
+  const handleTestAlert = () => {
+    if (!soundOn) {
+      setSoundOn(true);
+      writeStorage('queup.sound', 'on');
+    }
+    playTestAlert();
+    enableBrowserAlerts().then((result) => {
+      setNotifPermission(result.permission);
+      setPushSubscribed(result.pushSubscribed);
+      if (result.permission === 'granted') {
+        showLocalNotification({
+          title: 'QueUp test alert',
+          body: 'Sound, vibration, and notifications are ready!',
+          url: `/tickets/${token.id}`,
+          tag: 'queup-test-alert',
+          vibrate: VIBRATE_TEST,
+        });
+      }
+    });
   };
 
   const handleLeave = async () => {
@@ -780,7 +992,16 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
           </div>
 
           {isWaiting ? <QueueProgress peopleAhead={ahead} /> : null}
-          {isCalled ? <p className={styles.hint}>Please make your way to the counter.</p> : null}
+          {isCalled ? (
+            <>
+              <p className={styles.hint}>Please make your way to the counter.</p>
+              {calledRingActive && soundOn ? (
+                <Button variant="secondary" block onClick={() => setCalledRingActive(false)}>
+                  I&apos;m on my way — dismiss alert
+                </Button>
+              ) : null}
+            </>
+          ) : null}
           {status === 'SERVING' ? (
             <p className={styles.hint}>
               It&apos;s your turn — please make your way to the counter.
@@ -860,7 +1081,16 @@ function LiveTicket({ token, snapshot, onTokenUpdate }: LiveTicketProps) {
         </div>
       ) : null}
 
-      {showTurnAlert ? <TurnAlertCard active={soundOn} onToggle={toggleSound} /> : null}
+      {showTurnAlert ? (
+        <TurnAlertCard
+          active={soundOn}
+          permission={notifPermission}
+          pushSubscribed={pushSubscribed}
+          vibrationSupported={isVibrationSupported()}
+          onToggle={toggleSound}
+          onTest={handleTestAlert}
+        />
+      ) : null}
 
       {actionError ? (
         <p className={styles.actionError} role="alert">
